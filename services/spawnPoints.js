@@ -10,6 +10,8 @@
 // the store (stores/mainStore.js), the export places them on the drawn roads.
 import { NON_DRIVEABLE_HIGHWAYS } from './roadWidth.js';
 import { fastHypot } from './fastMath.js';
+import { frameBounds, frameUV, isTurned, metresPerDegree } from './mapFrame.js';
+import { stretchBetween } from './roadPick.js';
 
 export const MAX_POINTS = 64;
 export const POINT_NAME_MAX = 48;
@@ -122,7 +124,44 @@ export const pointLabel = (p, index) => (p?.name ? p.name : `Point ${index + 1}`
 /** Inside a { north, south, east, west } box. */
 export function pointInBounds(p, b) {
   if (!p || !b) return false;
+  // (a turned map: inside its own square, not the north-up box round it (services/mapFrame.js))
+  if (isTurned(b)) { const q = frameUV(b, p.lat, p.lng); return q.u >= 0 && q.u <= 1 && q.v >= 0 && q.v <= 1; }
   return p.lat <= b.north && p.lat >= b.south && p.lng <= b.east && p.lng >= b.west;
+}
+
+/**
+ * The area points are exported from, as the sidebar and the map draw it: { bounds } for one tile (turned or not), or
+ * { road: { pts, halfWidthM } } in road mode, the chosen stretch and its width either side (services/roadCorridor.js
+ * builds the ground there). In road mode the points were tested against the square box of the tile settings (the
+ * sidebar's at size 0): every point said "outside the map" though on the road (glitter_shitter, Discord 2026-11-28).
+ */
+export function pointsArea({ mode, road = null, roadHalfWidthM = 0, center = null, sizeM = 0, angle = 0 } = {}) {
+  if (mode === 'road') {
+    if (!road?.pts?.length) return null;
+    const pts = stretchBetween(road.pts, road.startM, road.endM);
+    return pts.length >= 2 ? { road: { pts, halfWidthM: Number(roadHalfWidthM) || 0 } } : null;
+  }
+  if (!center || !Number.isFinite(center.lat) || !Number.isFinite(center.lng) || !(sizeM > 0)) return null;
+  return { bounds: frameBounds(center, sizeM, sizeM, Number(angle) || 0) };
+}
+
+/** Whether a point is inside a pointsArea: within the road's width of its stretch, or inside the map's square. */
+export function pointInArea(p, area) {
+  if (!p || !area) return false;
+  if (area.road) {
+    const { pts, halfWidthM } = area.road;
+    const k = metresPerDegree(p.lat);
+    let best = Infinity;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const ax = (pts[i].lng - p.lng) * k.lng; const ay = (pts[i].lat - p.lat) * k.lat;
+      const bx = (pts[i + 1].lng - p.lng) * k.lng; const by = (pts[i + 1].lat - p.lat) * k.lat;
+      const ex = bx - ax; const ey = by - ay; const L2 = ex * ex + ey * ey || 1;
+      const t = Math.max(0, Math.min(1, -(ax * ex + ay * ey) / L2));
+      best = Math.min(best, fastHypot(ax + ex * t, ay + ey * t));
+    }
+    return best <= halfWidthM;
+  }
+  return pointInBounds(p, area.bounds);
 }
 
 /** Compass bearing in degrees (0 = north, clockwise) from one lat/lng to another. */

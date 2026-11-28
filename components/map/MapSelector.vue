@@ -421,6 +421,7 @@ import { tilesFrame } from '../../services/tileLayout.js';
 import { useBackgroundEditor } from '../../composables/useBackgroundEditor.js';
 import { attachBackgroundLayer } from './backgroundLayer.js';
 import { attachSpawnPointLayer } from './spawnPointLayer.js';
+import { pointsArea } from '../../services/spawnPoints.js';
 import { usePointsEditor } from '../../composables/usePointsEditor.js';
 
 // Fix Leaflet icon assets
@@ -1235,7 +1236,15 @@ const store = useMainStore();
 const pointsEditor = usePointsEditor();
 let pointLayer = null;
 // the box a point must be in to be exported: the export area (or an upload's crop / coverage)
-const pointsBox = computed(() => uploadedCropBounds.value || (showUploadedCoverageBounds.value ? nativeCoverageBounds.value : selectionBounds.value));
+// (the area the points are exported from (services/spawnPoints.js pointsArea / pointInArea): an upload's own box, the
+// road's corridor in road mode, the turned square for a turned tile, else the selection)
+const pointsBox = computed(() => {
+  const up = uploadedCropBounds.value || (showUploadedCoverageBounds.value ? nativeCoverageBounds.value : null);
+  if (up) return { bounds: up };
+  if (roadModeOn.value) return pointsArea({ mode: 'road', road: store.road, roadHalfWidthM: store.roadHalfWidthM });
+  if (turnFrame.value) return { bounds: turnFrame.value };
+  return selectionBounds.value ? { bounds: selectionBounds.value } : null;
+});
 watch(
   () => [store.points, store.pointTool, store.selectedPointId, pointsBox.value, locale.value],
   () => pointLayer?.update(),

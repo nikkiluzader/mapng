@@ -99,8 +99,7 @@ import { Navigation, MapPinPlus, Star, Trash2, Compass, AlertTriangle, Car } fro
 import SettingSection from '../base/SettingSection.vue';
 import { useMainStore } from '../../stores/mainStore';
 import { usePointsEditor } from '../../composables/usePointsEditor.js';
-import { computeMetricSelectionBounds } from '../../services/uploadBounds';
-import { MAX_POINTS, POINT_NAME_MAX, pointInBounds } from '../../services/spawnPoints.js';
+import { MAX_POINTS, POINT_NAME_MAX, pointsArea, pointInArea } from '../../services/spawnPoints.js';
 
 const props = defineProps({
   center: { type: Object, required: true },
@@ -116,11 +115,19 @@ const TOOL = 'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 round
 const TOOL_OFF = 'border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:border-brand';
 const TOOL_ON = 'border-brand bg-brand text-white';
 
-// (the box as the sidebar knows it; the map checks its own live box)
-const box = computed(() => computeMetricSelectionBounds(props.center, (Number(props.resolution) || 0) * (Number(props.metersPerPixel) || 1)));
+// (the area as the sidebar knows it: the road's corridor in road mode, the turned square for a turned tile, else the
+// box; the map checks its own live one, services/spawnPoints.js pointsArea)
+const area = computed(() => pointsArea({
+  mode: store.areaMode,
+  road: store.road,
+  roadHalfWidthM: store.roadHalfWidthM,
+  center: props.center,
+  sizeM: (Number(props.resolution) || 0) * (Number(props.metersPerPixel) || 1),
+  angle: store.areaMode !== 'road' && store.tiles.length <= 1 ? store.areaAngle : 0,
+}));
 const rows = computed(() => store.points.map((p, i) => ({
   p,
-  outside: !!box.value && !pointInBounds(p, box.value),
+  outside: !!area.value && !pointInArea(p, area.value),
   placeholder: t('spawnPoints.pointN', { n: i + 1 }),
 })));
 const hasDefault = computed(() => store.points.some((p) => p.isDefault));

@@ -6,7 +6,7 @@
 // to aim it. State: store.points (services/spawnPoints.js); actions:
 // composables/usePointsEditor.js; list: components/controls/SpawnPoints.vue.
 import L from 'leaflet';
-import { bearingDeg, pointInBounds, pointLabel } from '../../services/spawnPoints.js';
+import { bearingDeg, pointInArea, pointLabel } from '../../services/spawnPoints.js';
 
 const HANDLE_PX = 44;     // the aim handle this far out along the arrow
 const AIM_MIN_PX = 8;     // a press dragged less than this places without aiming
@@ -87,7 +87,7 @@ export function attachSpawnPointLayer(map, opts) {
     const seen = new Set();
     points.forEach((p, index) => {
       seen.add(p.id);
-      const outside = !pointInBounds(p, bounds);
+      const outside = !pointInArea(p, bounds);
       const label = pointLabel(p, index);
       const tip = `${escapeHtml(label)}${p.isDefault ? ` · ${escapeHtml(t('spawnPoints.spawnTag'))}` : ''}${outside ? `<br><span class="mapng-point-tip-warn">${escapeHtml(t('spawnPoints.outside'))}</span>` : ''}`;
       let m = markers.get(p.id);
