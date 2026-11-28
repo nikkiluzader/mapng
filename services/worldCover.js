@@ -10,6 +10,7 @@
 // exporter read the bucket directly.
 // https://esa-worldcover.org  ·  https://registry.opendata.aws/esa-worldcover-vito/
 import { fromUrl } from 'geotiff';
+import { frameLatLngAt, isTurned } from './mapFrame.js';
 
 export const WORLDCOVER_BUCKET = 'https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/';
 export const WORLDCOVER_PROXY = '/api/worldcover/';
@@ -92,6 +93,21 @@ async function readWorldCoverGrid(bounds, nx, ny, { signal, base = inNode() ? WO
     if (c1 <= c0 || r1 <= r0) continue;
     const [d] = await img.readRasters({ window: [c0, r0, c1, r1], signal });
     const w = c1 - c0; const h = r1 - r0;
+    // (a turned map: each cell's point along the map's own axes (services/mapFrame.js); its readers take the grid in
+    // the level's frame, and read as the north-up box round it the land cover lay turned against the roads (the user,
+    // in game, 2026-11-28))
+    if (isTurned(bounds)) {
+      for (let y = 0; y < ny; y++) {
+        for (let x = 0; x < nx; x++) {
+          const { lat, lng } = frameLatLngAt(bounds, (x + 0.5) / nx, (y + 0.5) / ny);
+          if (lat < south || lat > north || lng < west || lng > east) continue;
+          const j = Math.min(h - 1, Math.max(0, Math.floor((lat - y1) / ry) - r0));
+          const i = Math.min(w - 1, Math.max(0, Math.floor((lng - x0) / rx) - c0));
+          out[y * nx + x] = d[j * w + i];
+        }
+      }
+      continue;
+    }
     for (let y = 0; y < ny; y++) {
       const lat = bounds.north - ((y + 0.5) / ny) * (bounds.north - bounds.south);
       if (lat < south || lat > north) continue;

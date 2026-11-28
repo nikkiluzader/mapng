@@ -13294,8 +13294,11 @@ function rasterizeAreas(areas, w, h, bounds) {
   const { north, south, east, west } = bounds;
   const gx = (lng) => ((lng - west) / (east - west)) * w;
   const gy = (lat) => ((north - lat) / (north - south)) * h;
+  // (a turned map's grid runs along its own axes: services/mapFrame.js frameUV)
+  const turned = isTurned(bounds);
+  const cellOf = (p) => { if (!turned) return [gx(p.lng), gy(p.lat)]; const q = frameUV(bounds, p.lat, p.lng); return [q.u * w, q.v * h]; };
   for (const { ring, holes } of areas) {
-    const rings = [ring, ...(holes || [])].map((r) => r.map((p) => [gx(p.lng), gy(p.lat)]));
+    const rings = [ring, ...(holes || [])].map((r) => r.map(cellOf));
     let y0 = Infinity; let y1 = -Infinity;
     for (const [, y] of rings[0]) { if (y < y0) y0 = y; if (y > y1) y1 = y; }
     for (let row = Math.max(0, Math.floor(y0)); row <= Math.min(h - 1, Math.ceil(y1)); row++) {

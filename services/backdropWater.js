@@ -15,8 +15,8 @@ export function backdropHeightSampler(heights, { bounds, worldSize, minHeight = 
   const tiles = (heights || []).filter((t) => t?.heightMap && t.width > 1 && t.height > 1);
   if (!tiles.length) return () => NaN;
   return (x, y) => {
-    const lat = bounds.north - (0.5 - y / worldSize) * (bounds.north - bounds.south);
-    const lng = levelLatLng(bounds, x, y, worldSize).lng;
+    // (both from the level's frame: a turned map's point is not a box stretch in either)
+    const { lat, lng } = levelLatLng(bounds, x, y, worldSize);
     for (const t of tiles) {
       const b = t.bounds;
       if (lat > b.north || lat < b.south || lng < b.west || lng > b.east) continue;

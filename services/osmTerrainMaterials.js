@@ -16,6 +16,7 @@ import {
 import { TERRAIN_MATERIAL_LIBRARY } from './beamngTerrainMaterialLibrary.js';
 import { buildUrbanRoadClassifier, estimateRoadCrossSection, isOneWayRoad } from './roadWidth.js';
 import { placeRoadFeatures } from './placedRoads.js';
+import { frameUV, isTurned } from './mapFrame.js';
 import { getEffectiveRoadLayer } from './roadNetwork.js';
 import { CURB_ONLY_M, sidewalkSides } from './beamngSidewalks.js';
 import { osmRockAllowed, steepRockFrom } from './worldCover.js';
@@ -483,8 +484,11 @@ function geoToTerrainPx(lat, lng, bounds, size) {
   // and geoToWorld() object placement — all three share this mapping so material
   // carves line up with the drawn texture and the placed decal roads. SW origin
   // (py northward).
-  const normX = (lng - bounds.west)  / (bounds.east  - bounds.west);
-  const normY = (lat - bounds.south) / (bounds.north - bounds.south);
+  // (a turned map: along its own axes, services/mapFrame.js frameUV; the box stretch drew the material layer square to
+  // the box round it while the roads and texture turned (the user, in game, 2026-11-28))
+  let normX; let normY;
+  if (isTurned(bounds)) { const q = frameUV(bounds, lat, lng); normX = q.u; normY = 1 - q.v; }
+  else { normX = (lng - bounds.west) / (bounds.east - bounds.west); normY = (lat - bounds.south) / (bounds.north - bounds.south); }
   return {
     // (the game's grid, services/terrainLookup.js: sample c at c squares from the west / south edge)
     px: Math.max(0, Math.min(size - 1, Math.round(normX * size))),

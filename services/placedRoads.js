@@ -1,7 +1,7 @@
 // Roads where the export builds them: a way whose mapped line is off its carriageway's middle (placement tags,
 // lanePlacement.js) moved by its shift, and a placement=transition way joined to its neighbours.
 //
-// placement=transition (https://wiki.openstreetmap.org/wiki/Tag:placement%3Dtransition): the short bit of way between
+// placement=transition (OSM wiki page Tag:placement=transition): the short bit of way between
 // two ways whose placements do not line up (a fork, a lane gained or dropped); its line runs across the lanes only to
 // link the two, so its own angle and attributes no longer matter. Drawn on its line it was a diagonal stub across
 // the lanes (thecoachtoma, Discord 2026-11-27). Here each end is carried to where its neighbour's drawn road is at that
