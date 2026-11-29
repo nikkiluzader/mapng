@@ -3385,7 +3385,7 @@ function dividerOnto(f, n, k) {
   if (k < f.nF) { const j = f.nF - k; return j <= n.nF - 1 ? n.nF - j : 0; }
   const j = k - f.nF; const nB = n.lanes - n.nF; return j <= nB - 1 ? n.nF + j : 0;
 }
-export function findWidthTapers(ways) {
+export function findWidthTapers(ways, { crossedAt = null } = {}) {
   // (ends met by where they lie, not their node keys: two ways sharing an
   // OSM node came out under different keys, and the step stayed)
   const ends = [];
@@ -3432,6 +3432,10 @@ export function findWidthTapers(ways) {
     const sa = sideOf(a); const sb = sideOf(b);
     const sign = sa.n[0] * sb.n[0] + sa.n[1] * sb.n[1] >= 0 ? 1 : -1;
     const sideways = Math.abs(sa.s - sign * sb.s);
+    // (no taper where another road meets the joint across it, a side street or a driveway: a lane gained to turn into it
+    // ends there, square at the junction. Narrowed into the next piece, the turn lane closed before the turn
+    // (thecoachtoma's Savanoriu pr., Discord 2026-11-29: the side road was a driveway, not one of these pieces))
+    if ((step >= WIDTH_TAPER_STEP_M || sideways >= SHIFT_TAPER_MIN_M) && crossedAt && crossedAt(a.p, a.out, [a.k, b.k])) continue;
     if (step < WIDTH_TAPER_STEP_M) {
       // (as wide on both sides but shifted sideways, a lane ending on one side as one begins on the other: the longer
       // piece eased onto the other's line over a lane-change run. It stepped sideways at the joint, grass in the step
@@ -7562,6 +7566,30 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
     }
     return o;
   };
+  // (the roads that may cross a joint, side streets and driveways included (the pieces above are the drawn ones only):
+  // their nodes on a grid, each with the way's direction there, for findWidthTapers' crossedAt)
+  const CROSS_NEAR_M = 4; const CROSS_COS = 0.8; const crossGrid = new Map();
+  for (const f of terrainData.osmFeatures || []) {
+    const hw = f?.tags?.highway;
+    if (f?.type !== 'road' || !hw || NON_DRIVEABLE_HIGHWAYS.has(hw) || !(f.geometry?.length > 1) || getEffectiveRoadLayer(f.tags) !== 0) continue;
+    const P = f.geometry.map((q) => geoToWorldPoint(q.lat, q.lng, terrainData, squareSize, 0));
+    for (let i = 0; i < P.length; i++) {
+      const a = P[Math.max(0, i - 1)]; const b = P[Math.min(P.length - 1, i + 1)]; const L = fastHypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const key = `${Math.floor(P[i][0] / CROSS_NEAR_M)},${Math.floor(P[i][1] / CROSS_NEAR_M)}`;
+      if (!crossGrid.has(key)) crossGrid.set(key, []);
+      crossGrid.get(key).push({ x: P[i][0], y: P[i][1], dx: (b[0] - a[0]) / L, dy: (b[1] - a[1]) / L, id: f.id });
+    }
+  }
+  const crossedJoints = [];
+  const taperCrossedAt = (p, out, ks) => {
+    const ids = new Set(ks.map((k) => drivableRoads[k]?.sourceFeature?.id));
+    const cx = Math.floor(p[0] / CROSS_NEAR_M); const cy = Math.floor(p[1] / CROSS_NEAR_M);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const q of crossGrid.get(`${cx + dx},${cy + dy}`) || []) {
+      if (ids.has(q.id) || fastHypot(q.x - p[0], q.y - p[1]) > CROSS_NEAR_M) continue;
+      if (Math.abs(q.dx * out[0] + q.dy * out[1]) < CROSS_COS) { crossedJoints.push(drivableRoads[ks[0]]?.sourceFeature?.tags?.name || drivableRoads[ks[0]]?.highway || '?'); return true; }
+    }
+    return false;
+  };
   const widthTapers = findWidthTapers(drivableRoads.map((sf, k) => (shouldGenerateDecalRoads(sf.highway, sf.sourceFeature.tags || {})
     ? (() => {
       const xy = sf.geometry.map((pt) => geoToWorldPoint(pt.lat, pt.lng, terrainData, squareSize, 0).slice(0, 2));
@@ -7578,10 +7606,11 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
         return [at, { half: widthsOf(sf).styleHalfWidth - alongNarrow(a, t), lineEdge: f.lineEdge, lineCentre: f.lineCentre, lineShares: f.lineShares }];
       })) : null };
     })()
-    : null)));
+    : null)), { crossedAt: taperCrossedAt });
   {
     // (what the width step did: the roads narrowed to the next piece of themselves, by name or class and ref)
     const names = [...widthTapers.keys()].map((k) => drivableRoads[k]?.sourceFeature?.tags?.name || drivableRoads[k]?.highway || '?');
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Width tapers: ${crossedJoints.length} joint(s) with a road crossing them left square (a lane ending at a side road or driveway)${crossedJoints.length ? ` (${[...new Set(crossedJoints)].slice(0, 8).join(', ')})` : ''}.`);
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Width tapers: ${widthTapers.size} road piece(s) narrowed to the next piece of the same road${names.length ? ` (${[...new Set(names)].slice(0, 12).join(', ')}${names.length > 12 ? ', ...' : ''})` : ''}.`);
   }
   // Carriageway splits (carriagewaySplits.js): a two-way road dividing into two one-way carriageways is no junction;

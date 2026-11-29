@@ -374,6 +374,14 @@ function roads(regionKey) {
     label('change:lanes no|not_right|yes: each divider crossed from its right-hand lane only (solid + dashed pairs)', -450, -1000, [55, 0]);
     way(run(0, -1000, 400, -1000, 20), { highway: 'secondary', lanes: '4', 'lanes:forward': '2', 'lanes:backward': '2', 'change:lanes:forward': 'yes|no', 'change:lanes:backward': 'no|no', name: 'Lane change M2' });
     label('change:lanes:forward yes|no (solid + dashed), :backward no|no (solid)', 200, -1000, [55, 0]);
+    // N: a lane gained to turn into a driveway (thecoachtoma's Savanoriu pr., Discord 2026-11-29): one way of 2 lanes, then
+    // 3 (left|| at its end), then 2 again, the driveway meeting the joint from the side. The 3-lane piece runs full width
+    // to the driveway and ends square there; it was narrowed into the next piece and the turn lane closed before the turn
+    way(run(450, -1000, 500, -1000, 10), { highway: 'primary', oneway: 'yes', lanes: '2', name: 'Turn lane N' });
+    way(run(500, -1000, 560, -1000, 10), { highway: 'primary', oneway: 'yes', lanes: '3', 'turn:lanes': 'left||', name: 'Turn lane N' });
+    way(run(560, -1000, 620, -1000, 10), { highway: 'primary', oneway: 'yes', lanes: '2', name: 'Turn lane N' });
+    way([[560, -1000], [560, -980]], { highway: 'service', service: 'driveway' });
+    label('a lane gained to turn into a driveway: full width to it, ending square', 535, -1000, [55, 0]);
     // K: thecoachtoma's apartment-complex streets (Discord 2026-11-27). K1: a one-lane residential street tagged width=2.8,
     // drawn 2.8 m (the class's 4.4 m floor overrode the tag). K2: a service road off it, width=2.8 with sidewalk=left
     // (its own sidewalk, built as along a street). K3: a service road turning 90 degrees (drawn in two pieces at the
