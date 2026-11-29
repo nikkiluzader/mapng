@@ -1,6 +1,7 @@
 import { makeRoadNodeKey } from './roadNetwork.js';
 import { NON_DRIVEABLE_HIGHWAYS, racewayHalfWidth } from './roadWidth.js';
 import { fastHypot } from './fastMath.js';
+import { isTransition } from './placedRoads.js';
 import { activeRailKind } from './railways.js';
 
 /**
@@ -233,6 +234,10 @@ export function roundRoadCorners(osmFeatures) {
         if (ends.length !== 2 || nodeUse.get(k) !== 2 || ends[0].fi === ends[1].fi) continue;
         const p0 = profiles[ends[0].fi]; const p1 = profiles[ends[1].fi];
         if (!p0 || !p1 || p0.family !== p1.family) continue;
+        // (not into a placement=transition way: its line runs across the lanes only to link two ways, the bend at its end
+        // is no bend of the road (services/placedRoads.js). Rounded, the ways either side curved a metre toward it and
+        // the road drawn straight through had an S in it (roads test level scene G, seen in game 2026-11-29))
+        if (isTransition(osmFeatures[ends[0].fi]?.tags) || isTransition(osmFeatures[ends[1].fi]?.tags)) continue;
         joinOf.set(k, ends);
     }
     // Carried nodes: one line passes through, the others only end there (a siding leaving the main line at a switch, a
