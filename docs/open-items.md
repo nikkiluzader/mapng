@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-11-29 (main f10c245, dev c0e2222 = main + the dev.7 version bump; **0.3.7 is Latest**; test build v0.3.8-dev.7 out)
+Last reviewed: 2026-11-29 (main 7a25137, dev 485ad8e = main + the dev.8 version bump; **0.3.7 is Latest**; test build v0.3.8-dev.8)
 
 The short "now" board: current work, what waits on someone, and checks owed on shipped work. The other tracking
 files: `refs/output/backlog.md` holds everything wanted later, by area; `refs/output/releases.md` what shipped;
@@ -12,14 +12,12 @@ is where each item's full text, numbers and file names now live.
 
 ## Branch state
 
-- **dev at 637740d (+ tracking), main at f10c245** (2026-11-29): dev is ahead of main by the review fixes (33151d5)
-  and the transition rounding fix (637740d); not in a test build yet (the last is v0.3.8-dev.7). Main and the next
-  -dev tag: the user's go-ahead.
+- **main at 7a25137, dev at 485ad8e** (2026-11-29; dev = main + the dev.8 version bump). v0.3.8-dev.8 tagged: the review
+  fixes (33151d5), no rounding into transitions (637740d), unpaved squares on the texture (7a25137).
 - No work branches.
-- Official test levels: manifest **2026-11-29b** (roads from 637740d, the other four from 33151d5), checked through
-  mapng.com (sizes and checksums match). Roads scenes G, M, N seen in game 2026-11-29; the sidewalks level's "set back"
-  and "dirt pitch" not yet.
-- Sweep: 147/147 on 637740d.
+- Official test levels: manifest **2026-11-29c** (roads from 637740d, sidewalks from 7a25137, the other three from
+  33151d5), checked through mapng.com.
+- Sweep: 147/147 on 7a25137.
 - Tests: 1625 pass. Build clean.
 - Mods folder: no test levels of ours installed (the user's `mapng_test_roads_na_east.zip` was replaced with the new
   official one during the checks).
@@ -34,10 +32,10 @@ zoom, the angle in share codes and Modify, the twin fit's over-narrowing, unpave
 - **Modify on a turned level:** the angle is restored and matched (App.vue, platform/desktop.js); not run on desktop.
 - **Left-hand traffic:** two-way lane lines (and so change:lanes on them) follow the painter's right-hand layout; the
   existing left-hand note for placement covers it. One-way roads read right either way.
-- **In game 2026-11-29:** change:lanes lines right (scene M), turn lane to a driveway right (scene N), the transition
-  straight after 637740d (scene G had an S: corner rounding into the transition), `tsm_rb`'s north spot clean, an
-  app-built turned level spawns in a lane facing along it with the minimap following. Still owed: the big map screen
-  on a turned level, the twin fit on Pramonės pr., the sidewalk level's two new scenes.
+- **In game 2026-11-29, all the owed looks done:** change:lanes lines (scene M), turn lane to a driveway (scene N), the
+  transition straight after 637740d, `tsm_rb`'s north spot, `tsm_pr`'s carriageways at their tagged widths, sidewalks
+  set back, the dirt pitch as earth after 7a25137, and on an app-built turned level the spawn (in a lane, facing along
+  it), minimap and big map.
 - **Not re-read:** the 0.3.6 / 0.3.7 work of 2026-11-23 to 25 (released, each batch swept).
 - A `python3 -m http.server 5197` (pid 162236, since 2026-11-23, serving `public/`): stopping it was refused by the
   session's permissions; the user can stop it.
