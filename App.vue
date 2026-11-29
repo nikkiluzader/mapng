@@ -1108,12 +1108,14 @@ const handleModifyLevel = async (level) => {
     store.setAreaMode('tiles'); store.setTiles([{ dx: 0, dy: 0 }]); store.setTileAnchor(0);
     setCenter({ lat: info.center.lat, lng: info.center.lng }, { force: true });
     if (info.resolution && typeof info.resolution !== 'object') setResolution(info.resolution, { force: true });
+    // (and its turn: a turned level is made again turned, refs/output/rotation-plan.md)
+    store.setAreaAngle(Number(info.generationOptions?.angle) || 0);
   }
   const mpp = Number(info.generationOptions?.processingMetersPerPixel) || 1;
   handleProcessingMetersPerPixelChange(mpp, { force: true });
   lastGenerationKey.value = null;
   await nextTick();
-  generateNextFromLevel(level.levelName, { center: info.center, resolution: info.resolution || resolution.value, mpp });
+  generateNextFromLevel(level.levelName, { center: info.center, resolution: info.resolution || resolution.value, mpp, angle: info.generationOptions?.angle });
   // (the level's own source comes from its saved data, whatever is named here.
   // The window's GPXZ key goes along, as Update sends it: with none, a GPXZ
   // level used to come back on the 30 m)

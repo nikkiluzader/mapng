@@ -116,7 +116,7 @@ import { generateRoadLamps } from './streetLamps.js';
 import { buildIngameProbes } from './ingameProbes.js';
 import { smoothLine } from './lineSmoothing.js';
 import { planTurningCircles, turningCircleCarriageway, turningCircleDecalNodes, gradeTurningCircle } from './turningCircles.js';
-import { buildPlazaMeshes, courtyardPathHalf, courtyardPaved, getPlazaMaterialDefs, isCourtyard, isPlaza, plazaSurface, PLAZA_MATERIAL, plazaTileM } from './plazas.js';
+import { buildPlazaMeshes, courtyardPathHalf, courtyardPaved, getPlazaMaterialDefs, isCourtyard, isPlaza, unpavedSurface, plazaSurface, PLAZA_MATERIAL, plazaTileM } from './plazas.js';
 import { sidewalkSides } from './beamngSidewalks.js';
 import { buildSidewalkMeshesParallel, cornerPatches, inferCrossingSidewalks, buildWallDeckMesh, gutterLines, isCurbedClass, lowerUnderWallDecks, checkPavedGround, CURB_ONLY_M, ZEBRA_CROSSING_MATERIAL, getSidewalkMaterialDefs, SIDEWALK_MATERIALS, sidewalkFootways, streetSides, DEFAULT_SIDEWALK_LOOK, setCurbHeight, CURB_HEIGHTS_M,
 } from './beamngSidewalks.js';
@@ -16426,7 +16426,9 @@ async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
   let backdropMaterialNames = [];
   let backdropDiagnostics = null;
   let backdropHeights = null;
-  if (includeBackdrop) {
+  if (includeBackdrop && isTurned(exportTerrainData.bounds)) {
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Backdrop: asked for, left out: the map is turned (${exportTerrainData.bounds.angle} degrees) and the surrounding tiles are still cut north-up (services/surroundingTiles.js); the level ends at the map's edge.`);
+  } else if (includeBackdrop) {
     // (its tiles are in the download cache: the export's data step fetched them)
     beginStep('backdrop', `Building the surrounding backdrop (${backdropElevationSource === 'global30m' ? 'global 30 m' : backdropElevationSource.toUpperCase()} elevation + satellite imagery, 8 tiles)…`);
     await yield_();
@@ -16774,8 +16776,13 @@ async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
   // pedestrian squares, paved on the terrain as it now lies (plazas.js)
   if (includeRoads) {
     const toW = (p) => geoToWorldPoint(p.lat, p.lng, exportTerrainData, squareSize, 0);
-    const squares = (exportTerrainData.osmFeatures || []).filter(isPlaza)
+    // (not one mapped unpaved, surface=dirt / grass / gravel / sand ...: a dirt pitch or a green is ground, painted in its
+    // material (osmTerrainMaterials roadGroundMat); it was laid in concrete pavers, the fallback for an unknown surface)
+    const allSquares = (exportTerrainData.osmFeatures || []).filter(isPlaza);
+    const unpavedSquares = allSquares.filter((f) => unpavedSurface(f.tags.surface));
+    const squares = allSquares.filter((f) => !unpavedSurface(f.tags.surface))
       .map((f) => ({ ring: f.geometry.map(toW), surface: plazaSurface(f.tags.surface) }));
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Pedestrian squares: ${squares.length} paved in their surface; ${unpavedSquares.length} mapped unpaved left as ground${unpavedSquares.length ? ` (${[...new Set(unpavedSquares.map((f) => f.tags.surface))].join(', ')})` : ''}.`);
     // courtyards: flagstone, their footways laid as bordered brick paths
     // (in grass with dirt paths a courtyard read as a park in a box)
     const footways = (exportTerrainData.osmFeatures || [])
@@ -17442,6 +17449,10 @@ async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
     : null;
   const spawnPlan = planSpawnPoints(options.points, {
     bounds: exportTerrainData.bounds,
+    // (a shaped level, tiles or a road's corridor: only where its ground is built. Tested against the box alone, a point
+    // beside the road but off its corridor was exported, over ground that is not there, though the app's list said
+    // "not exported")
+    onGround: footprint?.keepSquare ? (x, y) => { const N = footprint.size; return !!footprint.keepSquare(Math.floor(x / squareSize + N / 2), Math.floor(y / squareSize + N / 2)); } : null,
     project: (lat, lng) => geoToWorldPoint(lat, lng, exportTerrainData, squareSize),
     carriageways: decalRoads.carriageways || [],
     groundAt: terrainGroundAt(exportTerrainData, squareSize),

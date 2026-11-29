@@ -154,6 +154,9 @@ export function pavedWalkSurface(surface, { americas = false } = {}) {
   return set === 'pavers' || set === 'concrete' ? null : set;
 }
 
+/** A surface=* that is no paving: earth, grass, sand, gravel. A pedestrian area mapped in one is left as ground. */
+export const unpavedSurface = (surface) => /^(grass|grass_paver|dirt|ground|earth|sand|gravel|fine_gravel|compacted|pebblestone|unpaved|mud|soil|woodchips|clay)$/.test(String(surface ?? '').trim().toLowerCase());
+
 /** Is this OSM feature a pedestrian square? */
 export function isPlaza(f) {
   const t = f?.tags || {};

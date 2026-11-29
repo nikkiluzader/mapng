@@ -27,6 +27,8 @@ const shortTexts = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === 'stri
  * A config's area, checked (a pasted code is someone else's data): { mode: 'tiles', tiles: { list, together, snap } }
  * or { mode: 'road', road: { pts, startM, endM, halfWidthM, names, refs, highway } }; null for one tile (the default).
  */
+/** A turned square's angle from a code: whole degrees, -179..180; 0 for anything else. */
+export const sanitizeAngle = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n > -180 && n <= 180 ? n : 0; };
 export function sanitizeArea(a) {
   if (!a || typeof a !== 'object') return null;
   if (a.mode === 'road' && a.road && Array.isArray(a.road.pts)) {
@@ -172,6 +174,8 @@ export function buildSessionConfig(runConfiguration, storage = globalThis.localS
   // the area: tiles or a road, when it is not the single square
   const a = sanitizeArea(area);
   if (a) config.area = a;
+  // (one square turned off north, refs/output/rotation-plan.md: its angle, whole degrees clockwise)
+  if (!a) { const t = sanitizeAngle(storage?.getItem?.('mapng_area_angle')); if (t) config.areaAngle = t; }
   return config;
 }
 
@@ -294,6 +298,7 @@ const MAX_MASK_ITEMS = 20000;
 export function sanitizeSessionConfig(config) {
   const c = { ...config };
   if (c.area != null) { const a = sanitizeArea(c.area); if (a) c.area = a; else delete c.area; }
+  if (c.areaAngle != null) { const t = sanitizeAngle(c.areaAngle); if (t && !c.area) c.areaAngle = t; else delete c.areaAngle; }
   if (c.center != null) {
     const lat = Number(c.center?.lat); const lng = Number(c.center?.lng);
     if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 85.06 && Math.abs(lng) <= 180) c.center = { ...c.center, lat, lng };

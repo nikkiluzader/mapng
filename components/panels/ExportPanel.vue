@@ -134,6 +134,8 @@
           <!-- Elevation around the map, beyond its edges -->
           <SettingCard :title="t('exportPanel.ui.cardSurroundings')">
             <p v-if="isRoadLevel" data-testid="backdrop-road-off" class="text-caption leading-snug text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.backdropRoadOff') }}</p>
+            <!-- (nor for a turned area yet: the tiles round it are fetched north-up, services/surroundingTiles.js) -->
+            <p v-else-if="isTurnedLevel" data-testid="backdrop-turned-off" class="text-caption leading-snug text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.backdropTurnedOff') }}</p>
             <SettingRow v-else :label="t('exportPanel.includeBackdrop')" :hint="backdropNotHere ? t('exportPanel.ui.backdropNotHere') : t(`exportPanel.ui.backdropHint_${beamNGBackdropSource}`)">
               <select v-model="beamNGBackdropSource" :class="SELECT_XS">
                 <option value="off">{{ t('exportPanel.ui.backdropOff') }}</option>
@@ -1137,7 +1139,8 @@ const backdropCovers = (source) => backdropSourceCovers(source, props.terrainDat
 // 150 x 100 km of terrain and picture, which stalled at half way and ran the window out of memory (lominsa,
 // 2026-11-24). The choice stays stored for other maps)
 const isRoadLevel = computed(() => (props.terrainData?.road?.pts?.length || 0) > 1);
-const backdropInUse = computed(() => (isRoadLevel.value ? 'off' : effectiveBackdropSource(beamNGBackdropSource.value, props.terrainData?.bounds, { gpxzOk: canUseGpxzBackdrop.value })));
+const isTurnedLevel = computed(() => !!(props.terrainData?.bounds?.angle && props.terrainData?.bounds?.frame));
+const backdropInUse = computed(() => (isRoadLevel.value || isTurnedLevel.value ? 'off' : effectiveBackdropSource(beamNGBackdropSource.value, props.terrainData?.bounds, { gpxzOk: canUseGpxzBackdrop.value })));
 const backdropNotHere = computed(() => !isRoadLevel.value && beamNGBackdropSource.value !== 'off' && backdropInUse.value !== beamNGBackdropSource.value);
 // (what the 2D preview reads: no backdrop drawn or fetched there for a road level either)
 watch([beamNGBackdropSource, isRoadLevel], ([v, road]) => { store.backdropSource = road ? 'off' : (v || 'off'); }, { immediate: true });
@@ -2451,7 +2454,8 @@ const handleBeamNGLevelExport = async ({ keepCheck = false } = {}) => {
     // around the upload's geographic bounds and scaled by the processing
     // resolution, exactly like a standard export.
     const effectiveBackdropSource = backdropInUse.value;
-    const effectiveIncludeBackdrop = effectiveBackdropSource !== 'off';
+    // (never on a turned area: its backdrop tiles would be north-up round a turned level)
+    const effectiveIncludeBackdrop = effectiveBackdropSource !== 'off' && !isTurnedLevel.value;
     // Basic mode ignores the (hidden) per-category boxes: buildings, trees,
     // rocks and water whenever OSM data exists.
     const advanced = advancedMode.value;

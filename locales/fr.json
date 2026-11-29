@@ -619,6 +619,7 @@
       "backdropHint_kron86": "Le modèle de terrain à 1 m de la Pologne (NMT) autour de la carte",
       "backdropNotHere": "Cette source n'a pas de données pour cette carte : le relief mondial à 30 m est utilisé autour.",
       "backdropRoadOff": "Pas d'arrière-plan pour un niveau le long d'une route : le terrain autour d'une longue route est surtout loin d'elle, trop à télécharger. Le niveau s'arrête au couloir de la route.",
+      "backdropTurnedOff": "Pas encore d'arrière-plan pour une zone tournée : le terrain autour de la carte est encore chargé orienté au nord et ne s'alignerait pas. Le niveau s'arrête au bord de la carte.",
       "backdropHint_gpxz": "Terrain GPXZ autour de la carte (utilise votre clé GPXZ)",
       "terrainSummary_ready": "Terrain : Prêt à rouler. Toutes les retouches sont faites.",
       "terrainSummary_custom": "Terrain : Personnalisé. Seules les retouches choisies sont faites.",

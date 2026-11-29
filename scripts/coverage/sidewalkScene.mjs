@@ -525,6 +525,8 @@ export function sidewalks(regionKey, makeBuilder) {
     o.ln(-40, 15, -40, 90, { highway: 'service', access: 'destination' }, 10);
     o.lab('pedestrian square (sett) with a building in it and a service road across', 0, 50, [70, 0]);
     o.ar([[-70, -20], [0, -20], [0, -80], [-70, -80]], { 'area:highway': 'pedestrian' }); o.lab('area:highway=pedestrian', -35, -50, [50, 0]);
+    // (a pedestrian area mapped unpaved: left as ground in its material, not paved (2026-11-29))
+    o.ar([[40, -20], [80, -20], [80, -50], [40, -50]], { highway: 'pedestrian', area: 'yes', surface: 'dirt', name: 'Dirt pitch' }); o.lab('pedestrian area, surface=dirt: ground, no paving', 60, -35, [40, 0]);
     o.ln(20, -10, 20, -90, { highway: 'pedestrian', surface: 'paving_stones', name: 'Pedestrian lane' }); o.col(-80, -15, 20, { back: 6 });
     o.nd(20, -12, { barrier: 'bollard' }); o.lab('pedestrian street with a bollard at its mouth', 20, -50, [45, 90]);
   });

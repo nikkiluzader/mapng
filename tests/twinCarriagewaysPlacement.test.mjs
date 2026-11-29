@@ -32,3 +32,16 @@ test('mapped lane widths (width:lanes:start / :end): never capped', () => {
   const r = fitTwinCarriageways(pair({ 'width:lanes:start': '4.5|4.5', 'width:lanes:end': '3.75|3.75' }, { 'width:lanes': '3.5|3.5' }));
   assert.equal(capOf(r, 'a'), undefined); assert.equal(capOf(r, 'b'), undefined);
 });
+
+test('lines on the far edges, the roads reaching toward each other across a 12 m gap: capped to the share, not twice the overlap', () => {
+  // a runs east along y = -6 with its line on its right edge (right_of:2 of 2): the road lies north of it, toward b;
+  // b runs west along y = +6, its road south of it. Each 2 x 3.5 m lanes + rural extras; the space between is 12 m
+  const r = fitTwinCarriageways([
+    { id: 'a', type: 'road', tags: { highway: 'primary', oneway: 'yes', lanes: '2', placement: 'right_of:2' }, geometry: [P(0, -6), P(300, -6)] },
+    { id: 'b', type: 'road', tags: { highway: 'primary', oneway: 'yes', lanes: '2', placement: 'right_of:2' }, geometry: [P(300, 6), P(0, 6)] },
+  ]);
+  const cap = Number(capOf(r, 'a'));
+  // (each is 9 m wide with its shoulders and reaches 8 m toward the other (the line 1 m inside its far edge); it may
+  // reach 5.9 m, so its width becomes 9 x 5.9 / 8 = 6.6 m. Twice the overlap off would have been 4.8 m)
+  assert.ok(Math.abs(cap - 6.6) < 0.15, `cap ${cap}`);
+});

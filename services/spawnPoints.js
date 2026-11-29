@@ -293,7 +293,7 @@ export function snapToCarriageway(x, y, headingDeg, carriageways, { leftHandTraf
  *  - used: false without points (the level as before: the automatic spawn).
  */
 export function planSpawnPoints(points, ctx = {}) {
-  const { bounds, project, carriageways = [], groundAt = () => 0, leftHandTraffic = false, autoSpawn = null, surfaceAt = null } = ctx;
+  const { bounds, project, carriageways = [], groundAt = () => 0, leftHandTraffic = false, autoSpawn = null, surfaceAt = null, onGround = null } = ctx;
   const list = sanitizePoints(points);
   const auto = {
     sphere: { name: DEFAULT_SPAWN_OBJECT, position: autoSpawn?.position || [0, 0, 0], rotationMatrix: autoSpawn?.rotationMatrix || [1, 0, 0, 0, 1, 0, 0, 0, 1] },
@@ -311,6 +311,10 @@ export function planSpawnPoints(points, ctx = {}) {
       return;
     }
     const [x, y] = project(p.lat, p.lng);
+    if (onGround && !onGround(x, y)) {
+      report.push({ id: p.id, name, isDefault: p.isDefault, skipped: true, note: "outside the level's built ground (off the road's corridor or the tiles): not exported" });
+      return;
+    }
     const snap = snapToCarriageway(x, y, p.heading, carriageways, { leftHandTraffic, surfaceAt });
     const flat = snap ? null : flattestNear(x, y, groundAt);
     const at = snap

@@ -712,6 +712,79 @@
     "railway"
    ],
    "note": "Splatplays Crawley Road, Armadale WA (2026-11-25): sidewalk slabs at bent junction corners, curbs vs sidewalk level, area:highway road areas, footpath rail crossings lost at a platform"
+  },
+  {
+   "name": "tsm_rb",
+   "lat": 54.916944,
+   "lng": 23.984839,
+   "size": 512,
+   "dem": "t30",
+   "dems": [
+    "t30"
+   ],
+   "categories": [
+    "roundabout",
+    "placement",
+    "transition"
+   ],
+   "smoke": true,
+   "note": "thecoachtoma's Dainava roundabout (Discord 2026-11-27): placement and placement=transition. Map data from his report (areaFromReport.mjs), not on OSM"
+  },
+  {
+   "name": "tsm_pr",
+   "lat": 54.924509,
+   "lng": 23.977189,
+   "size": 2048,
+   "dem": "t30",
+   "dems": [
+    "t30"
+   ],
+   "categories": [
+    "placement",
+    "lane-widths",
+    "divided"
+   ],
+   "smoke": true,
+   "note": "thecoachtoma's Pramones pr. (2026-11-29): width:lanes:start/end on a divided road mapped on its median edges. Map data from his report",
+   "mpp": 0.25
+  },
+  {
+   "name": "tsm_sav",
+   "lat": 54.90987,
+   "lng": 23.931699,
+   "size": 512,
+   "dem": "t30",
+   "dems": [
+    "t30"
+   ],
+   "categories": [
+    "placement",
+    "turn-lane",
+    "divided"
+   ],
+   "smoke": true,
+   "note": "thecoachtoma's Savanoriu pr. (2026-11-29): a lane gained to turn into a driveway, turn:lanes. Map data from his report",
+   "mpp": 0.6
+  },
+  {
+   "name": "kaunas_2k",
+   "lat": 54.923499,
+   "lng": 23.9762,
+   "size": 2048,
+   "dem": "t30",
+   "dems": [
+    "t30"
+   ],
+   "categories": [
+    "turned",
+    "city"
+   ],
+   "smoke": true,
+   "note": "Kaunas, cut as a 1024 m map turned 30 degrees from the 2048 m area (exportArea ANGLE): the rotated frame end to end",
+   "env": {
+    "ANGLE": "30",
+    "TURN_SIZE": "1024"
+   }
   }
  ]
 }

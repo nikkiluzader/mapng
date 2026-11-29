@@ -332,8 +332,10 @@ const TurnedMixin = {
     const scale = this._map.getZoomScale(e.zoom);
     const c = this._map._latLngToNewLayerPoint(L.latLng(turnedOf().frame.lat, turnedOf().frame.lng), e.zoom, e.center);
     const el = this._image;
-    L.DomUtil.setTransform(el, L.point(c.x - (t.w * scale) / 2, c.y - (t.h * scale) / 2), scale);
-    el.style.transformOrigin = '0 0';
+    // (scaled and turned about the picture's own middle, which is carried to the centre's new place. Turned about its
+    // top-left corner with the middle's offset, the picture swung off the map while the zoom ran)
+    L.DomUtil.setTransform(el, L.point(c.x - t.w / 2, c.y - t.h / 2), scale);
+    el.style.transformOrigin = '50% 50%';
     el.style.transform += ` rotate(${t.angle}deg)`;
   },
 };

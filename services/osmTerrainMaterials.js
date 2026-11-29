@@ -986,7 +986,7 @@ function paintRoadFootprints(layerMap, terrainData, worldSize) {
   for (const feature of osmFeatures) {
     if (feature.tags?.['area:highway'] !== 'pedestrian' || !(feature.geometry?.length >= 3)) continue;
     if (getEffectiveRoadLayer(feature.tags) !== 0) continue;
-    squares.push({ mat: ROAD_STYLE.pedestrian.mat, ring: feature.geometry.map((pt) => toPx(pt.lat, pt.lng)) });
+    squares.push({ mat: roadGroundMat(feature.tags, ROAD_STYLE.pedestrian.mat), ring: feature.geometry.map((pt) => toPx(pt.lat, pt.lng)) });
   }
   let movedRoads = 0;
   for (let fi = 0; fi < placedFeatures.length; fi++) {
@@ -999,7 +999,7 @@ function paintRoadFootprints(layerMap, terrainData, worldSize) {
     // a square (area=yes): its whole outline paved, not a street's width
     // stroked round its edge
     if (tags.area === 'yes') {
-      if (feature.geometry.length >= 3 && getEffectiveRoadLayer(tags) === 0) squares.push({ mat: style.mat, ring: feature.geometry.map((pt) => toPx(pt.lat, pt.lng)) });
+      if (feature.geometry.length >= 3 && getEffectiveRoadLayer(tags) === 0) squares.push({ mat: roadGroundMat(tags, style.mat), ring: feature.geometry.map((pt) => toPx(pt.lat, pt.lng)) });
       continue;
     }
     // Bridges and tunnels are not on the ground: no asphalt in the river

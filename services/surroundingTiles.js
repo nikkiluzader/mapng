@@ -14,6 +14,7 @@ import { loadDataImage } from './dataCache.js';
 import { project, TERRAIN_ZOOM, fetchTerrainData, repairTerrariumBlendedTiles, repairTerrariumNoDataTiles } from './terrain.js';
 import { encode } from 'fast-png';
 import JSZip from 'jszip';
+import { isTurned } from './mapFrame.js';
 
 // --- Constants ---
 
@@ -203,6 +204,9 @@ export const fetchSurroundingTiles = async (
   options = {},
 ) => {
   if (!selectedPositions.length) return {};
+  // (a turned map: none yet. The tiles are cut north-up round the box enclosing the turned square and would lie turned
+  // against the level; every reader of them (the export's backdrop, both previews, the asset exports) gets none)
+  if (isTurned(centerBounds)) { console.log('[Surrounding tiles] None for a turned map: the tiles round it are still north-up.'); return {}; }
 
   const outputSize = resolution;
   const includeSatellite = options?.includeSatellite !== false;

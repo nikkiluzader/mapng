@@ -619,6 +619,7 @@
       "backdropHint_kron86": "Il modello del terreno a 1 m della Polonia (NMT) attorno alla mappa",
       "backdropNotHere": "Questa fonte non ha dati per questa mappa: attorno viene usato il terreno globale a 30 m.",
       "backdropRoadOff": "Nessuno sfondo per un livello lungo una strada: il terreno attorno a una strada lunga è per lo più lontano da essa, troppo da scaricare. Il livello finisce al corridoio della strada.",
+      "backdropTurnedOff": "Ancora nessuno sfondo per un'area ruotata: il terreno attorno alla mappa viene ancora scaricato orientato a nord e non combacerebbe. Il livello finisce al bordo della mappa.",
       "backdropHint_gpxz": "Terreno GPXZ intorno alla mappa (utilizza la tua chiave GPXZ)",
       "terrainSummary_ready": "Terreno: Pronto da guidare. Vengono fatti tutti i ritocchi.",
       "terrainSummary_custom": "Terreno: Personalizzato. Solo i ritocchi scelti.",

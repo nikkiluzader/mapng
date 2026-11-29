@@ -120,8 +120,10 @@ export function fitTwinCarriageways(features) {
       const reachB = Math.max(0, best.aLeftOfB ? best.b.half + ob : best.b.half - ob);
       if (best.d > reachA + reachB + REACH_M) continue;
       along++;
-      // (capped by what it reaches past its share of the space between, GAP_M apart: centred, the old 2 x share)
-      if (best.d < reachA + reachB && reachA > 0) caps.push(2 * (a.half - (reachA - (best.d * (reachA / (reachA + reachB)) - GAP_M / 2))));
+      // (capped so its reach fits its share of the space between, GAP_M apart. A narrower carriageway keeps its line at
+      // the same place across its lanes, so its reach shrinks in proportion to its width: the width times share / reach.
+      // Centred that is the old 2 x share; with the line on its far edge, the share itself)
+      if (best.d < reachA + reachB && reachA > 0) caps.push(2 * a.half * Math.max(0, best.d * (reachA / (reachA + reachB)) - GAP_M / 2) / reachA);
     }
     if (!n || along / n < ALONGSIDE || caps.length / n < OVERLAP) continue;
     caps.sort((x, y) => x - y);

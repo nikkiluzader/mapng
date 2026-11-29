@@ -82,10 +82,13 @@ const regressions = [];
 // one export per cell: an area in its catalogue terrain, or (--matrix) on every terrain x setting
 const cells = [];
 for (const a of list) {
-  if (!MATRIX_MODE) { cells.push({ a, key: a.name, dem: a.dem || 'gpxz', level: `sw_${a.name}`, env: {} }); continue; }
+  // (an area's own switches for the exporter, areas.json env: a turned cut is ANGLE / TURN_SIZE; and dems: the terrains
+  // it is run on, when not every one it has data for)
+  if (!MATRIX_MODE) { cells.push({ a, key: a.name, dem: a.dem || 'gpxz', level: `sw_${a.name}`, env: { ...(a.env || {}) } }); continue; }
   for (const dem of DEMS) {
+    if (Array.isArray(a.dems) && !a.dems.includes(dem)) continue;
     if (!fs.existsSync(path.join(AREAS_DIR, a.name, `${dem}.f32`))) continue;
-    for (const [setting, env] of Object.entries(MATRIX)) cells.push({ a, key: `${a.name}@${dem}/${setting}`, dem, setting, level: `mx_${a.name}_${dem}_${setting}`, env });
+    for (const [setting, env] of Object.entries(MATRIX)) cells.push({ a, key: `${a.name}@${dem}/${setting}`, dem, setting, level: `mx_${a.name}_${dem}_${setting}`, env: { ...env, ...(a.env || {}) } });
   }
 }
 const run = (file, argv, opts) => new Promise((resolve, reject) => execFile(file, argv, opts, (err, stdout, stderr) => (err ? reject(Object.assign(err, { stderr })) : resolve(stdout))));

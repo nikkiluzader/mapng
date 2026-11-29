@@ -513,7 +513,7 @@ import RasterMetaCard from '../controls/RasterMetaCard.vue';
 import { checkUSGSStatus, probeGPXZLimits } from '../../services/terrain';
 import { downloadJsonFile } from '../../services/traceability';
 import { buildRunConfiguration as buildRunConfigurationBase } from '../../services/runConfiguration';
-import { isShareHash, applyStoredSettings, usableMask, buildSessionConfig, describeSessionConfig, encodeSessionCode, encodeSessionCodeWithin, configPoints, sanitizeArea, fetchSharedCode, looksLikeSessionCode, parseSessionText, sendSessionCode, shareIdFrom, shareLink } from '../../services/sessionConfig.js';
+import { isShareHash, applyStoredSettings, usableMask, buildSessionConfig, describeSessionConfig, encodeSessionCode, encodeSessionCodeWithin, configPoints, sanitizeArea, sanitizeAngle, fetchSharedCode, looksLikeSessionCode, parseSessionText, sendSessionCode, shareIdFrom, shareLink } from '../../services/sessionConfig.js';
 import { setBaseTexture } from '../../composables/useBaseTexture.js';
 import SessionConfigDialog from '../modals/SessionConfigDialog.vue';
 import ShareDialog from '../modals/ShareDialog.vue';
@@ -1003,6 +1003,8 @@ const applyPendingConfig = () => {
       store.setAreaMode('tiles'); store.setTiles(area.tiles.list); store.setTileAnchor(area.tiles.anchor); store.setTilesTogether(area.tiles.together); store.setTilesSnap(area.tiles.snap);
     } else if (hasArea) {
       store.setAreaMode('tiles'); store.setTiles([{ dx: 0, dy: 0 }]); store.setTileAnchor(0);
+      // (the one square's turn, 0 when the code has none: as it was shared)
+      store.setAreaAngle(sanitizeAngle(config.areaAngle));
     }
     if (typeof config.rawTerrain === 'boolean') store.setRawTerrain(config.rawTerrain);
     if (typeof config.gapFillSource === 'string' && config.gapFillSource) gapFillSource.value = normalizeGapFillSource(config.gapFillSource);
