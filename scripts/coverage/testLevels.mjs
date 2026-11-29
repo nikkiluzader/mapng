@@ -366,6 +366,14 @@ function roads(regionKey) {
     label('width:lanes:start 3|3|3 -> :end 3|3|5.5, placement=left_of:1: the right lane widening', -450, -965, [55, 0]);
     way(run(0, -930, 400, -930, 20), { highway: 'secondary', lanes: '4', 'lanes:forward': '2', 'lanes:backward': '2', 'width:lanes:backward': '3.5|3.5', 'width:lanes:forward:start': '3.5|3.5', 'width:lanes:forward:end': '3.5|2.5', name: 'Lane widths J2' });
     label('width:lanes:forward:start 3.5|3.5 -> :end 3.5|2.5: a forward lane narrowing', 200, -930, [55, 0]);
+    // M: lane changes, change:lanes (thecoachtoma, Discord 2026-11-29): which dividers may be crossed and from which
+    // side. M1 one-way, three lanes, no|not_right|yes: each divider crossed from its right-hand lane only (the middle lane
+    // may only move left, the left lane not at all): two solid-and-dashed pairs. M2 two-way, change:lanes:forward yes|no
+    // (a pair), :backward no|no (solid)
+    way(run(-650, -1000, -250, -1000, 20), { highway: 'secondary', oneway: 'yes', lanes: '3', 'change:lanes': 'no|not_right|yes', name: 'Lane change M1' });
+    label('change:lanes no|not_right|yes: each divider crossed from its right-hand lane only (solid + dashed pairs)', -450, -1000, [55, 0]);
+    way(run(0, -1000, 400, -1000, 20), { highway: 'secondary', lanes: '4', 'lanes:forward': '2', 'lanes:backward': '2', 'change:lanes:forward': 'yes|no', 'change:lanes:backward': 'no|no', name: 'Lane change M2' });
+    label('change:lanes:forward yes|no (solid + dashed), :backward no|no (solid)', 200, -1000, [55, 0]);
     // K: thecoachtoma's apartment-complex streets (Discord 2026-11-27). K1: a one-lane residential street tagged width=2.8,
     // drawn 2.8 m (the class's 4.4 m floor overrode the tag). K2: a service road off it, width=2.8 with sidewalk=left
     // (its own sidewalk, built as along a street). K3: a service road turning 90 degrees (drawn in two pieces at the

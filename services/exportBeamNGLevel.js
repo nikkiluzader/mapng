@@ -3762,6 +3762,55 @@ export function markingLaneCounts(highway, tags = {}) {
   return { oneWay: false, lanes: nF + nB, nF, nB };
 }
 
+// Lane changes (OSM Key:change, change:lanes / :forward / :backward: per lane, left to right in its direction of travel,
+// yes / no / not_left / not_right; plain change for every lane): which dividers may be crossed, and from which side
+// (thecoachtoma, Discord 2026-11-29: "it's how you can determine what lines to draw on the road"). In the marking frame
+// (offsets negative to the right of the way's node order, divider k at the k-th lane boundary from the right edge, the
+// forward lanes on the right) -> (k) => { fromPlus, fromMinus }: the lane on the divider's + side may cross it toward -,
+// and the - side's toward +. null when nothing is tagged (every divider dashed, as before); a divider whose lanes are
+// not both listed is left dashed.
+const MIXED_LINE_W_M = 0.12;     // a solid-and-dashed pair: each line this wide
+const MIXED_LINE_GAP_M = 0.09;   // ... each this far off the divider
+export function laneChangeCrossing(tags = {}, counts) {
+  const parse = (v) => (v === undefined || String(v).trim() === '' ? null : String(v).split('|').map((x) => x.trim().toLowerCase()));
+  const listFor = (dir, n) => {
+    const keys = dir === 'all' ? ['change:lanes', 'change:lanes:forward'] : [`change:lanes:${dir}`];
+    for (const k of keys) { const l = parse(tags[k]); if (l && l.length === n) return l; }
+    const plain = parse(dir === 'all' ? tags.change : (tags[`change:${dir}`] ?? tags.change));
+    return plain && plain.length === 1 ? Array(n).fill(plain[0]) : null;
+  };
+  const right = (v) => v === 'yes' || v === 'not_left';   // may move to its right
+  const left = (v) => v === 'yes' || v === 'not_right';   // may move to its left
+  if (!counts || !(counts.lanes >= 2)) return null;
+  if (counts.oneWay) {
+    const n = counts.lanes; const list = listFor('all', n); if (!list) return null;
+    const reverse = isReverseOneWayRoad(tags);
+    return (k) => {
+      // (forward: driving right is the - side, the list from the + side; reversed: the other way round)
+      const minus = reverse ? list[k - 1] : list[n - k]; const plus = reverse ? list[k] : list[n - k - 1];
+      if (minus === undefined || plus === undefined) return null;
+      return reverse ? { fromPlus: left(plus), fromMinus: right(minus) } : { fromPlus: right(plus), fromMinus: left(minus) };
+    };
+  }
+  const { nF, nB } = counts;
+  const fwd = listFor('forward', nF); const back = listFor('backward', nB);
+  if (!fwd && !back) return null;
+  return (k) => {
+    if (k < nF) {
+      if (!fwd) return null;
+      const minus = fwd[nF - k]; const plus = fwd[nF - k - 1];
+      return minus === undefined || plus === undefined ? null : { fromPlus: right(plus), fromMinus: left(minus) };
+    }
+    if (k > nF) {
+      if (!back) return null;
+      const j = k - nF; const minus = back[j - 1]; const plus = back[j];
+      // (the backward lanes driven the other way: their left is the frame's - side, the centre)
+      return minus === undefined || plus === undefined ? null : { fromPlus: left(plus), fromMinus: right(minus) };
+    }
+    return null;
+  };
+}
+
 export function buildLineMarkingLayers(highway, tags = {}, styleHalfWidth = 3.5, options = {}) {
   const style = options.style === 'white' ? 'white' : 'americas';
   const majorRoad = MAJOR_ROAD_MARKINGS.has(highway);
@@ -3776,12 +3825,23 @@ export function buildLineMarkingLayers(highway, tags = {}, styleHalfWidth = 3.5,
   const shares = laneLineShares(tags, counts);
   const shareAt = (k, lanes) => (shares && shares.length === lanes + 1 ? shares[k] : k / lanes);
 
+  // (whether each divider may be crossed, change:lanes: laneChangeCrossing; null: dashed as before)
+  const crossing = laneChangeCrossing(tags, counts);
   const pushSeparator = (k, lanes) => {
     const offset = -edgeOffset + 2 * edgeOffset * shareAt(k, lanes);
-    layers.push({
-      name: `line_sep_${k}`, material: GLOBAL_DECAL_MATERIALS.lineWhiteDashed,
-      width: 0.15, offset, renderPriority: 2, ...LINE_LAYER_BASE,
-    });
+    const c = crossing ? crossing(k) : null;
+    const base = { renderPriority: 2, ...LINE_LAYER_BASE };
+    if (!c || (c.fromPlus && c.fromMinus)) {
+      layers.push({ name: `line_sep_${k}`, material: GLOBAL_DECAL_MATERIALS.lineWhiteDashed, width: 0.15, offset, ...base });
+    } else if (!c.fromPlus && !c.fromMinus) {
+      layers.push({ name: `line_sep_${k}`, material: GLOBAL_DECAL_MATERIALS.lineWhite, width: 0.15, offset, ...base });
+    } else {
+      // (crossed from one side only: a solid line and a dashed one side by side, the dashed on the side whose lane may
+      // cross; the game has no white line of the two together)
+      const dashSide = c.fromPlus ? 1 : -1;
+      layers.push({ name: `line_sep_${k}`, material: GLOBAL_DECAL_MATERIALS.lineWhiteDashed, width: MIXED_LINE_W_M, offset: offset + dashSide * MIXED_LINE_GAP_M, ...base });
+      layers.push({ name: `line_sep_${k}_solid`, material: GLOBAL_DECAL_MATERIALS.lineWhite, width: MIXED_LINE_W_M, offset: offset - dashSide * MIXED_LINE_GAP_M, ...base });
+    }
   };
 
   if (counts.oneWay) {

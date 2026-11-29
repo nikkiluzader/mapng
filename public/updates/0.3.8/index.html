@@ -178,6 +178,15 @@
     <figure><img src="images/road-waypoints.png" alt="Road mode on a highway: the stretch with its corridor, the start and end handles and a white waypoint between them." loading="lazy"><figcaption>A road led on by a click: the white marker is the old end, now a waypoint.</figcaption></figure>
   </section>
 
+  <section id="lane-change" data-nav="Lane lines">
+    <div class="kicker">A tester's request</div>
+    <h2>Lane lines from where you may change lanes</h2>
+    <ul>
+      <li><b>change:lanes is read.</b> OSM can say, lane by lane, whether drivers may move left or right (change:lanes, and :forward / :backward on two-way roads). A divider either lane may cross stays dashed; one neither may cross is solid; one only one side may cross gets a solid and a dashed line side by side, the dashed on the side allowed to cross.</li>
+    </ul>
+    <figure><img src="images/lane-change-lines.jpg" alt="Two strips of road from above: a one-way road with two solid-and-dashed pairs, and a two-way road with one pair and one solid divider." loading="lazy"><figcaption>The test level's scene M: change:lanes = no | not_right | yes on a one-way road (top), forward yes | no and backward no | no on a two-way road (bottom).</figcaption></figure>
+  </section>
+
   <section id="transitions" data-nav="Transitions">
     <div class="kicker">From a tester's roundabout in Kaunas</div>
     <h2>Placed roads all the way down</h2>
