@@ -7,6 +7,7 @@ import { readGameTextureBlend, gameTextureBlendStrength } from './gameTextureBle
 import { WC, steepRockFrom } from "./worldCover.js";
 import { fastHypot } from './fastMath.js';
 import { placeRoadFeatures } from './placedRoads.js';
+import { unpavedSurface } from './plazas.js';
 
 // Colors aligned to OSM Carto style definitions
 // Source: https://github.com/gravitystorm/openstreetmap-carto (landcover.mss / water.mss)
@@ -1778,6 +1779,18 @@ const renderFeaturesToCanvas = (
   ctx.lineJoin = "round";
   roads.forEach((f) => {
     const highway = f.tags?.highway;
+    // (a pedestrian area mapped unpaved, a dirt pitch or a green: filled in its ground's colour, as the export leaves it
+    // ground (plazas.js unpavedSurface). Stroked round its outline like a path, it showed as a ring on grass)
+    if ((f.tags?.area === 'yes' && highway === 'pedestrian') || f.tags?.['area:highway'] === 'pedestrian') {
+      if (unpavedSurface(f.tags?.surface) && f.geometry?.length >= 3) {
+        const s = String(f.tags.surface).trim().toLowerCase();
+        ctx.fillStyle = /grass/.test(s) ? COLORS.grass : s === 'sand' ? COLORS.sand : /gravel|pebble|compacted/.test(s) ? COLORS.quarry : COLORS.dirt;
+        ctx.beginPath();
+        drawPathData(ctx, f.geometry.map((p) => toPixel(p.lat, p.lng)));
+        ctx.closePath(); ctx.fill();
+        return;
+      }
+    }
     if (
       ["footway", "path", "pedestrian", "cycleway", "steps", "track"].includes(highway)
     ) {
