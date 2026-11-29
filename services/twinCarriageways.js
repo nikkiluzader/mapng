@@ -13,6 +13,7 @@
 // LANE_MIN_M a lane). Not where OSM gives a width, nor a short overlap (a fork's branches: their joint handles those).
 // Pure: features in, features out.
 
+import { placementShift, placementShiftAt } from './lanePlacement.js';
 import { estimateRoadCrossSection, isOneWayRoad } from './roadWidth.js';
 import { fastHypot } from './fastMath.js';
 
@@ -42,6 +43,9 @@ export function fitTwinCarriageways(features) {
     const t = f?.tags;
     if (f?.type !== 'road' || !Array.isArray(f.geometry) || f.geometry.length < 2 || !t) return;
     if (!CLASSES.has(t.highway) || !isOneWayRoad(t) || t.width || t.area === 'yes' || t.junction === 'roundabout') return;
+    // (nor where the lanes' widths are mapped, width:lanes and its :start / :end: the mapper said how wide it is. A 9 m
+    // carriageway tagged lane by lane was capped to 6 m beside its twin (thecoachtoma, Discord 2026-11-29))
+    if (Object.keys(t).some((k) => /^width:lanes(:|$)/.test(k))) return;
     cands.push({ idx, f });
   });
   if (cands.length < 2) return { features: list, fitted: [] };
@@ -54,6 +58,11 @@ export function fitTwinCarriageways(features) {
     // (the widest it is drawn, rural shoulders: the cap only ever narrows it)
     const cs = estimateRoadCrossSection(c.f.tags, c.f.tags.highway, true, { urban: false });
     c.half = cs.carriagewayHalfWidth;
+    // (where the carriageway's middle stands off the line, placement tags (lanePlacement.js; left of the way positive):
+    // a way mapped along its median edge, placement=left_of:1, reaches nothing toward its twin. Taken as the middle,
+    // the two overlapped on paper and were capped (thecoachtoma's Pramonės pr., Discord 2026-11-29))
+    c.shift = placementShift(c.f.tags, { half: cs.drivingHalfWidth, extraShift: (cs.leftExtra - cs.rightExtra) / 2 });
+    c.cum = [0]; for (let i = 1; i < c.f.geometry.length; i++) { const a = c.f.geometry[i - 1]; const b = c.f.geometry[i]; c.cum.push(c.cum[i - 1] + fastHypot((b.lng - a.lng) * kx, (b.lat - a.lat) * M_PER_DEG)); }
     c.xy.forEach((p, i) => {
       if (i + 1 >= c.xy.length) return;
       const q = c.xy[i + 1];
@@ -95,11 +104,24 @@ export function fitTwinCarriageways(features) {
         const raw = ((p[0] - q0[0]) * vx + (p[1] - q0[1]) * vy) / L2;
         if (raw < 0 || raw > 1) continue;
         const d = fastHypot(q0[0] + vx * raw - p[0], q0[1] + vy * raw - p[1]);
-        if (!best || d < best.d) best = { d, b };
+        if (!best || d < best.d) {
+          // (which side each lies on of the other, for the reach toward it)
+          const qx = q0[0] + vx * raw; const qy = q0[1] + vy * raw;
+          const bLeftOfA = u[0] * (qy - p[1]) - u[1] * (qx - p[0]) > 0;
+          const aLeftOfB = vx * (p[1] - qy) - vy * (p[0] - qx) > 0;
+          const bTotal = b.cum[b.cum.length - 1] || 1;
+          best = { d, b, bLeftOfA, aLeftOfB, bShare: (b.cum[i] + raw * (b.cum[i + 1] - b.cum[i])) / bTotal };
+        }
       }
-      if (!best || best.d > a.half + best.b.half + REACH_M) continue;
+      if (!best) continue;
+      // (each carriageway's reach from its line toward the other: its half width, less or more its placement shift)
+      const oa = placementShiftAt(a.shift, s / total); const ob = placementShiftAt(best.b.shift, best.bShare);
+      const reachA = Math.max(0, best.bLeftOfA ? a.half + oa : a.half - oa);
+      const reachB = Math.max(0, best.aLeftOfB ? best.b.half + ob : best.b.half - ob);
+      if (best.d > reachA + reachB + REACH_M) continue;
       along++;
-      if (best.d < a.half + best.b.half) caps.push(2 * (best.d * (a.half / (a.half + best.b.half)) - GAP_M / 2));
+      // (capped by what it reaches past its share of the space between, GAP_M apart: centred, the old 2 x share)
+      if (best.d < reachA + reachB && reachA > 0) caps.push(2 * (a.half - (reachA - (best.d * (reachA / (reachA + reachB)) - GAP_M / 2))));
     }
     if (!n || along / n < ALONGSIDE || caps.length / n < OVERLAP) continue;
     caps.sort((x, y) => x - y);
