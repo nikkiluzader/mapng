@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-11-26 (main = dev; **0.3.7 published as Latest**, tag v0.3.7 at e9de811; test levels 2026-11-26)
+Last reviewed: 2026-11-29 (main f10c245, dev c0e2222 = main + the dev.7 version bump; **0.3.7 is Latest**; test build v0.3.8-dev.7 out)
 
 The short "now" board: current work, what waits on someone, and checks owed on shipped work. The other tracking
 files: `refs/output/backlog.md` holds everything wanted later, by area; `refs/output/releases.md` what shipped;
@@ -12,13 +12,45 @@ is where each item's full text, numbers and file names now live.
 
 ## Branch state
 
-- **main = dev at e9de811** (2026-11-26): release 0.3.7 (version, page public, sitemap, LATEST_UPDATE). Workers
-  Builds for both passed; mapng.com/updates/latest serves 0.3.7. **0.3.7 published** 2026-11-26 01:58 UTC as Latest
-  (refs/output/releases.md). Next: 0.3.8 (sidewalk fixes, tile rotation).
-- No work branches.
-- Official test levels: manifest **2026-11-26b** (from 7565a3d, sidewalk plot 7,1 in), all five checked through mapng.com
-  (checksums match). The sidewalks level's check flags a stairs model with undefined materials (older, backlog 10).
-- Sweep: 135/135, identical to the previous run, on 0077197 (the release code).
+- **main at f10c245, dev at c0e2222** (2026-11-29; dev = main + the dev.7 version bump). Workers Builds for both passed.
+  0.3.7 is the Latest release (tag v0.3.7 at e9de811). Test builds v0.3.8-dev.1 to dev.7 published as pre-releases.
+- No work branches. Working tree clean.
+- Official test levels: manifest **2026-11-26b** (from 7565a3d). **Behind the code:** roads scenes G (transition), I, J, K,
+  L, M (change:lanes), N (turn lane to a driveway) and sidewalks "set back" are not in the uploaded set. Re-upload: ask first.
+- Sweep: 135/135 on f10c245 (2026-11-29).
+- Tests: 1620 pass (2026-11-29). Build clean.
+- Mods folder: test levels `sav_fix`, `daytona_turned_fix`, `mapng_st_augustine_dev` still installed (the user was
+  inspecting them): remove when they say.
+
+## Review of the 0.3.8 work, 2026-11-29 (v0.3.7..HEAD, about 2,600 lines; found, not fixed)
+
+1. **Backdrop on a turned map is wrong** (`services/surroundingTiles.js` getAdjacentBounds, called with
+   `terrainData.bounds`): the 8 backdrop tiles are cut north-up round the box enclosing the turned square, then placed
+   round a level whose axes are turned. Opt-in ("Include backdrop", off by default), so no tester has hit it. Also the
+   3D preview's surroundings and the asset exports' surrounding tiles. Fix: turned tile frames, or switch the option
+   off on a turned map with a note. Not reproduced in game (read from the code).
+2. **Spawn points in road mode: the list and the export disagree.** The sidebar and map flag a point off the road's
+   corridor as "Outside the map: not exported" (d58f514), but `planSpawnPoints` only tests the corridor's box, so a point
+   in the box and off the corridor is still exported (onto ground that is not built). The export needs the same
+   corridor test (pointInArea) or the footprint.
+3. **2D preview of a turned level swings while zooming** (`components/map/Preview2D.vue` TurnedMixin._animateZoom:
+   rotation about the top-left corner with an offset worked out for the centre). Right again when the zoom ends.
+4. **A turn does not travel:** not in share codes (`services/sessionConfig.js` area), and the desktop's Modify match
+   (`services/platform/desktop.js` levelBeingModified) ignores it. Whether Modify on a turned level regenerates turned:
+   not tested.
+5. **Right-hand traffic assumed** in `laneChangeCrossing` (change:lanes) and in the twin fit's placement reach
+   (`twinCarriageways.js` calls placementShift without leftHand). Joins the existing left-hand note for placement.
+6. **Twin fit, placed roads that still overlap:** the cap takes twice the overlap off the width (right for a centred
+   line, where both sides narrow; a placed road narrows on one side). Over-narrows; rare.
+7. **No sweep cell covers the new paths:** no turned area, no placement / transition / change:lanes area. Every
+   rotation bug so far was found by eye (the user's Daytona level). Wanted: a turned cell (exportArea ANGLE) and Toma's
+   areas `tsm_rb`, `tsm_pr`, `tsm_sav` as sweep areas.
+8. **Checks skipped against CLAUDE.md's four ways:** transition joins, the twin fit, change:lanes lines and the spawn
+   fix went to main on diagrams, tests and the sweep, without an in-game look or street photos. dev.3 went to main with
+   one failing test (a URL in a comment, fixed in f293088).
+9. **Not re-read:** the 0.3.6 / 0.3.7 work of 2026-11-23 to 25 (about 18,000 lines, released, each batch swept).
+10. A `python3 -m http.server 5197` (pid 162236) has been running since about 2026-11-23: whose it is not known; not
+    stopped.
 
 ## Now (0.3.8)
 
@@ -85,10 +117,8 @@ A new session starts with `docs/handoff.md` ("Work list").
   2. **A sideways shift at a joint does not blend** (thecoachtoma, screenshot + satellite in
      `scratch/discord/2026-11-26/`): the left lane ends as a right lane begins, same width, the road steps sideways with
      grass at the step; the taper only starts on a width change. Done 87db1e0 (shift-only taper; roads scene I).
-  3. **`width:lanes:start` / `:end`** (and `:forward/:backward:start/:end`; thecoachtoma's stats: 6,198 / 3,121 / ~500-1,100
-     uses): lane widths blended along the way, as placement:start/end already are. Built (roads scene J, checked in game);
-     placement:start/end and these now measured along the whole way (a junction split restarted them). Commit after
-     its sweep.
+  3. **`width:lanes:start` / `:end`**: done 1da6525 (roads scene J); squeezed on divided roads mapped on their median
+     edge until 7ac9047 (the twin fit reads placement now; thecoachtoma's Pramonės pr., area `tsm_pr`).
   4. **A guide to manual improvements** (Splatplays): how to tag OSM or fix a level after export. Scope and place the user's.
   5. **Road mode: more points along the road** (glitter_shitter): done (waypoints: click on to extend, drag to re-route,
      double-click to remove; a click never replaces the road). scratch/verify-pw/e2e_road_via.mjs.
@@ -99,12 +129,21 @@ A new session starts with `docs/handoff.md` ("Work list").
   where placed roads are built; transition ways joined to their neighbours' drawn roads (services/placedRoads.js), the
   neighbours no longer eased into them; roads test level scene G. Open: an in-game look at his roundabout, the north
   spot where four pieces meet.
+- **Done 2026-11-28/29, in test builds dev.4 to dev.7** (thecoachtoma, glitter_shitter): turned maps' material layer,
+  land cover, canopy grid, backdrop water (f293088, the user's Daytona level); spawn points in road mode (d58f514);
+  twin fit and placement (7ac9047); lane dividers from change:lanes (bba3050, roads scene M); turn lanes full width
+  to a crossing road (f10c245, area `tsm_sav`, roads scene N, seen in game by the user).
+- **Waiting on thecoachtoma:** which arrow he means by "merge arrows drawn as opposite turn arrows" (merge values paint
+  nothing; the arrow at his spot is the next way's `left||`, placed "from the way's own line"); an area for the parking
+  + left_of / right_of inconsistency; what he wants from Relation:connectivity (backlog area 2).
+- **Pedestrian areas with an unpaved surface** (dirt, grass, gravel) are paved in concrete pavers (`plazas.js`
+  plazaSurface falls back to pavers; courtyardPaved knows unpaved). The user's call whether to fix.
 - **Turned areas (0.3.8 target).** thecoachtoma's rotated box; plan `refs/output/rotation-plan.md`, scope one tile
   (decided 2026-11-27). Status 2026-11-27: on dev (d3fae10 + the 2D preview commit): map handle + angle field, Generate,
   OSM clip, export, sky turned (checked in game: sun 30 degrees off at a 30 degree turn), 2D preview overlays, 3D preview checked; web
   end-to-end `scratch/verify-pw/e2e_turned.mjs` (Kaunas 512 m at 30 degrees, every road check zero); test exporter
-  `ANGLE`/`TURN_SIZE`. Open:
-  - an in-game walk round an app-built turned level (spawn heading, map screen picture, minimap);
+  `ANGLE`/`TURN_SIZE`. In test builds since dev.3; the user's Daytona level (2048 m, 37 degrees) looked right in game after f293088. Open (and the review's points 1, 3, 4, 7 above):
+  - spawn heading, map screen picture and minimap on a turned level, looked at on purpose;
   - desktop end-to-end (the job carries generationOptions, untested);
   - a turned scene in the synthetic test levels (they are north-up by build: needs a turned coverage export);
   - later: tile groups, uploads, levels in pieces.
