@@ -12,45 +12,32 @@ is where each item's full text, numbers and file names now live.
 
 ## Branch state
 
-- **main at f10c245, dev at c0e2222** (2026-11-29; dev = main + the dev.7 version bump). Workers Builds for both passed.
-  0.3.7 is the Latest release (tag v0.3.7 at e9de811). Test builds v0.3.8-dev.1 to dev.7 published as pre-releases.
-- No work branches. Working tree clean.
-- Official test levels: manifest **2026-11-26b** (from 7565a3d). **Behind the code:** roads scenes G (transition), I, J, K,
-  L, M (change:lanes), N (turn lane to a driveway) and sidewalks "set back" are not in the uploaded set. Re-upload: ask first.
-- Sweep: 135/135 on f10c245 (2026-11-29).
-- Tests: 1620 pass (2026-11-29). Build clean.
-- Mods folder: test levels `sav_fix`, `daytona_turned_fix`, `mapng_st_augustine_dev` still installed (the user was
-  inspecting them): remove when they say.
+- **dev at 33151d5 (+ tracking), main at f10c245** (2026-11-29): dev is ahead of main by the review fixes (33151d5);
+  not in a test build yet (the last is v0.3.8-dev.7). Main and the next -dev tag: the user's go-ahead.
+- No work branches.
+- Official test levels: manifest **2026-11-29** (from 33151d5), all five checked through mapng.com (sizes and checksums
+  match). Offline check: no missing textures. Not toured in game (the game was closed): roads scenes G, I-N and the
+  sidewalks level's "set back" and "dirt pitch" are owed a look.
+- Sweep: 147/147 on 33151d5: the 135 cells as before plus 12 new (Kaunas cut turned 30 degrees; thecoachtoma's `tsm_rb`,
+  `tsm_pr`, `tsm_sav`; their map data is local, from his reports).
+- Tests: 1625 pass. Build clean.
+- Mods folder: no test levels of ours installed.
 
-## Review of the 0.3.8 work, 2026-11-29 (v0.3.7..HEAD, about 2,600 lines; found, not fixed)
+## Review of the 0.3.8 work, 2026-11-29: what is left
 
-1. **Backdrop on a turned map is wrong** (`services/surroundingTiles.js` getAdjacentBounds, called with
-   `terrainData.bounds`): the 8 backdrop tiles are cut north-up round the box enclosing the turned square, then placed
-   round a level whose axes are turned. Opt-in ("Include backdrop", off by default), so no tester has hit it. Also the
-   3D preview's surroundings and the asset exports' surrounding tiles. Fix: turned tile frames, or switch the option
-   off on a turned map with a note. Not reproduced in game (read from the code).
-2. **Spawn points in road mode: the list and the export disagree.** The sidebar and map flag a point off the road's
-   corridor as "Outside the map: not exported" (d58f514), but `planSpawnPoints` only tests the corridor's box, so a point
-   in the box and off the corridor is still exported (onto ground that is not built). The export needs the same
-   corridor test (pointInArea) or the footprint.
-3. **2D preview of a turned level swings while zooming** (`components/map/Preview2D.vue` TurnedMixin._animateZoom:
-   rotation about the top-left corner with an offset worked out for the centre). Right again when the zoom ends.
-4. **A turn does not travel:** not in share codes (`services/sessionConfig.js` area), and the desktop's Modify match
-   (`services/platform/desktop.js` levelBeingModified) ignores it. Whether Modify on a turned level regenerates turned:
-   not tested.
-5. **Right-hand traffic assumed** in `laneChangeCrossing` (change:lanes) and in the twin fit's placement reach
-   (`twinCarriageways.js` calls placementShift without leftHand). Joins the existing left-hand note for placement.
-6. **Twin fit, placed roads that still overlap:** the cap takes twice the overlap off the width (right for a centred
-   line, where both sides narrow; a placed road narrows on one side). Over-narrows; rare.
-7. **No sweep cell covers the new paths:** no turned area, no placement / transition / change:lanes area. Every
-   rotation bug so far was found by eye (the user's Daytona level). Wanted: a turned cell (exportArea ANGLE) and Toma's
-   areas `tsm_rb`, `tsm_pr`, `tsm_sav` as sweep areas.
-8. **Checks skipped against CLAUDE.md's four ways:** transition joins, the twin fit, change:lanes lines and the spawn
-   fix went to main on diagrams, tests and the sweep, without an in-game look or street photos. dev.3 went to main with
-   one failing test (a URL in a comment, fixed in f293088).
-9. **Not re-read:** the 0.3.6 / 0.3.7 work of 2026-11-23 to 25 (about 18,000 lines, released, each batch swept).
-10. A `python3 -m http.server 5197` (pid 162236) has been running since about 2026-11-23: whose it is not known; not
-    stopped.
+Fixed in 33151d5: the turned backdrop (switched off, with a note), spawn points off the built ground, the 2D preview's
+zoom, the angle in share codes and Modify, the twin fit's over-narrowing, unpaved pedestrian areas, sweep cells.
+
+- **A turned backdrop** (backlog area 6): tiles in the turned frame for the export, both previews, the asset exports and
+  the backdrop water lookup.
+- **Modify on a turned level:** the angle is restored and matched (App.vue, platform/desktop.js); not run on desktop.
+- **Left-hand traffic:** two-way lane lines (and so change:lanes on them) follow the painter's right-hand layout; the
+  existing left-hand note for placement covers it. One-way roads read right either way.
+- **In-game looks owed** (the game was closed): the transition roundabout (`tsm_rb`, the north spot), lane lines from
+  change:lanes (roads scene M), the twin fit on Pramonės pr., spawn heading / map screen / minimap on a turned level.
+- **Not re-read:** the 0.3.6 / 0.3.7 work of 2026-11-23 to 25 (released, each batch swept).
+- A `python3 -m http.server 5197` (pid 162236, since 2026-11-23, serving `public/`): stopping it was refused by the
+  session's permissions; the user can stop it.
 
 ## Now (0.3.8)
 
@@ -136,8 +123,6 @@ A new session starts with `docs/handoff.md` ("Work list").
 - **Waiting on thecoachtoma:** which arrow he means by "merge arrows drawn as opposite turn arrows" (merge values paint
   nothing; the arrow at his spot is the next way's `left||`, placed "from the way's own line"); an area for the parking
   + left_of / right_of inconsistency; what he wants from Relation:connectivity (backlog area 2).
-- **Pedestrian areas with an unpaved surface** (dirt, grass, gravel) are paved in concrete pavers (`plazas.js`
-  plazaSurface falls back to pavers; courtyardPaved knows unpaved). The user's call whether to fix.
 - **Turned areas (0.3.8 target).** thecoachtoma's rotated box; plan `refs/output/rotation-plan.md`, scope one tile
   (decided 2026-11-27). Status 2026-11-27: on dev (d3fae10 + the 2D preview commit): map handle + angle field, Generate,
   OSM clip, export, sky turned (checked in game: sun 30 degrees off at a 30 degree turn), 2D preview overlays, 3D preview checked; web
