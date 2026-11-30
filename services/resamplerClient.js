@@ -576,6 +576,13 @@ export const resampleHeightAndImageOffThread = async (
     return { heightMap, bounds, canvas };
 };
 
+/** What to say when a map picture (the OSM, hybrid or game texture) could not be drawn: no memory for its canvas. */
+export const pictureMemoryError = (width, height, cause, { inDesktopProcess = typeof window === 'undefined' } = {}) => {
+    const why = String(cause instanceof Error ? cause.message : (typeof cause === 'string' ? cause : '')).trim();
+    return `out of memory: a map picture could not be drawn for a ${width} × ${height} map${why ? ` (${why.slice(0, 120)})` : ''}. `
+        + (inDesktopProcess ? 'Close other programs and try again, or choose a smaller size.' : 'Close other tabs and try again, choose a smaller size, or use the desktop app.');
+};
+
 /** What to say when the satellite picture could not be fitted to the map and no copy of it is left. */
 export const satelliteFitError = (width, height, cause, { inDesktopProcess = typeof window === 'undefined' } = {}) => {
     const why = String(cause instanceof Error ? cause.message : (typeof cause === 'string' ? cause : '')).trim();

@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-11-29 (main 7a25137, dev 485ad8e = main + the dev.8 version bump; **0.3.7 is Latest**; test build v0.3.8-dev.8)
+Last reviewed: 2026-11-30 (main 7a25137; dev ahead by the dependency update 15b3839 and an uncommitted batch; test build v0.3.8-dev.8)
 
 The short "now" board: current work, what waits on someone, and checks owed on shipped work. The other tracking
 files: `refs/output/backlog.md` holds everything wanted later, by area; `refs/output/releases.md` what shipped;
@@ -39,6 +39,53 @@ zoom, the angle in share codes and Modify, the twin fit's over-narrowing, unpave
 - **Not re-read:** the 0.3.6 / 0.3.7 work of 2026-11-23 to 25 (released, each batch swept).
 - A `python3 -m http.server 5197` (pid 162236, since 2026-11-23, serving `public/`): stopping it was refused by the
   session's permissions; the user can stop it.
+
+## Review of the 0.3.6 / 0.3.7 work and the reports, 2026-11-30
+
+Three read-only reviews of `0514745~1..v0.3.7` (about 7,500 added lines, by area) and the 17 reports of 2026-11-25 to
+30 (R2 `crash-reports/`). Each finding below was read again before it was touched.
+
+**Fixed in the batch of 2026-11-30 (uncommitted until its sweep):**
+- GeoTIFF export placed by the map's bounds (every tile of a map got the same spot; wrong size off 1 m/px); one asset
+  export at a time (`exportGeoTiff.js`, `ExportPanel.vue` assetExport).
+- Exit ramps and long slip roads: each merge worked out on its own piece (`mergingLinks.js` linkPiece / roadPiece; a
+  road over ~500 m has several pieces under one owner and the last was taken).
+- Levels in pieces: seam road pins match a way the footprint clip cut (`chunkSeamRoads.js` baseId); merged files
+  written as bytes in parts (report MR-6YXDBM: 49 km, 784 pieces, "Invalid string length" at the last write).
+- Desktop: Generate after Modify falls back to a fresh fetch when the level's saved data is gone (reports MR-KFYN7E,
+  MR-8HP2RY); the test-level download handles a failed write (`desktop/main.js`).
+- A picture canvas without memory is said as out of memory (report MR-EVAS7R, "The object is in an invalid state").
+- A damaged .shp no longer spins (`osmShapefile.js`); road mode's open roundabout arc never wraps (`roadPick.js`).
+- Dependabot: none open (Vite 6.4, minimatch 11 under electron-builder; 15b3839).
+
+**Open, from the reviews (not started):**
+- A placed way on a bridge or in a tunnel is drawn off its structure: the decal is shifted, the deck is built from the
+  unmoved graph edge (`exportBeamNGLevel.js`, the `e.bridge || e.tunnel` skips against the centerNodes move). Needs a
+  scene (a bridge with placement) in the structures level.
+- Carriageway splits keep one plan per way: a carriageway that leaves one split and arrives at another loses one end
+  (`carriagewaySplits.js` plans.set / tapers.set).
+- A width taper carries the lane lines onto the next piece in that piece's own node order, wrong where the two ways run
+  opposite and the lanes are not symmetric (`findWidthTapers` mapOffset / dividerOnto: `sign` is not used there).
+- `laneCounts` ignores `lanes:both_ways`, and takes a link with no oneway tag for two-way (`lanePlacement.js`).
+- Level tunnel plan: an underground fork is read as a portal, ways of different `layer` never chain, `zAt` answers by
+  position alone (`levelTunnelPlan.js`; levels in pieces, tunnels over 100 m cut by a piece's grid).
+- Road mode across the antimeridian: the corridor's box is a plain min / max of longitudes (`roadCorridor.js`).
+- Level-crossing barriers can stand in a neighbouring track's bed (two tracks 4 m apart, `levelCrossingBarriers.js`).
+- A path crossing one rail edge twice gets one pad; two paths within 2 m share the first one's width (`railTrack.js`).
+- A skipped release stops later test-build offers (`desktop/updater.js` check()).
+- Open-roof posts across a canopy's driveways (`beamngBuildings.js` buildOpenRoof); the merging-link search has no
+  spatial index (`mergingLinks.js`, slow on a freeway-heavy area); a level named with `mapng_ground_` breaks its
+  chunk references (`chunkMerge.js` rename).
+
+**Reports with nothing to fix here:** five "still running when the page closed" (the user left); two website exports
+and one Generate out of memory at 16384 (told so); MR-5JTN9C Generate at 16384 with 5.4 GB free (native out of
+memory); MR-23SJBF access violation at 16384 on 0.3.6 and two crashes without a log or dump (MR-TFFCZK on
+0.3.8-dev.1 "a small area in Latvia", MR-3DVBKW): nothing to go on.
+
+**Open, from the user's list of 2026-11-30 (not started):** left-hand traffic for two-way lane lines (about ten
+functions share the right-hand layout; needs a left-hand scene or sweep area first); a turned backdrop, turned tile
+groups, uploads and levels in pieces; sidewalks on a bridge approach; the "surrounding tiles + backdrop" crash (to
+reproduce); Fizz_Mechanic's structure points; joins in levels built in pieces.
 
 ## Now (0.3.8)
 

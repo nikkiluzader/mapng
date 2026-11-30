@@ -59,7 +59,11 @@ function readShp(bytes, project) {
   const out = [];
   let o = 100;
   while (o + 8 <= bytes.length) {
-    const contentLen = dv.getInt32(o + 4, false) * 2; const c = o + 8; o = c + contentLen;
+    const contentLen = dv.getInt32(o + 4, false) * 2; const c = o + 8;
+    // (a record shorter than its own shape type, or of negative length: a damaged file. Read on, the loop never moved and
+    // filled memory with empty records until the tab froze)
+    if (contentLen < 4) throw new Error('This .shp file is damaged: a record has no content.');
+    o = c + contentLen;
     if (o > bytes.length) break;
     const type = dv.getInt32(c, true);
     const pt = (at) => project([dv.getFloat64(at, true), dv.getFloat64(at + 8, true)]);

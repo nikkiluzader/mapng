@@ -55,7 +55,7 @@ export function seamRoadLookup(neighbours, reach = SEAM_ROAD_REACH_M) {
   for (const nb of neighbours) {
     for (const r of nb.roads || []) {
       roads++;
-      const road = { wayId: r.wayId, tunnel: r.tunnel, from: nb.key ?? '', owns: nb.owns || null, z: r.z, x: Float64Array.from(r.x, (v) => v + nb.dx), y: Float64Array.from(r.y, (v) => v + nb.dy) };
+      const road = { wayId: r.wayId, base: String(r.wayId).split('~')[0], tunnel: r.tunnel, from: nb.key ?? '', owns: nb.owns || null, z: r.z, x: Float64Array.from(r.x, (v) => v + nb.dx), y: Float64Array.from(r.y, (v) => v + nb.dy) };
       for (let i = 0; i < road.x.length; i++) {
         const k = key(Math.floor(road.x[i] / CELL_M), Math.floor(road.y[i] / CELL_M));
         let l = grid.get(k); if (!l) { l = []; grid.set(k, l); }
@@ -72,8 +72,14 @@ export function seamRoadLookup(neighbours, reach = SEAM_ROAD_REACH_M) {
     const px = ax + ux * t; const py = ay + uy * t;
     return [(px - x) ** 2 + (py - y) ** 2, road.z[i] + (road.z[i + 1] - road.z[i]) * t];
   };
-  const at = (wayId, x, y) => {
-    if (wayId == null) return null;
+  // (a way's own id: the footprint clip names the pieces it cuts a line into "<id>~<k>", numbered per chunk
+  // (footprintClip.js), so a road cut in two in one chunk and whole in its neighbour had different ids either side and
+  // was never pinned, each chunk solving it alone (review 2026-11-30). Matched by the id before "~"; the place decides
+  // which piece)
+  const baseId = (id) => { const s = String(id); const k = s.indexOf('~'); return k < 0 ? s : s.slice(0, k); };
+  const at = (wayId0, x, y) => {
+    if (wayId0 == null) return null;
+    const wayId = baseId(wayId0);
     const cx = Math.floor(x / CELL_M); const cy = Math.floor(y / CELL_M);
     // (several finished chunks can hold the same stretch: each saw it, most of them in their margin only. The one
     // that keeps the ground at this point has the say; a copy from another's margin is taken only when the keeper
@@ -82,7 +88,7 @@ export function seamRoadLookup(neighbours, reach = SEAM_ROAD_REACH_M) {
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
       const l = grid.get(key(cx + dx, cy + dy)); if (!l) continue;
       for (let j = 0; j < l.length; j += 2) {
-        const road = l[j]; if (road.wayId !== wayId) continue;
+        const road = l[j]; if (road.base !== wayId) continue;
         const i = l[j + 1];
         const keeper = !!road.owns && road.owns(x, y);
         for (const k of [i - 1, i]) {

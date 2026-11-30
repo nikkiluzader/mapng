@@ -8115,13 +8115,17 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
     const cwByOwner = new Map(carriageways.map((cw) => [cw.owner, cw]));
     const ends = mergingLinkEnds(carriageways);
     let cut = 0; let kept = 0; let fanned = 0; const why = { noDecal: 0, noRoom: 0, atRoadEnd: 0, freeway: 0 };
-    for (const { link, road, end, atRoadEnd } of ends) {
+    // (each end's own pieces, linkPiece / roadPiece: a road over about 500 m is drawn in several pieces under one owner,
+    // and looked up by owner the last piece was taken for every end. An exit ramp's merge is at its first piece: worked
+    // out on its last one, hundreds of metres away, no cut was found and the ramp's surface lay across the lanes to the
+    // centre line; a long slip road's first piece was moved sideways whole (review 2026-11-30))
+    for (const { link, road, end, atRoadEnd, linkPiece, roadPiece } of ends) {
       // (where roads fan in to a wide street's end, each slip road swings out to the street's outer lane on its own
       // side over its last FAN_EASE_M: everything drawn for it moves with it (surface, lines, edge blends), and a copy
       // of its surface, invisible, stays on the mapped line for the traffic. A tester's junction in Kaunas: two slip
       // roads and a two-lane road met a four-lane street's end at one point, the street's corners standing out square)
       if (atRoadEnd) {
-        const L0 = cwByOwner.get(link); const M0 = cwByOwner.get(road);
+        const L0 = linkPiece || cwByOwner.get(link); const M0 = roadPiece || cwByOwner.get(road);
         // (not a freeway's ramps: in an interchange the ramps of a single-point junction meet at its middle by
         // design, and moved apart 4 to 5 m the junction under a Phoenix freeway came out differently laid; nobody
         // has checked that against the real place. City streets' slip roads only, until someone has)
@@ -8155,7 +8159,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
         fanned++;
         continue;
       }
-      const L = cwByOwner.get(link); const M = cwByOwner.get(road);
+      const L = linkPiece || cwByOwner.get(link); const M = roadPiece || cwByOwner.get(road);
       const at = end ? L.nodes[L.nodes.length - 1] : L.nodes[0];
       // (the link's surface piece that ends at the merge: a way cut into pieces keeps only the last one's end there)
       const piece = surfaceDecals.find((s) => s.owner === link && s.decal.__layer === 'asphalt' && s.decal.nodes?.length >= 2

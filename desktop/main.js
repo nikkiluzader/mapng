@@ -837,9 +837,14 @@ ipcMain.handle('terrain:generate', async (event, requested) => {
   // ("Modify" in My Levels: the level's own generate settings, its saved
   // sources replayed offline; nothing is downloaded)
   let params = requested;
-  if (requested?.fromLevel) {
+  // (a level whose saved data is gone since Modify was clicked, deleted or exported again without its sources: the
+  // area is fetched as any other. It failed with "This level has no saved data to modify it from", twice in the
+  // reports of 2026-11-27/28, both at 16384)
+  const replayLevel = requested?.fromLevel && readProject(String(requested.fromLevel))?.rebuildable
+    && fs.existsSync(path.join(projectDirOf(String(requested.fromLevel)), 'generate.json'));
+  if (requested?.fromLevel && !replayLevel) console.log(`[generate] "${String(requested.fromLevel)}" has no saved data to replay: fetching the area afresh.`);
+  if (replayLevel) {
     const projectDir = projectDirOf(String(requested.fromLevel));
-    if (!readProject(String(requested.fromLevel))?.rebuildable) throw new Error('This level has no saved data to modify it from.');
     const saved = JSON.parse(fs.readFileSync(path.join(projectDir, 'generate.json'), 'utf8'));
     const mine = personalFromWindow(requested);
     params = {
@@ -854,7 +859,8 @@ ipcMain.handle('terrain:generate', async (event, requested) => {
       sources: { mode: 'replay', dir: path.join(projectDir, 'sources'), fallback: true },
     };
   } else {
-    params = { ...requested, sources: { mode: 'cache', dir: SOURCE_CACHE() } };
+    const { fromLevel: _gone, ...fresh } = requested || {};
+    params = { ...fresh, sources: { mode: 'cache', dir: SOURCE_CACHE() } };
   }
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'job.json'), JSON.stringify(params));
@@ -994,19 +1000,31 @@ ipcMain.handle('levels:downloadTestLevels', async (event) => {
       if (!r.ok || !r.body) return { ok: false, error: `${lv.file} ${r.status}`, installed };
       const hash = crypto.createHash('sha256');
       const out = fs.createWriteStream(part);
+      // (a failed write, a full disk or a folder that cannot be written: caught here. With no listener it was an
+      // uncaught error in the main process, and a loop waiting on 'drain' never woke, the downloads "busy" until restart)
+      let writeError = null; let wake = null;
+      out.on('error', (e) => { writeError = e; if (wake) wake(); });
       const reader = r.body.getReader();
       try {
         for (;;) {
           const { done: end, value } = await reader.read();
           if (end) break;
+          if (writeError) throw writeError;
           hash.update(value);
-          if (!out.write(Buffer.from(value))) await new Promise((ok) => out.once('drain', ok));
+          if (!out.write(Buffer.from(value))) await new Promise((ok) => { wake = ok; out.once('drain', ok); });
+          wake = null;
+          if (writeError) throw writeError;
           done += value.length;
           send({ file: lv.file, done, total });
         }
+      } catch (e) {
+        // (a part file left by a failed download is removed: only a wrong checksum did that)
+        out.destroy(); fs.rmSync(part, { force: true });
+        throw e;
       } finally {
-        await new Promise((ok) => out.end(ok));
+        if (!out.destroyed) await new Promise((ok) => out.end(ok));
       }
+      if (writeError) { fs.rmSync(part, { force: true }); throw writeError; }
       if (hash.digest('hex') !== lv.sha256) { fs.rmSync(part, { force: true }); return { ok: false, error: `${lv.file} checksum`, installed }; }
       fs.renameSync(part, dest);
       installed.push(lv.file);

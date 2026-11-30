@@ -105,7 +105,8 @@ export function mergingLinkEnds(carriageways, { maxAngleDeg = MERGE_MAX_ANGLE_DE
         const endsAt = (cw) => { const q0 = cw.nodes[0]; const q1 = cw.nodes[cw.nodes.length - 1]; return Math.min(fastHypot(q0[0] - p[0], q0[1] - p[1]), fastHypot(q1[0] - p[0], q1[1] - p[1])) <= END_NODE_M; };
         const carriesOn = roads.some((cw) => cw !== best && cw.half >= best.half - WIDE_AS_M && endsAt(cw));
         const atRoadEnd = Math.min(fastHypot(a[0] - p[0], a[1] - p[1]), fastHypot(z[0] - p[0], z[1] - p[1])) <= END_NODE_M && !carriesOn;
-        out.push({ link: link.owner, road: best.owner, end, atRoadEnd });
+        // (the pieces themselves too: a road drawn in several pieces has one owner for all of them)
+        out.push({ link: link.owner, road: best.owner, end, atRoadEnd, linkPiece: link, roadPiece: best });
       }
     }
   }

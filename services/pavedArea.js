@@ -665,7 +665,7 @@ export function gradePaved(cells, g, terrain, { heightAt = () => 0, core = null,
           // (and the ground RING_LEVEL_FAR_M further out too: on a smooth hillside the lawn next to the edge came within
           // reach while the slope carried on past it, and the held ring made a crease (w_sf_russian, 30 m))
           const nr = (nk / sw) | 0; const nc = nk - nr * sw;
-          const dr = r - nr; const dc = c - nc; const dl = Math.hypot(dr, dc) || 1;
+          const dr = r - nr; const dc = c - nc; const dl = fastHypot(dr, dc) || 1;
           const fr = Math.round(r + r0 + (dr / dl) * (RING_LEVEL_FAR_M / sq)); const fc = Math.round(c + c0 + (dc / dl) * (RING_LEVEL_FAR_M / sq));
           const farOk = fr < 0 || fc < 0 || fr >= height || fc >= width || Math.abs(heightMap[fr * width + fc] - minHeight - ring) <= FLUSH_DROP_MAX_M;
           if (farOk && Math.abs(ground - ring) <= FLUSH_DROP_MAX_M && !(overhead && overhead(wx(c + c0), wy(r + r0), ground - 3, ring + 6))) zb = Math.max(zb ?? -Infinity, ring);

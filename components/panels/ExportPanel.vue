@@ -1964,14 +1964,22 @@ const partFile = (filename) => {
   return m ? `${name.slice(0, m.index)}_tile${activePart.n}${m[0]}` : `${name}_tile${activePart.n}`;
 };
 /** Runs an export for the whole map, or once per tile when that is asked for. */
+// (one asset export at a time: in the pause between two tiles no export is marked running and the buttons are live; a
+// second one started there shared activePart with the first and each cleared it under the other)
+let assetExportRunning = false;
 const assetExport = async (run) => {
-  if (!assetsPerTile.value || tileParts.value.length < 2) return run();
-  for (const part of tileParts.value) {
-    activePart = part;
-    try { await run(); } finally { activePart = null; }
-    // (a moment between files: a browser drops downloads started in one burst)
-    await new Promise((r) => setTimeout(r, 400));
-  }
+  if (assetExportRunning) return undefined;
+  assetExportRunning = true;
+  try {
+    if (!assetsPerTile.value || tileParts.value.length < 2) return await run();
+    for (const part of tileParts.value) {
+      activePart = part;
+      try { await run(); } finally { activePart = null; }
+      // (a moment between files: a browser drops downloads started in one burst)
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    return undefined;
+  } finally { assetExportRunning = false; }
 };
 const getExportTerrainData = () => (activePart
   ? prepareCroppedTerrainData({ ...toRaw(props.terrainData), exportCropSize: activePart.size, exportCropStart: { x: activePart.x, y: activePart.y } })
@@ -2177,7 +2185,7 @@ const downloadGeoTIFF = async () => {
   try {
     await yieldToUi();
     const td = await getExportTerrainData();
-    const { blob: tiffBlob, filename } = await exportGeoTiff(td, props.center);
+    const { blob: tiffBlob, filename } = await exportGeoTiff(td, props.center, { part: !!activePart });
     const typedBlob = await ensureDownloadBlobType(tiffBlob, 'image/tiff');
     triggerDownload(typedBlob, filename);
     notifyExportSuccess('geotiff', filename);

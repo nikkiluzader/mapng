@@ -107,8 +107,10 @@ export function followRoad(roads, start) {
             const turn = turnOf(h0, first, rev ? r.pts[m - 2] : r.pts[1]);
             if (turn > FOLLOW_MAX_TURN || (best && turn >= best.turn)) continue;
             // the ring from i to j, the shorter way round (an open arc: the only way)
-            const fwd = []; for (let k = i; k !== j;) { k = (k + 1) % n; if (!closed && k === 0 && j !== 0) { fwd.length = 0; break; } fwd.push(ring[k]); }
-            const back = []; for (let k = i; k !== j;) { k = (k - 1 + n) % n; if (!closed && k === n - 1 && j !== n - 1) { back.length = 0; break; } back.push(ring[k]); }
+            // (an open arc never wraps from its last point to its first, also when that first point is the exit: the
+            // chord across the island was taken for the way round)
+            const fwd = []; for (let k = i; k !== j;) { k = (k + 1) % n; if (!closed && k === 0) { fwd.length = 0; break; } fwd.push(ring[k]); }
+            const back = []; for (let k = i; k !== j;) { k = (k - 1 + n) % n; if (!closed && k === n - 1) { back.length = 0; break; } back.push(ring[k]); }
             const len = (a) => (a.length ? cumulative([end, ...a]).at(-1) : Infinity);
             const arc = len(fwd) <= len(back) ? fwd : back; if (!arc.length) continue;
             best = { turn, ring: arc, q, next: { r, rev } };

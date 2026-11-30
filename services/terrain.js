@@ -27,6 +27,7 @@ import * as GeoTIFF from "geotiff";
 import {
   resampleHeightAndImageOffThread,
   resampleImageOffThread,
+  pictureMemoryError,
 } from "./resamplerClient.js";
 import { createLocalToWGS84 } from "./geoUtils.js";
 import { fetchKron86GridForBounds, isWithinKron86Coverage } from "./kron86.js";
@@ -2760,7 +2761,14 @@ export const fetchTerrainData = async (
     // scratch/memprobe/gen_peak.mjs; a 16 GB computer ran out of memory there, report MR-PM849Z))
     const overlapEncodes = typeof window === 'undefined' && longSide <= OVERLAP_ENCODES_MAX_PX;
     const encoding = [];
-    const afterPainting = async (work) => { if (overlapEncodes) encoding.push(work); else await work; };
+    // (a picture's canvas the browser could not get the memory for throws InvalidStateError, "The object is in an invalid
+    // state", at its first drawing call: said as what it is, out of memory, with what to do (a website Generate at 16384
+    // ended on the bare text, report MR-EVAS7R, 2026-11-27))
+    const sayCanvasMemory = (work) => work.catch((e) => {
+      if (e?.name !== 'InvalidStateError') throw e;
+      throw new Error(pictureMemoryError(terrainData.width, terrainData.height, e));
+    });
+    const afterPainting = async (work0) => { const work = sayCanvasMemory(work0); if (overlapEncodes) encoding.push(work); else await work; };
     // (a big map in the desktop app's own process: a picture's canvas is let go once its PNG exists. The job keeps
     // the PNG and never the canvas (desktop/runner/jobFormat.mjs), and held to the end the three canvases and their
     // PNGs were 3.4 GB of an 8192 map's 8 GB.)

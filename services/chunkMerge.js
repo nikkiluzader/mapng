@@ -24,6 +24,37 @@ const mv = (p, dx, dy, dz) => (Array.isArray(p) ? [p[0] + dx, p[1] + dy, (p[2] |
  * The level files each chunk holds a part of, joined: data { sites, signals, probes } (null until the first chunk),
  * one chunk's parsed files `part`, moved by (dx, dy, dz); `n` the chunk's index (signal ids get their own block).
  */
+// A merged file as bytes, built in parts. One string per file ("lines.join") passed the engine's longest string, about
+// 512 MB, on a 49 x 49 km level of 784 pieces and 199,000 road pieces: every piece was built, and the level failed at
+// the last write with "Invalid string length" (report MR-6YXDBM, 2026-11-27).
+const PART_CHARS = 8 * 1024 * 1024;
+const bytesOf = (parts) => {
+  const enc = new TextEncoder(); const chunks = []; let total = 0; let buf = '';
+  const flush = () => { if (!buf) return; const b = enc.encode(buf); chunks.push(b); total += b.length; buf = ''; };
+  for (const p of parts) { buf += p; if (buf.length >= PART_CHARS) flush(); }
+  flush();
+  const out = new Uint8Array(total); let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; }
+  return out;
+};
+/** A level file of one JSON object per line. */
+export function linesBytes(lines) {
+  return bytesOf((function* () { for (const l of lines) { yield l; yield '\n'; } })());
+}
+/** main.decals.json ({ header, instances: { material: [rows] } }), each row on its own line. */
+export function decalsBytes(d) {
+  return bytesOf((function* () {
+    yield `{\n  "header": ${JSON.stringify(d?.header ?? {})},\n  "instances": {`;
+    let firstKey = true;
+    for (const [k, rows] of Object.entries(d?.instances || {})) {
+      yield `${firstKey ? '' : ','}\n    ${JSON.stringify(k)}: [`; firstKey = false;
+      let first = true;
+      for (const r of rows || []) { yield `${first ? '' : ','}\n      ${JSON.stringify(r)}`; first = false; }
+      yield first ? ']' : '\n    ]';
+    }
+    yield `${firstKey ? '' : '\n  '}}\n}\n`;
+  })());
+}
+
 export function mergeLevelData(data, part, dx, dy, dz, key, n) {
   const out = data || { sites: null, signals: { instances: [], controllers: [], sequences: [] }, probes: null };
   if (part.sites) {
@@ -339,8 +370,8 @@ export function createChunkMerger(sink, levelName, { log = () => {}, bounds = nu
       if (steps.length > 12) log(`roads: ... and ${steps.length - 12} more step(s)`);
     }
     for (const [path, lines] of gathered) {
-      if (path === 'decals') await put(`levels/${levelName}/main.decals.json`, JSON.stringify(lines, null, 2));
-      else await put(path, lines.length ? lines.join('\n') + '\n' : '');
+      if (path === 'decals') await put(`levels/${levelName}/main.decals.json`, decalsBytes(lines));
+      else await put(path, linesBytes(lines));
     }
     for (const [path, obj] of materials) await put(path, JSON.stringify(obj, null, 2));
   }
