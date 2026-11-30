@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-11-30 (main 7a25137; dev ahead by the dependency update 15b3839 and an uncommitted batch; test build v0.3.8-dev.8)
+Last reviewed: 2026-11-30 (main 7a25137; dev 4606ef1, six commits ahead of main; **0.3.7 is Latest**; test build v0.3.8-dev.8)
 
 The short "now" board: current work, what waits on someone, and checks owed on shipped work. The other tracking
 files: `refs/output/backlog.md` holds everything wanted later, by area; `refs/output/releases.md` what shipped;
@@ -10,53 +10,62 @@ these files; they are never copied.
 **"H > X"** below means `refs/output/history.md`, section "Moved from open items, 2026-11-25", sub-section X. That
 is where each item's full text, numbers and file names now live.
 
+## Start here (a new session, 2026-11-30)
+
+`docs/handoff.md` is from 0.3.7 and out of date except its "Traps" and "Useful places"; this section is the start.
+
+1. **Ask the user first:** update main and cut v0.3.8-dev.9 with the six commits on dev (below)? Both need their
+   go-ahead each time.
+2. **Re-upload the official test levels** (the user's go-ahead of 2026-11-29 stands: "fix and upload the test maps when
+   they are ready"). New scenes since manifest 2026-11-29c: roads O (2 + 1 lanes, left-hand), structures "placed
+   bridge". Steps: `scripts/coverage/README.md`, "Publishing the official test levels".
+3. **The user's list of 2026-11-30, not started, in the order proposed to them** (they have not confirmed the order):
+   - a turned backdrop (backlog area 6: the files and what "done" means), then turned tile groups, uploads and levels
+     in pieces (`refs/output/rotation-plan.md`);
+   - sidewalks on a bridge approach (stay at the ground within 40 m of a deck; needs walls or a wider fill);
+   - the open review findings below, as a batch;
+   - Fizz_Mechanic's structure points and the joins in levels built in pieces ("Carried from 0.3.7" under Now).
+4. **For the 0.3.8 release:** the page `public/updates/0.3.8/` is a draft and lacks lines for the fixes of bf83c3f and
+   4606ef1; `refs/output/releases.md` has no 0.3.8 entry; Modify on a turned level not run on the desktop app; the
+   signed Windows installer not run since 0.3.6 (the user).
+5. **Cost:** the user asked on 2026-11-30 to keep usage down: no subagents unless they ask, short Discord reads (the
+   last 10 messages), one item at a time.
+
 ## Branch state
 
-- **main at 7a25137, dev at 485ad8e** (2026-11-29; dev = main + the dev.8 version bump). v0.3.8-dev.8 tagged: the review
-  fixes (33151d5), no rounding into transitions (637740d), unpaved squares on the texture (7a25137).
-- No work branches.
-- Official test levels: manifest **2026-11-29c** (roads from 637740d, sidewalks from 7a25137, the other three from
-  33151d5), checked through mapng.com.
-- Sweep: 147/147 on 7a25137.
-- Tests: 1625 pass. Build clean.
-- Mods folder: no test levels of ours installed (the user's `mapng_test_roads_na_east.zip` was replaced with the new
-  official one during the checks).
+- **main at 7a25137** (= v0.3.8-dev.8's code). **dev at 4606ef1**, pushed, not on main, not in a test build:
+  15b3839 Vite 6.4 and minimatch 11 (Dependabot: none open); bf83c3f the review-and-reports batch; ebbfc79 a bridge's
+  deck moves with a placed road; b40ad07 lane lines follow the side the country drives on; 4606ef1 the Surrounding
+  tiles download one tile at a time (plus this tracking commit).
+- No work branches. Working tree clean.
+- Official test levels: manifest **2026-11-29c**, checked through mapng.com. Behind dev by two scenes (see Start here).
+- Sweep: 147/147 on b40ad07 (135 cells as before, a Kaunas cut turned 30 degrees, thecoachtoma's `tsm_rb`, `tsm_pr`,
+  `tsm_sav`). 4606ef1 touches only the tiles download: not swept, browser-checked.
+- Tests: 1630 pass. Build clean (Vite 6: the dev server's first load is slow while it rebuilds its dependency cache).
+- Mods folder: no test levels of ours installed. The user's official roads and sidewalks levels there were replaced
+  with newer builds during the checks of 2026-11-29.
+- No dev servers or background jobs left running (checked 2026-11-30; the old `http.server` on 5197 is gone).
 
-## Review of the 0.3.8 work, 2026-11-29: what is left
+## Done on dev since v0.3.8-dev.8 (2026-11-30)
 
-Fixed in 33151d5: the turned backdrop (switched off, with a note), spawn points off the built ground, the 2D preview's
-zoom, the angle in share codes and Modify, the twin fit's over-narrowing, unpaved pedestrian areas, sweep cells.
+From three read-only reviews of the 0.3.6 / 0.3.7 work (`0514745~1..v0.3.7`, about 7,500 added lines), the 17 reports
+of 2026-11-25 to 30 (R2 `crash-reports/`) and the user's list. Each finding was read again before it was touched.
 
-- **A turned backdrop** (backlog area 6): tiles in the turned frame for the export, both previews, the asset exports and
-  the backdrop water lookup.
-- **Modify on a turned level:** the angle is restored and matched (App.vue, platform/desktop.js); not run on desktop.
-- **Left-hand traffic:** two-way lane lines (and so change:lanes on them) follow the painter's right-hand layout; the
-  existing left-hand note for placement covers it. One-way roads read right either way.
-- **In game 2026-11-29, all the owed looks done:** change:lanes lines (scene M), turn lane to a driveway (scene N), the
-  transition straight after 637740d, `tsm_rb`'s north spot, `tsm_pr`'s carriageways at their tagged widths, sidewalks
-  set back, the dirt pitch as earth after 7a25137, and on an app-built turned level the spawn (in a lane, facing along
-  it), minimap and big map.
-- **Not re-read:** the 0.3.6 / 0.3.7 work of 2026-11-23 to 25 (released, each batch swept).
-- A `python3 -m http.server 5197` (pid 162236, since 2026-11-23, serving `public/`): stopping it was refused by the
-  session's permissions; the user can stop it.
-
-## Review of the 0.3.6 / 0.3.7 work and the reports, 2026-11-30
-
-Three read-only reviews of `0514745~1..v0.3.7` (about 7,500 added lines, by area) and the 17 reports of 2026-11-25 to
-30 (R2 `crash-reports/`). Each finding below was read again before it was touched.
-
-**Fixed in the batch of 2026-11-30 (uncommitted until its sweep):**
 - GeoTIFF export placed by the map's bounds (every tile of a map got the same spot; wrong size off 1 m/px); one asset
-  export at a time (`exportGeoTiff.js`, `ExportPanel.vue` assetExport).
-- Exit ramps and long slip roads: each merge worked out on its own piece (`mergingLinks.js` linkPiece / roadPiece; a
-  road over ~500 m has several pieces under one owner and the last was taken).
-- Levels in pieces: seam road pins match a way the footprint clip cut (`chunkSeamRoads.js` baseId); merged files
-  written as bytes in parts (report MR-6YXDBM: 49 km, 784 pieces, "Invalid string length" at the last write).
-- Desktop: Generate after Modify falls back to a fresh fetch when the level's saved data is gone (reports MR-KFYN7E,
-  MR-8HP2RY); the test-level download handles a failed write (`desktop/main.js`).
-- A picture canvas without memory is said as out of memory (report MR-EVAS7R, "The object is in an invalid state").
-- A damaged .shp no longer spins (`osmShapefile.js`); road mode's open roundabout arc never wraps (`roadPick.js`).
-- Dependabot: none open (Vite 6.4, minimatch 11 under electron-builder; 15b3839).
+  export at a time (`exportGeoTiff.js`, `ExportPanel.vue`).
+- Exit ramps and long slip roads: each merge worked out on its own piece (`mergingLinks.js` linkPiece / roadPiece).
+- Levels in pieces: seam road pins match a way the footprint clip cut (`chunkSeamRoads.js`); merged files written as
+  bytes in parts (report MR-6YXDBM: 49 km, 784 pieces, "Invalid string length" at the last write).
+- Desktop: Generate after Modify fetches afresh when the level's saved data is gone (reports MR-KFYN7E, MR-8HP2RY);
+  the test-level download handles a failed write (`desktop/main.js`).
+- A picture canvas without memory is said as out of memory (report MR-EVAS7R).
+- A damaged .shp no longer spins; road mode's open roundabout arc never wraps; fastHypot in the sidewalk grading.
+- A bridge's deck moves with a placed road (structures level scene "placed bridge", seen in game).
+- Left-hand traffic: two-way lane lines, mapped lane widths, lane-change lines and turn arrows (`markingLaneCounts`
+  leftHand; roads level scene O; the asia region's roads level built and seen in game).
+- The Surrounding tiles download one tile at a time: the likely cause of recklessandfeckless's crash with the backdrop
+  on (not reproduced, no size or build given; `scratch/verify-pw/e2e_surround.mjs`). Ask the reporter if it still
+  happens.
 
 **Open, from the reviews (not started):**
 - A placed way in a tunnel is drawn off its tube (the decal is shifted, the tube is built from the way's own line by
@@ -82,16 +91,11 @@ and one Generate out of memory at 16384 (told so); MR-5JTN9C Generate at 16384 w
 memory); MR-23SJBF access violation at 16384 on 0.3.6 and two crashes without a log or dump (MR-TFFCZK on
 0.3.8-dev.1 "a small area in Latvia", MR-3DVBKW): nothing to go on.
 
-**Done from the user's list:** left-hand traffic for two-way lane lines, lane widths, lane-change lines and turn arrows
-(`markingLaneCounts` leftHand; roads level scene O; the asia region's roads level built and seen in game).
+## Left from the review of the 0.3.8 work (2026-11-29)
 
-**The "surrounding tiles + backdrop" crash** (recklessandfeckless): not reproduced (no size or build given). The likely
-cause removed: the Surrounding tiles download held every tile at the map's full size until the zip was made (8 tiles of
-an 8192 map: over 2 GB); now one tile at a time (`surroundingTiles.js`, `SurroundingTiles.vue`; browser check
-`scratch/verify-pw/e2e_surround.mjs`). Ask the reporter whether it still happens.
-
-**Open, from the user's list of 2026-11-30 (not started):** a turned backdrop, turned tile
-groups, uploads and levels in pieces; sidewalks on a bridge approach; Fizz_Mechanic's structure points; joins in levels built in pieces.
+- **A turned backdrop** (switched off for turned maps in 33151d5; backlog area 6).
+- **Modify on a turned level:** the angle is restored and matched (App.vue, platform/desktop.js); not run on desktop.
+- All the in-game looks owed from that review were done on 2026-11-29.
 
 ## Now (0.3.8)
 

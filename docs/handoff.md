@@ -1,5 +1,8 @@
 # Handoff: picking up the 0.3.7 work
 
+> **2026-11-30: this file is from 0.3.7.** For the 0.3.8 work start with `docs/open-items.md`, section "Start here".
+> "Traps" and "Useful places" below still hold; the work list does not.
+
 Last updated: 2026-11-24, late, by Opus 5.5. Started by the Fable session that shipped 0.3.6; Opus now owns it and works
 from it. Keep it current as you work: tick items when done, rewrite the "state" of the item you stop in. It does not
 replace the tracking files (see CLAUDE.md, "Tracking"); it is the short "start here" for the next session.
