@@ -85,9 +85,13 @@ memory); MR-23SJBF access violation at 16384 on 0.3.6 and two crashes without a 
 **Done from the user's list:** left-hand traffic for two-way lane lines, lane widths, lane-change lines and turn arrows
 (`markingLaneCounts` leftHand; roads level scene O; the asia region's roads level built and seen in game).
 
+**The "surrounding tiles + backdrop" crash** (recklessandfeckless): not reproduced (no size or build given). The likely
+cause removed: the Surrounding tiles download held every tile at the map's full size until the zip was made (8 tiles of
+an 8192 map: over 2 GB); now one tile at a time (`surroundingTiles.js`, `SurroundingTiles.vue`; browser check
+`scratch/verify-pw/e2e_surround.mjs`). Ask the reporter whether it still happens.
+
 **Open, from the user's list of 2026-11-30 (not started):** a turned backdrop, turned tile
-groups, uploads and levels in pieces; sidewalks on a bridge approach; the "surrounding tiles + backdrop" crash (to
-reproduce); Fizz_Mechanic's structure points; joins in levels built in pieces.
+groups, uploads and levels in pieces; sidewalks on a bridge approach; Fizz_Mechanic's structure points; joins in levels built in pieces.
 
 ## Now (0.3.8)
 

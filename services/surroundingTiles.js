@@ -667,20 +667,28 @@ export const fetchSurroundingTiles = async (
  *   - Satellite texture (JPG)
  *   - Metadata JSON with bounds, height range, and scale info
  */
+// (results: the tiles by position, or a function giving them one position at a time, with positions: the list. One at
+// a time each tile is fetched, packed and let go before the next. Fetched all at once and held to the end, 8 tiles of
+// an 8192 map were over 2 GB of heights beside the map itself; with the level's backdrop on a tester's computer
+// crashed (recklessandfeckless, Discord 2026-11-26; not reproduced, no size given))
 export const downloadSurroundingTilesZip = async (
   results,
   centerBounds,
   center,
   resolution,
   onProgress,
+  { positions = null, metersPerPixel = 1 } = {},
 ) => {
   const zip = new JSZip();
   const outputSize = resolution;
-  const mpp = 1.0;
-  const entries = Object.entries(results);
+  const mpp = Number(metersPerPixel) > 0 ? Number(metersPerPixel) : 1;
+  const one = typeof results === 'function';
+  const entries = one ? (positions || []).map((pos) => [pos, null]) : Object.entries(results);
 
   for (let i = 0; i < entries.length; i++) {
-    const [pos, data] = entries[i];
+    const pos = entries[i][0];
+    const data = one ? await results(pos) : entries[i][1];
+    if (!data?.heightMap) continue;
     onProgress?.(`Packaging tile ${pos} (${i + 1}/${entries.length})...`);
 
     // Encode heightmap as 16-bit PNG
@@ -725,8 +733,10 @@ export const downloadSurroundingTilesZip = async (
       maxHeight_m: Math.round(data.maxHeight * 100) / 100,
       heightRange_m: Math.round(range * 100) / 100,
       metersPerPixel: mpp,
-      areaSizeMeters: resolution,
+      areaSizeMeters: resolution * mpp,
     }, null, 2));
+    // (this tile's heights are in the zip: let go, so the tiles are not all held to the end)
+    data.heightMap = null;
   }
 
   // Global info file
@@ -736,8 +746,8 @@ export const downloadSurroundingTilesZip = async (
     centerBounds,
     centerResolution: resolution,
     tileOutputSize: resolution,
-    tileAreaMeters: `${resolution}x${resolution}`,
-    metersPerPixel: 1.0,
+    tileAreaMeters: `${resolution * mpp}x${resolution * mpp}`,
+    metersPerPixel: mpp,
     tilesIncluded: entries.map(([pos]) => pos),
     tileLayout: [
       '1(NW)  2(N)   3(NE)',

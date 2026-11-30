@@ -189,21 +189,20 @@ const handleDownload = async () => {
   downloadStatus.value = t('map.surrounding.statusStarting');
 
   try {
-    const results = await fetchSurroundingTiles(
-      props.terrainData.bounds,
-      [...selected.value],
-      props.resolution,
-      satZoom.value,
-      (s) => { downloadStatus.value = s; },
-      abortController.signal,
-    );
-
+    // (one tile at a time: fetched, packed and let go, services/surroundingTiles.js)
+    const signal = abortController.signal;
+    const positions = [...selected.value];
+    const fetchOne = async (pos) => {
+      const r = await fetchSurroundingTiles(props.terrainData.bounds, [pos], props.resolution, satZoom.value, (s) => { downloadStatus.value = s; }, signal);
+      return r?.[pos] || null;
+    };
     await downloadSurroundingTilesZip(
-      results,
+      fetchOne,
       props.terrainData.bounds,
       props.center,
       props.resolution,
       (s) => { downloadStatus.value = s; },
+      { positions, metersPerPixel: Number(props.terrainData?.processingMetersPerPixel) || 1 },
     );
 
     downloadStatus.value = t('map.surrounding.statusDone');
