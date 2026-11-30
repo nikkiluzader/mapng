@@ -38,10 +38,10 @@ is where each item's full text, numbers and file names now live.
 - **Sweep matrix baselines** re-recorded 2026-11-30 (147 smoke cells; the 15 outside the smoke set keep 2026-11-29).
 - Issue #36 answered 2026-11-30.
 - No work branches. Working tree clean.
-- Official test levels: manifest **2026-11-29c**, checked through mapng.com. Behind dev by two scenes (see Start here).
-- Sweep: 147/147 on b40ad07 (135 cells as before, a Kaunas cut turned 30 degrees, thecoachtoma's `tsm_rb`, `tsm_pr`,
-  `tsm_sav`). 4606ef1 touches only the tiles download: not swept, browser-checked.
-- Tests: 1630 pass. Build clean (Vite 6: the dev server's first load is slow while it rebuilds its dependency cache).
+- Official test levels: manifest **2026-11-30a**, checked through mapng.com; level with dev.
+- Sweep matrix: 147/147 on 777d432 (the export split), the same numbers as before it. Not swept since: the two
+  preview fixes and the Game Texture default (no export code).
+- Tests: 1635 pass. Build clean (Vite 6: the dev server's first load is slow while it rebuilds its dependency cache).
 - Mods folder: no test levels of ours installed. The user's official roads and sidewalks levels there were replaced
   with newer builds during the checks of 2026-11-29.
 - No dev servers or background jobs left running (checked 2026-11-30; the old `http.server` on 5197 is gone).
@@ -94,7 +94,8 @@ memory); MR-23SJBF access violation at 16384 on 0.3.6 and two crashes without a 
 ## Left from the review of the 0.3.8 work (2026-11-29)
 
 - **A turned backdrop** (switched off for turned maps in 33151d5; backlog area 6).
-- **Modify on a turned level:** the angle is restored and matched (App.vue, platform/desktop.js); not run on desktop.
+- **Modify on a turned level:** run on the Linux and Windows builds of 0.3.8-dev.9, 0.3.8 and 0.3.9 (2026-11-30): the
+  angle comes back and the level exports again.
 - All the in-game looks owed from that review were done on 2026-11-29.
 
 ## Now (0.3.8)
@@ -247,7 +248,8 @@ Each was open when its section moved. Detail in the H section named.
   the road levelling at Generate reaches the export as "survey"; road edges on steep ground (relax the seam);
   sidewalk tilt with shaping off; more jagged-edge examples wanted from the user. H > Before 0.3.5. (Check if still
   open.)
-- **The user:** run the signed Windows installer (not run here for 0.3.6 or later). H > Priority list.
+- **The user:** ran the signed Windows installer of 0.3.8-dev.9 on 2026-11-30 ("the installer works"). The
+  installers of the 0.3.8 and 0.3.9 releases themselves have not been run. H > Priority list.
 - **Toma (LAZ uploads):** check the gap fill on a dev build; a two-sided outlier filter and Kriging left for later.
   H > Before 0.3.5.
 - **The user (optional):** a second update key pair, so the first can be retired (its public half into
