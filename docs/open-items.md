@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-11-30 (main 7a25137; dev bbffecf, seven commits ahead of main; **0.3.7 is Latest**; test build v0.3.8-dev.8)
+Last reviewed: 2026-11-30 (main 9b762eb; dev ahead of main by the export file split; **0.3.7 is Latest**; test build v0.3.8-dev.8)
 
 The short "now" board: current work, what waits on someone, and checks owed on shipped work. The other tracking
 files: `refs/output/backlog.md` holds everything wanted later, by area; `refs/output/releases.md` what shipped;
@@ -14,8 +14,8 @@ is where each item's full text, numbers and file names now live.
 
 `docs/handoff.md` is from 0.3.7 and out of date except its "Traps" and "Useful places"; this section is the start.
 
-1. **Ask the user first:** update main and cut v0.3.8-dev.9 with the six commits on dev (below)? Both need their
-   go-ahead each time.
+1. **Ask the user first:** cut v0.3.8-dev.9 (main was updated on 2026-11-30, to 9b762eb)? And main for the export
+   file split once the sweep matrix has run. Both need their go-ahead each time.
 2. **Re-upload the official test levels** (the user's go-ahead of 2026-11-29 stands: "fix and upload the test maps when
    they are ready"). New scenes since manifest 2026-11-29c: roads O (2 + 1 lanes, left-hand), structures "placed
    bridge". Steps: `scripts/coverage/README.md`, "Publishing the official test levels".
@@ -33,15 +33,14 @@ is where each item's full text, numbers and file names now live.
 
 ## Branch state
 
-- **main at 7a25137** (= v0.3.8-dev.8's code). **dev at 4606ef1**, pushed, not on main, not in a test build:
+- **In no test build yet** (v0.3.8-dev.8 is 7a25137):
   15b3839 Vite 6.4 and minimatch 11 (Dependabot: none open); bf83c3f the review-and-reports batch; ebbfc79 a bridge's
   deck moves with a placed road; b40ad07 lane lines follow the side the country drives on; 4606ef1 the Surrounding
   tiles download one tile at a time (plus this tracking commit).
-  Then bbffecf (2026-11-30): the tests run on GitHub (`.github/workflows/tests.yml`, green on dev), `CONTRIBUTING.md`,
-  the README brought up to 0.3.7. **The README and the tests badge show on GitHub only once this is on main.**
-- **Outside review of the repository (forwarded by the user, 2026-11-30):** done: tests in CI, CONTRIBUTING, README,
-  the repository's description and topics. Waiting on the user: the reply on issue #36 (drafted, not posted), main.
-  Later: splitting `services/exportBeamNGLevel.js` (backlog area 10).
+- **main at 9b762eb** since 2026-11-30 (the user's go-ahead; the sweep matrix was not run before it): everything up
+  to the tests on GitHub, `CONTRIBUTING.md` and the README of 0.3.7. Issue #36 answered the same day.
+- **On dev, not on main:** the export file split (three commits, 2026-11-30; refs/output/history.md): no behaviour
+  change, levels identical file by file on four areas. **Owed before main: the sweep matrix.**
 - No work branches. Working tree clean.
 - Official test levels: manifest **2026-11-29c**, checked through mapng.com. Behind dev by two scenes (see Start here).
 - Sweep: 147/147 on b40ad07 (135 cells as before, a Kaunas cut turned 30 degrees, thecoachtoma's `tsm_rb`, `tsm_pr`,
