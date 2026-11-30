@@ -179,153 +179,20 @@ import { gradePaved, VERGE_RAISE_MAX_M } from './pavedArea.js';
 import { VERGE_M, VERGE_BLEND_M } from './pavedSidewalks.js';
 import { relaxSeams } from './terrainSeams.js';
 import { fastHypot } from './fastMath.js';
-
-const BEAMNG_EXPORT_SERVICE_LOG = '[BeamNG Export Service]';
-
-/**
- * Sanitize user input to a deterministic BeamNG level id.
- * Rules: lowercase snake_case, no leading digit, max 64 chars.
- */
-function sanitizeLevelId(name) {
-  let sanitized = String(name || '')
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9_]/g, '_')
-    .replace(/_+/g, '_')
-    .replace(/^_+|_+$/g, '');
-
-  if (!sanitized) return 'mapng_level';
-  if (/^[0-9]/.test(sanitized)) sanitized = `mapng_${sanitized}`;
-  if (sanitized.length > 64) sanitized = sanitized.slice(0, 64).replace(/_+$/g, '');
-
-  return sanitized || 'mapng_level';
-}
-
-/**
- * Generate a UUID v4 string for use as a BeamNG persistentId.
- * BeamNG uses these to track scene objects across editor save/load cycles.
- */
-function generatePersistentId() {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
-    const r = Math.random() * 16 | 0;
-    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
-  });
-}
-
-/**
- * Check whether a {lat,lng} point lies inside inclusive geographic bounds.
- */
-function pointInBounds(pt, bounds) {
-  return (
-    pt &&
-    pt.lat <= bounds.north &&
-    pt.lat >= bounds.south &&
-    pt.lng >= bounds.west &&
-    pt.lng <= bounds.east
-  );
-}
-
-// Whether the segment a-b crosses the bounds (Liang-Barsky clip in lat/lng).
-function segmentCrossesBounds(a, b, bounds) {
-  if (!a || !b) return false;
-  let t0 = 0; let t1 = 1;
-  const dx = b.lng - a.lng; const dy = b.lat - a.lat;
-  for (const [p, q] of [[-dx, a.lng - bounds.west], [dx, bounds.east - a.lng], [-dy, a.lat - bounds.south], [dy, bounds.north - a.lat]]) {
-    if (p === 0) { if (q < 0) return false; continue; }
-    const r = q / p;
-    if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; }
-  }
-  return true;
-}
-
-/**
- * Keep only OSM features whose geometry intersects the provided bounds:
- * a point in bounds, or a segment crossing them (a bridge's long span over a
- * river with its vertices on either bank, outside the area, was dropped
- * whole: Brooklyn Bridge in an export centred on the river).
- */
-function filterOSMFeaturesToBounds(features, bounds) {
-  if (!Array.isArray(features)) return [];
-  return features.filter((feature) => {
-    const g = feature?.geometry;
-    if (!Array.isArray(g) || g.length === 0) return false;
-    return g.some((pt, i) => pointInBounds(pt, bounds) || (i > 0 && segmentCrossesBounds(g[i - 1], pt, bounds)));
-  });
-}
-
-/**
- * Compute terrain square size (meters per grid square) from bounds.
- */
-function computeSquareSize(terrainData) {
-  // Prefer an explicit per-pixel ground resolution. Standard exports carry
-  // `metersPerPixel`; custom elevation uploads carry `processingMetersPerPixel`
-  // (the resolution the heightmap was resampled to). Either one ties the BeamNG
-  // square size — and therefore the surrounding-backdrop scale, which is derived
-  // from worldSize = size · squareSize — directly to the processing resolution.
-  // Only when neither is present do we fall back to deriving it from bounds.
-  const explicitMpp = [terrainData?.metersPerPixel, terrainData?.processingMetersPerPixel]
-    .map(Number)
-    .find((v) => Number.isFinite(v) && v > 0);
-  if (explicitMpp != null) {
-    return Math.round(explicitMpp * 100) / 100;
-  }
-
-  const { bounds, width } = terrainData;
-  const centerLat = (bounds.north + bounds.south) / 2;
-  const latRad = (centerLat * Math.PI) / 180;
-  const metersPerDegreeLng = 111320 * Math.cos(latRad);
-  // (a turned map's own width: services/mapFrame.js)
-  const realWidthMeters = isTurned(bounds) ? bounds.frame.wM : (bounds.east - bounds.west) * metersPerDegreeLng;
-  return Math.round((realWidthMeters / width) * 100) / 100;
-}
-
-/**
- * BeamNG TerrainBlock expects square power-of-two terrain dimensions.
- * Pick the largest power-of-two that fits within the source dimensions.
- */
-export function computeBeamNGTerrainSize(width, height) {
-  const minDim = Math.floor(Math.min(width, height));
-  if (!Number.isFinite(minDim) || minDim < 2) return minDim;
-  return 2 ** Math.floor(Math.log2(minDim));
-}
-
-// Map a BeamNG country key (e.g. "levels.common.country.usa") to an info.json
-// `region` identifier and a sensible `roadRules.turnOnRed` default. Region is a
-// camelCase identifier per Level-Metadata.md (e.g. "northAmerica"). turnOnRed is
-// only commonly legal in North America; everything else defaults to the documented
-// `false`.
-const COUNTRY_REGION_MAP = [
-  { match: /(usa|united_states|canada|mexico)/, region: 'northAmerica' },
-  { match: /(brazil|argentina|chile|colombia|peru)/, region: 'southAmerica' },
-  { match: /(japan|china|korea|india|thailand|indonesia|singapore)/, region: 'asia' },
-  { match: /(australia|new_zealand)/, region: 'oceania' },
-  { match: /(egypt|nigeria|kenya|south_africa|morocco)/, region: 'africa' },
-  // Default bucket for the many European country keys (italy, germany, france, …).
-  { match: /(italy|germany|france|spain|uk|united_kingdom|england|netherlands|belgium|sweden|norway|poland|austria|switzerland|europe)/, region: 'europe' },
-];
-
-// Natural Earth UN regions (country_rules.json) → info.json region ids.
-const UN_REGION_TO_LEVEL_REGION = {
-  Europe: 'europe', Asia: 'asia', Africa: 'africa', Oceania: 'oceania',
-};
-
-function getRegionForCountry(country, roadRules = null) {
-  if (roadRules?.region === 'Americas') {
-    return roadRules.countryCode === 'US' || roadRules.countryCode === 'CA' || roadRules.countryCode === 'MX'
-      ? 'northAmerica' : 'southAmerica';
-  }
-  if (UN_REGION_TO_LEVEL_REGION[roadRules?.region]) return UN_REGION_TO_LEVEL_REGION[roadRules.region];
-  const key = String(country ?? '').toLowerCase();
-  for (const { match, region } of COUNTRY_REGION_MAP) {
-    if (match.test(key)) return region;
-  }
-  return 'northAmerica';
-}
-
-function getTurnOnRedForCountry(country) {
-  // Right-turn-on-red is broadly legal in the US/Canada and rare elsewhere.
-  return /(usa|united_states|canada)/.test(String(country ?? '').toLowerCase());
-}
+import {
+  geoToWorld, roundTo, BEAMNG_EXPORT_SERVICE_LOG, getTerrainHeightAtWorldXY, generatePersistentId, lbClip, lerpLatLng,
+  hashString, sanitizeBeamNGObjectName, distanceToLine, inRingXY, pathLength, isClosedRing, formatNumber, formatBytes,
+  formatIsoTimestamp, formatDurationMs, metersToKm2, formatBool, computeBeamNGTerrainSize, filterOSMFeaturesToBounds,
+  computeSquareSize, rotationMatrixFromYawPitch, rotationMatrixFromYaw, clamp, seededRandom, pointInPolygonLatLng,
+  sanitizeLevelId, pointInRings, getRegionForCountry, getTurnOnRedForCountry,
+} from './beamngExportBase.js';
+import {
+  exportState, SAFE_CAPS, ROAD_NODE_SPACING_M, setSafeCaps, setPaintSwitches, setRoadEdgeMargin,
+} from './beamngExportState.js';
+export {
+  SAFE_CAPS, roadEdgeMarginFor, setRoadEdgeMargin, setSafeCaps, setPaintSwitches,
+} from './beamngExportState.js';
+export { computeBeamNGTerrainSize, getTerrainHeightAtWorldXY } from './beamngExportBase.js';
 
 // Self-contained level ground models (Ground-Models.md). The terrain materials
 // emitted by the OSM painter link each layer to one of these via
@@ -391,51 +258,6 @@ const MAPNG_GROUND_MODELS = {
     defaultDepth: 0.15, collisiontype: 'MUD', skidMarks: false,
   },
 };
-
-/**
- * Convert a WGS84 coordinate to BeamNG world-space [x, y, z].
- * Z is meters above the terrain's minimum elevation (+ offset).
- */
-function geoToWorld(lat, lng, terrainData, squareSize, zOffset = 3) {
-  const { bounds, width, height, heightMap, minHeight } = terrainData;
-  const size = width;
-  const worldSize = size * squareSize;
-
-  // (along a turned map's own axes: services/mapFrame.js frameUV)
-  const uv = frameUV(bounds, lat, lng);
-  const u = Math.max(0, Math.min(1, uv.u));
-  // v=0 is north (top of heightMap), v=1 is south
-  const v = Math.max(0, Math.min(1, uv.v));
-
-  // Bilinear interpolation — matches BeamNG's own terrain height calculation,
-  // preventing spawn/road positions from landing inside terrain peaks that fall
-  // between heightmap samples.
-  // (the game's grid: services/terrainLookup.js)
-  const fx = Math.max(0, Math.min(width - 1, u * width));
-  const fy = Math.max(0, Math.min(height - 1, v * height - 1));
-  const c0 = Math.min(width - 1, Math.floor(fx));
-  const c1 = Math.min(width - 1, c0 + 1);
-  const r0 = Math.min(height - 1, Math.floor(fy));
-  const r1 = Math.min(height - 1, r0 + 1);
-  const tx = fx - c0;
-  const ty = fy - r0;
-  const sanitizeHeight = (h) => (Number.isFinite(h) && h > -10000 ? h : minHeight);
-  const h00 = sanitizeHeight(heightMap[r0 * width + c0]);
-  const h10 = sanitizeHeight(heightMap[r0 * width + c1]);
-  const h01 = sanitizeHeight(heightMap[r1 * width + c0]);
-  const h11 = sanitizeHeight(heightMap[r1 * width + c1]);
-  const worldH = (h00 * (1 - tx) * (1 - ty) + h10 * tx * (1 - ty) + h01 * (1 - tx) * ty + h11 * tx * ty) - minHeight;
-
-  // X = east, Y = north (BeamNG convention)
-  const worldX = (u - 0.5) * worldSize;
-  const worldY = (0.5 - v) * worldSize;
-
-  return [
-    Math.round(worldX * 10) / 10,
-    Math.round(worldY * 10) / 10,
-    Math.round((worldH + zOffset) * 10) / 10,
-  ];
-}
 
 /**
  * Compute a 9-element flat rotation matrix (row-major) for a spawn sphere
@@ -945,7 +767,7 @@ async function generateSidewalkTileDAEs(meshes, tileM) {
         const o = v * 3;
         // (a chunk: triangles whose middle is outside its core are its neighbours')
         const cx = (pos[o] + pos[o + 3] + pos[o + 6]) / 3; const cy = (pos[o + 1] + pos[o + 4] + pos[o + 7]) / 3;
-        if (chunkOwnsActive && !chunkOwnsActive(cx, cy)) { keys[v / 3] = null; continue; }
+        if (exportState.chunkOwns && !exportState.chunkOwns(cx, cy)) { keys[v / 3] = null; continue; }
         const k = `${tileKey(cx, cy)}|${mi}|${gr.materialIndex}`;
         keys[v / 3] = k;
         counts.set(k, (counts.get(k) || 0) + 1);
@@ -1150,7 +972,7 @@ const WIRE_HALF_W = 0.015;
  */
 function generatePowerWireDAEs(wires) {
   // (a chunk: the spans whose middle is in its core)
-  if (chunkOwnsActive) wires = wires.filter((line) => { const m = line[Math.floor(line.length / 2)]; return m && chunkOwnsActive(m[0], m[1]); });
+  if (exportState.chunkOwns) wires = wires.filter((line) => { const m = line[Math.floor(line.length / 2)]; return m && exportState.chunkOwns(m[0], m[1]); });
   if (!wires.length) return [];
   const tiles = new Map();
   for (const line of wires) {
@@ -1403,7 +1225,7 @@ function railTileDae(tile) {
 function buildLevelRailways(sg, terrainData, squareSize, levelName) {
   const segs = sg.railSegments || [];
   const tagsOf = (e) => segs[e.seg]?.tags || {};
-  const track = buildTrackGeometry(sg, { tagsOf, owns: chunkOwnsActive });
+  const track = buildTrackGeometry(sg, { tagsOf, owns: exportState.chunkOwns });
   const daes = [];
   for (const tile of track.tiles) {
     const data = railTileDae(tile);
@@ -1511,7 +1333,7 @@ function generateTunnelDAEs(tunnels) {
  */
 function buildTunnelGroups(tunnels, daes, levelName) {
   const total = tunnels.reduce((n, t) => n + t.tubeLength, 0);
-  const lightSpacing = Math.max(LIGHT_SPACING_M, total / caps.tunnelLights);
+  const lightSpacing = Math.max(LIGHT_SPACING_M, total / exportState.caps.tunnelLights);
   const items = [];
   let lightCount = 0;
   let zoneCount = 0;
@@ -1682,7 +1504,7 @@ async function generateOSMObjectsDAE(terrainData, worldSize, reportStats = null,
     // (copies with export-only tags: a bridge's tower houses on their decks)
     .map((f) => replace?.get(f) || f);
   const project = (lat, lng) => geoToWorldPoint(lat, lng, terrainData, squareSize, 0);
-  const buildOptions = { onTile, onStatus, maxBuildings: caps.buildings, tileM: buildingTileSize(worldSize), squareSize, groundAt: terrainGroundAt(terrainData, squareSize), drape: terrainDrape(terrainData, squareSize), raceways, gateRoads, dams };
+  const buildOptions = { onTile, onStatus, maxBuildings: exportState.caps.buildings, tileM: buildingTileSize(worldSize), squareSize, groundAt: terrainGroundAt(terrainData, squareSize), drape: terrainDrape(terrainData, squareSize), raceways, gateRoads, dams };
   const parallel = await buildBuildingsOnWorkers(terrainData, features, project, buildOptions);
   let buildingCount; let buildingStats; let tileDaes; let meshCount; let triangles;
   if (parallel) {
@@ -2246,40 +2068,6 @@ async function generateTerrainBackdropDAE(terrainData, worldSize, options = {}) 
   };
 }
 
-// Fraction of terrain width/height to keep clear at each edge.
-// BeamNG's improvedSpline raises DecalRoad nodes that fall outside or too near
-// the TerrainBlock boundary high above the mesh.  Clipping to this inner margin
-// prevents those floating-road artifacts.
-// It is a distance, about 15 m: as a fixed share of the map it left the last
-// 250 m of every road undrawn on a 16 km level. Set per export from the
-// level's size (setRoadEdgeMargin); small maps keep the 1.5 % they had.
-const ROAD_EDGE_MARGIN_MAX = 0.015; // ≈ 15 m for a 1024 m terrain
-const ROAD_EDGE_MARGIN_M = 15;
-let ROAD_EDGE_MARGIN = ROAD_EDGE_MARGIN_MAX;
-export const roadEdgeMarginFor = (worldSizeM) => (worldSizeM > 0
-  ? Math.min(ROAD_EDGE_MARGIN_MAX, ROAD_EDGE_MARGIN_M / worldSizeM) : ROAD_EDGE_MARGIN_MAX);
-export function setRoadEdgeMargin(worldSizeM) { ROAD_EDGE_MARGIN = roadEdgeMarginFor(worldSizeM); return ROAD_EDGE_MARGIN; }
-
-/**
- * Liang-Barsky clip of segment (u0,v0)→(u1,v1) against the axis-aligned box
- * [lo,hi]×[lo,hi].  Returns [tEnter, tExit] ∈ [0,1] or null if no intersection.
- */
-function lbClip(u0, v0, u1, v1, lo, hi) {
-  let tEnter = 0, tExit = 1;
-  const du = u1 - u0, dv = v1 - v0;
-  for (const [p, q] of [[-du, u0 - lo], [du, hi - u0], [-dv, v0 - lo], [dv, hi - v0]]) {
-    if (Math.abs(p) < 1e-12) { if (q < 0) return null; }
-    else if (p < 0) tEnter = Math.max(tEnter, q / p);
-    else            tExit  = Math.min(tExit,  q / p);
-  }
-  return tEnter <= tExit + 1e-12 ? [tEnter, tExit] : null;
-}
-
-/** Linearly interpolate between two {lat,lng} points at parameter t. */
-function lerpLatLng(a, b, t) {
-  return { lat: a.lat + t * (b.lat - a.lat), lng: a.lng + t * (b.lng - a.lng) };
-}
-
 /**
  * Clip an OSM geometry polyline to the terrain's safe inner boundary (minus
  * ROAD_EDGE_MARGIN on each side).  Returns an array of sub-polylines; each
@@ -2287,7 +2075,7 @@ function lerpLatLng(a, b, t) {
  * Segments that cross the boundary are split and the crossing point added,
  * so roads meet the edge cleanly rather than jumping inward.
  */
-function clipGeometryToMargin(geometry, bounds, margin = ROAD_EDGE_MARGIN) {
+function clipGeometryToMargin(geometry, bounds, margin = exportState.roadEdgeMargin) {
   const lo = margin, hi = 1 - margin;
   // (along a turned map's own axes: the clip is to the turned square, services/mapFrame.js frameUV)
   const uvOf = pt => { const q = frameUV(bounds, pt.lat, pt.lng); return [q.u, q.v]; };
@@ -2459,44 +2247,6 @@ export function easeTightNodes(points, halfWidthM, { pinned = null } = {}) {
   }
   return moved ? points.map((p, i) => ({ ...p, lat: xy[i][1] / my, lng: xy[i][0] / mx })) : points;
 }
-
-// Target spacing (metres) for road nodes.  OSM way geometry is irregular —
-// ~1–2 m in dense urban areas but often 20–50 m+ on rural straightaways, where
-// a vertex is only dropped at curves.  We resample every road centerline to this
-// uniform spacing BEFORE converting to world space, so that (a) the spline never
-// draws a long straight chord between sparse vertices, and (b) every node samples
-// the real terrain height at its own position (via geoToWorld) and the road hugs
-// the terrain instead of floating over valleys / cutting through crests.
-const ROAD_NODE_SPACING_M = 2.0;
-
-// Content caps: safety ceilings on how much of each kind an export builds.
-// None is a documented BeamNG limit (the docs give budgets, not numbers):
-// these are ours, from BeamNG's own levels and our tests. Safe caps off
-// (exportBeamNGLevel's `safeCaps: false`) builds everything the map has.
-// Kept either way, being where the game breaks rather than slows: the
-// DecalRoad node budget below, the Sites parking spots and GroundCover's
-// elements per cell.
-export const SAFE_CAPS = Object.freeze({
-  buildings: 20000,
-  barriers: 50000,         // fence / wall / hedge / guardrail pieces
-  streetLamps: 20000,
-  benches: 5000,
-  poles: 8000,             // utility poles (streetProps.js)
-  fuelStations: 200,
-  tunnelLights: 4000,
-  forestPerType: 75000,    // BeamNG's own levels: up to 72,936 of one item (Cliff)
-  forestTotal: 650000,     // Johnson Valley 663,057 forest items
-  forestPerArea: 250000,
-});
-const NO_CAPS = Object.freeze(Object.fromEntries(Object.keys(SAFE_CAPS).map((k) => [k, Infinity])));
-let caps = SAFE_CAPS;
-/** Safe caps on (the default) or off (everything built); returns the caps in force. */
-export function setSafeCaps(on = true) { caps = on ? SAFE_CAPS : NO_CAPS; return caps; }
-// Road paint switched off in What to build (services/buildContent.js): lane
-// lines and stop bars (markings), crosswalk paint (crosswalks); set once per
-// export, as the caps are. The crosswalks' zones stay: kerb ramps meet them.
-let paintOn = { markings: true, crosswalks: true };
-export function setPaintSwitches({ markings = true, crosswalks = true } = {}) { paintOn = { markings, crosswalks }; return paintOn; }
 // BeamNG builds a level's DecalRoads in one pass at load, and past ~800k
 // nodes in all that pass draws nothing: a single-tile 8 km export at 8 m/px
 // (926k nodes over 1913 km of decal layers) loaded with every road
@@ -2506,7 +2256,6 @@ export function setPaintSwitches({ markings = true, crosswalks = true } = {}) { 
 const DECAL_NODE_BUDGET = 650000;
 const DECAL_LAYERS_PER_ROAD = 2.3;   // surface, paint and AI layers per road metre, measured
 const MAX_ROAD_NODE_SPACING_M = 6;
-let roadNodeSpacingM = ROAD_NODE_SPACING_M;
 
 /**
  * The time to stamp the level ZIP's entries with: the local clock, as ZIP
@@ -2533,8 +2282,8 @@ export function chooseRoadNodeSpacing(osmFeatures = []) {
     }
   }
   const nodes = (lengthM / ROAD_NODE_SPACING_M) * DECAL_LAYERS_PER_ROAD;
-  roadNodeSpacingM = Math.min(MAX_ROAD_NODE_SPACING_M, ROAD_NODE_SPACING_M * Math.max(1, nodes / DECAL_NODE_BUDGET));
-  return { spacing: roadNodeSpacingM, lengthKm: lengthM / 1000, estimatedNodes: Math.round(nodes) };
+  exportState.roadNodeSpacingM = Math.min(MAX_ROAD_NODE_SPACING_M, ROAD_NODE_SPACING_M * Math.max(1, nodes / DECAL_NODE_BUDGET));
+  return { spacing: exportState.roadNodeSpacingM, lengthKm: lengthM / 1000, estimatedNodes: Math.round(nodes) };
 }
 const JUNCTION_MARKING_TRIM_M = 4.0;
 
@@ -3235,7 +2984,7 @@ function isLikelyUnmarkedRoad(tags = {}) {
  * Decide if this highway class should get white/yellow lane line decals.
  */
 function shouldUseLaneMarkings(highway, tags = {}) {
-  if (!paintOn.markings) return false;
+  if (!exportState.paintOn.markings) return false;
   if (!MAJOR_ROAD_MARKINGS.has(highway) && !MINOR_MARKED_HIGHWAYS.has(highway)) return false;
   return !isLikelyUnmarkedRoad(tags);
 }
@@ -5405,18 +5154,6 @@ const UNDER_DECK_M = 30;
 const UNDER_DECK_CLEAR_M = 0.15;
 const UNDER_DECK_MAX_CUT_M = 2;  // a deck further under the ground than this is left to it
 
-/** Distance from (x, y) to a polyline [[x, y]...]. */
-function distanceToLine(xy, x, y) {
-  let best = Infinity;
-  for (let i = 0; i + 1 < xy.length; i++) {
-    const vx = xy[i + 1][0] - xy[i][0]; const vy = xy[i + 1][1] - xy[i][1];
-    const L2 = vx * vx + vy * vy || 1e-9;
-    const t = Math.max(0, Math.min(1, ((x - xy[i][0]) * vx + (y - xy[i][1]) * vy) / L2));
-    best = Math.min(best, fastHypot(xy[i][0] + vx * t - x, xy[i][1] + vy * t - y));
-  }
-  return best;
-}
-
 // Bridge grading edits the export's own copy of the heightmap (the app's
 // terrain is shared): one copy per export, made at the first changed pixel. A
 // 16384² grid is 1 GiB, and a copy per pass plus a full-grid weight buffer ran
@@ -5759,7 +5496,6 @@ const TUNNEL_APPROACH_M = 300;   // how far an approach road is followed out fro
 const TUNNEL_TOUCH_M = 1.5;      // a road ending this close to a tunnel's end continues it
 const TUNNEL_ROCK_M = 0.3;       // a bridge this far under the ground is still in the tunnel ...
 const TUNNEL_ROCK_REACH_M = 60;  // ... looked for this far along it
-const pathLength = (xy) => xy.reduce((n, p, i) => (i ? n + fastHypot(p[0] - xy[i - 1][0], p[1] - xy[i - 1][1]) : 0), 0);
 
 /**
  * Road tunnels (services/beamngTunnels.js) for the drawn tunnel=yes roads:
@@ -6465,8 +6201,8 @@ function buildPedestrianStreetDecals(terrainData, squareSize, carriageways = [],
     const layers = pedestrianSurfaceLayers(surface, fullWidth, { americas });
     const street = sanitizeBeamNGObjectName(tags.name || `${footpath ? tags.highway : service ? `service_${kind || 'road'}` : 'pedestrian'}_${feature.id}`, `pedestrian_${feature.id || 'x'}`);
     const pieces = clipGeometryToMargin(feature.geometry, terrainData.bounds)
-      .map((s) => easeTightNodes(resampleGeometryToSpacing(s, roadNodeSpacingM), fullWidth / 2))
-      .flatMap((s) => chunkPolyline(s, 250, { widthM: fullWidth, spacingM: roadNodeSpacingM }));
+      .map((s) => easeTightNodes(resampleGeometryToSpacing(s, exportState.roadNodeSpacingM), fullWidth / 2))
+      .flatMap((s) => chunkPolyline(s, 250, { widthM: fullWidth, spacingM: exportState.roadNodeSpacingM }));
     for (const piece of pieces) {
       const world = [];
       for (const pt of piece) {
@@ -7798,11 +7534,11 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
     const clippedSegments = clipGeometryToMargin(segmentFeature.geometry, terrainData.bounds)
       // (a road whose tight bends were eased for the whole export, above, is not eased again: resampled and pulled once
       // more, its hairpin shrank metres further inside the ground shaped for it)
-      .map(s => (segmentFeature.bendsEased ? resampleGeometryToSpacing(s, roadNodeSpacingM) : easeTightNodes(resampleGeometryToSpacing(s, roadNodeSpacingM), styleHalfWidth)))
+      .map(s => (segmentFeature.bendsEased ? resampleGeometryToSpacing(s, exportState.roadNodeSpacingM) : easeTightNodes(resampleGeometryToSpacing(s, exportState.roadNodeSpacingM), styleHalfWidth)))
       // (a road on a dam's crest its own pieces there, as a bridge's way is:
       // a piece reaching from the terrain onto the dam drew nothing on it)
       .flatMap((s) => splitAtDams(s, structureGraph?.dams, (pt) => geoToWorldPoint(pt.lat, pt.lng, terrainData, squareSize, 0)))
-      .flatMap(s => chunkPolyline(s, 250, { widthM: 2 * styleHalfWidth, spacingM: roadNodeSpacingM }));
+      .flatMap(s => chunkPolyline(s, 250, { widthM: 2 * styleHalfWidth, spacingM: exportState.roadNodeSpacingM }));
 
     if (clippedSegments.length === 0) continue;
 
@@ -8236,7 +7972,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
   // piece of its model, which runs on past the seam. A stub seen in the margin alone binds nobody.)
   const tubeCore = new Map();
   const tubeInCore = (t) => {
-    if (!tubeCore.has(t)) tubeCore.set(t, !chunkOwnsActive || (t.line || []).some((p, i) => i >= (t.iS ?? 0) && i <= (t.iN ?? Infinity) && chunkOwnsActive(p.x, p.y)));
+    if (!tubeCore.has(t)) tubeCore.set(t, !exportState.chunkOwns || (t.line || []).some((p, i) => i >= (t.iS ?? 0) && i <= (t.iN ?? Infinity) && exportState.chunkOwns(p.x, p.y)));
     return tubeCore.get(t);
   };
   Object.defineProperty(groups, 'seamRoads', { value: opts.keepSeamRoads && structureGraph?.profile ? seamRoadsOut(structureGraph, terrainData.minHeight, (e) => { const t = tunnels?.bySeg?.get(e.seg); return t && tubeInCore(t) ? t.kind || 'bored' : ''; }) : null, enumerable: false });
@@ -8330,7 +8066,7 @@ export function generateJunctionMarkingDecals(terrainData, squareSize, { carriag
   }
 
   const { bounds } = terrainData;
-  const margin = ROAD_EDGE_MARGIN * 4 / 3;
+  const margin = exportState.roadEdgeMargin * 4 / 3;
   const insideMargin = (pt) => {
     const { u, v } = frameUV(bounds, pt.lat, pt.lng);
     return u >= margin && u <= 1 - margin && v >= margin && v <= 1 - margin;
@@ -8357,7 +8093,7 @@ export function generateJunctionMarkingDecals(terrainData, squareSize, { carriag
 
   const decals = [];
   const pushLine = (baseName, cx, cy, dirX, dirY, fromM, toM, lineWidth) => {
-    if ((baseName === 'jm_stopline' && !paintOn.markings) || (baseName === 'jm_crosswalk' && !paintOn.crosswalks)) return;
+    if ((baseName === 'jm_stopline' && !exportState.paintOn.markings) || (baseName === 'jm_crosswalk' && !exportState.paintOn.crosswalks)) return;
     const nodes = [
       nodeAt(cx + dirX * fromM, cy + dirY * fromM, lineWidth),
       nodeAt(cx + dirX * toM, cy + dirY * toM, lineWidth),
@@ -8443,7 +8179,7 @@ export function generateJunctionMarkingDecals(terrainData, squareSize, { carriag
     const perp = [-tangent[1], tangent[0]];
     const style = crossingStyle(tags);
     if (isBarStyle(style)) {
-      const decal = paintOn.crosswalks ? makeRoadDecal([nodeAt(cx - perp[0] * halfW, cy - perp[1] * halfW, CROSSWALK_ZEBRA_WIDTH_M), nodeAt(cx + perp[0] * halfW, cy + perp[1] * halfW, CROSSWALK_ZEBRA_WIDTH_M)], sanitizeBeamNGObjectName(`jm_zebra_${decals.length + 1}`), 'junction_markings', {
+      const decal = exportState.paintOn.crosswalks ? makeRoadDecal([nodeAt(cx - perp[0] * halfW, cy - perp[1] * halfW, CROSSWALK_ZEBRA_WIDTH_M), nodeAt(cx + perp[0] * halfW, cy + perp[1] * halfW, CROSSWALK_ZEBRA_WIDTH_M)], sanitizeBeamNGObjectName(`jm_zebra_${decals.length + 1}`), 'junction_markings', {
         material: ZEBRA_CROSSING_MATERIAL, renderPriority: 1, breakAngle: 1, textureLength: CROSSWALK_ZEBRA_REPEAT_M,
       }) : null;
       if (decal) decals.push(decal);
@@ -8506,7 +8242,7 @@ export function generateJunctionMarkingDecals(terrainData, squareSize, { carriag
     if (!isBarStyle(style)) {
       for (const side of [-1, 1]) pushLine('jm_crosswalk', cx + perp[0] * CROSSWALK_LINE_GAP_HALF_M * side, cy + perp[1] * CROSSWALK_LINE_GAP_HALF_M * side, dir[0], dir[1], -half, half, CROSSWALK_LINE_WIDTH_M);
     } else {
-      const decal = paintOn.crosswalks ? makeRoadDecal([nodeAt(a[0], a[1], CROSSWALK_ZEBRA_WIDTH_M), nodeAt(b[0], b[1], CROSSWALK_ZEBRA_WIDTH_M)], sanitizeBeamNGObjectName(`jm_zebra_${decals.length + 1}`), 'junction_markings', {
+      const decal = exportState.paintOn.crosswalks ? makeRoadDecal([nodeAt(a[0], a[1], CROSSWALK_ZEBRA_WIDTH_M), nodeAt(b[0], b[1], CROSSWALK_ZEBRA_WIDTH_M)], sanitizeBeamNGObjectName(`jm_zebra_${decals.length + 1}`), 'junction_markings', {
         material: ZEBRA_CROSSING_MATERIAL, renderPriority: 1, breakAngle: 1, textureLength: CROSSWALK_ZEBRA_REPEAT_M,
       }) : null;
       if (decal) decals.push(decal);
@@ -8779,7 +8515,7 @@ function walkBackFromEnd(geometry, fromEnd, setbackM, terrainData, squareSize) {
 export function generateTurnArrowDecals(terrainData, squareSize, { carriageways = null, stops = [] } = {}) {
   const features = terrainData.osmFeatures || [];
   // (lane markings switched off: no arrows either)
-  if (!features.length || !paintOn.markings) return [];
+  if (!features.length || !exportState.paintOn.markings) return [];
 
   const roads = features.filter((f) =>
     f?.type === 'road' &&
@@ -8803,7 +8539,7 @@ export function generateTurnArrowDecals(terrainData, squareSize, { carriageways 
   }
 
   const { bounds } = terrainData;
-  const margin = ROAD_EDGE_MARGIN * 4 / 3;
+  const margin = exportState.roadEdgeMargin * 4 / 3;
   const insideMargin = (x, y) => {
     const worldSize = terrainData.width * squareSize;
     const u = x / worldSize + 0.5;
@@ -8932,14 +8668,6 @@ export function generateTurnArrowDecals(terrainData, squareSize, { carriageways 
  * Write a newline-delimited JSON (NDJSON) string from an array of objects.
  * Each object is one line, file ends with a newline — matching BeamNG's format.
  */
-// (set at the start of every export: with the ground as models every DecalRoad is projected onto objects, the
-// ground being one; without overObjects a DecalRoad lies on the TerrainBlock only, and there is none)
-let groundAsModelsActive = false;
-// (set at the start of every export: a chunk of a chunked level (refs/output/chunked-pipeline-plan.md) keeps only what
-// lies in its core: owns(x, y) in its world metres, or null for a whole level)
-let chunkOwnsActive = null;
-// (a chunk's seam blend moved its ground near a finished neighbour: what lies on it moves by the same: dz(x, y))
-let chunkZAdjustActive = null;
 const SEAM_ON_GROUND_M = 0.5;    // what stands this near the ground moves with it in the seam blend ...
 const SEAM_OFF_GROUND_M = 1;     // ... and not at all this much farther from it
 // (objects the merge places once for the whole level, never filtered by a chunk)
@@ -8970,12 +8698,12 @@ export function cutNodesTo(nodes, owns) {
 }
 
 function toNDJSON(objects) {
-  const owns = chunkOwnsActive;
-  const dz = chunkZAdjustActive;
+  const owns = exportState.chunkOwns;
+  const dz = exportState.chunkZAdjust;
   return objects
     .flatMap((o) => {
       const { __items, ...rest } = o;
-      if (groundAsModelsActive && rest.class === 'DecalRoad') rest.overObjects = true;
+      if (exportState.groundAsModels && rest.class === 'DecalRoad') rest.overObjects = true;
       if (!owns || LEVEL_WIDE_CLASSES.has(rest.class)) return [JSON.stringify(rest)];
       // (on ground the seam blend moved: up or down with it)
       if (dz && rest.class !== 'SimGroup') {
@@ -9183,73 +8911,6 @@ const RIVER_TEMPLATE = {
   wetDarkening: 0.3,
   wetDepth: 0.5,
 };
-
-/**
- * Round a number to a fixed number of decimal places.
- */
-function roundTo(value, places = 3) {
-  const f = 10 ** places;
-  return Math.round(value * f) / f;
-}
-
-/**
- * Format a finite number with fixed decimals, otherwise return "n/a".
- */
-function formatNumber(value, places = 3) {
-  if (!Number.isFinite(value)) return 'n/a';
-  return Number(value).toFixed(places);
-}
-
-/**
- * Format truthy/falsey values as Yes/No for report output.
- */
-function formatBool(value) {
-  return value ? 'Yes' : 'No';
-}
-
-/**
- * Format a Date instance as ISO-8601, otherwise return "n/a".
- */
-function formatIsoTimestamp(value) {
-  if (!(value instanceof Date) || Number.isNaN(value.getTime())) return 'n/a';
-  return value.toISOString();
-}
-
-/**
- * Format a duration in ms with human-readable units.
- */
-function formatDurationMs(value) {
-  if (!Number.isFinite(value)) return 'n/a';
-  if (value >= 1000) return `${(value / 1000).toFixed(2)} s`;
-  return `${Math.round(value)} ms`;
-}
-
-/**
- * Format a byte count as B / KB / MB / GB for progress and report output.
- */
-function formatBytes(value) {
-  if (!Number.isFinite(value) || value < 0) return 'n/a';
-  const units = ['B', 'KB', 'MB', 'GB'];
-  let v = value;
-  let u = 0;
-  while (v >= 1024 && u < units.length - 1) { v /= 1024; u++; }
-  return `${u === 0 ? v : v.toFixed(v >= 100 ? 0 : 1)} ${units[u]}`;
-}
-
-/**
- * Convert square meters to square kilometers for report display.
- */
-function metersToKm2(value) {
-  if (!Number.isFinite(value)) return 'n/a';
-  return (value / 1_000_000).toFixed(3);
-}
-
-/**
- * Clamp a numeric value to the inclusive [min, max] range.
- */
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
-}
 
 /**
  * Summarize OSM feature counts by feature type and basic geometry shape.
@@ -10353,16 +10014,6 @@ function findHighestTerrainPoint(terrainData, squareSize) {
 }
 
 /**
- * Check whether a point array forms a closed lat/lng ring.
- */
-function isClosedRing(points) {
-  if (!Array.isArray(points) || points.length < 4) return false;
-  const a = points[0];
-  const b = points[points.length - 1];
-  return a.lat === b.lat && a.lng === b.lng;
-}
-
-/**
  * Sample terrain height at a lat/lng using bilinear interpolation.
  *
  * Returned value is world-space Z relative to terrain minHeight.
@@ -10467,55 +10118,6 @@ export async function prefetchLidarDecks(terrainData, squareSize, options, onPro
     demAtAbs: (x, y) => getTerrainHeightAtWorldXY(x, y, terrainData, squareSize) + minHeight,
     zAbs: [minHeight, maxHeight + 60],
   });
-}
-
-function inRingXY(x, y, ring) {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i]; const [xj, yj] = ring[j];
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
-
-
-/**
- * Sample terrain height (relative to minHeight, like geoToWorldPoint's Z) at a
- * world-space X/Y position. Inverse of geoToWorldPoint's planar mapping:
- *   worldX = (u - 0.5) * worldSize ; worldY = (0.5 - v) * worldSize.
- */
-export function getTerrainHeightAtWorldXY(worldX, worldY, terrainData, squareSize) {
-  const { bounds, width } = terrainData;
-  const worldSize = width * squareSize;
-  const { lat, lng } = levelLatLng(bounds, worldX, worldY, worldSize);
-  return getTerrainHeightWorld(lat, lng, terrainData);
-}
-
-/**
- * Build a 3x3 Z-up rotation matrix from yaw radians.
- */
-function rotationMatrixFromYaw(yaw) {
-  const c = roundTo(Math.cos(yaw), 6);
-  const s = roundTo(Math.sin(yaw), 6);
-  return [c, s, 0, -s, c, 0, 0, 0, 1];
-}
-
-/**
- * A barrier panel's rotation: its run heading `yaw` tilted up by `pitch`
- * (radians) to follow the ground, the mesh turned by `assetYaw` within that
- * run (a mesh laid along its local Y). Rows are the local axes in world space,
- * as rotationMatrixFromYaw's; West Coast USA tilts its guardrails so.
- */
-function rotationMatrixFromYawPitch(yaw, pitch, assetYaw = 0) {
-  const cy = Math.cos(yaw); const sy = Math.sin(yaw);
-  const cp = Math.cos(pitch); const sp = Math.sin(pitch);
-  const run = [cp * cy, cp * sy, sp];
-  const left = [-sy, cy, 0];
-  const up = [-sp * cy, -sp * sy, cp];
-  const co = Math.cos(assetYaw); const so = Math.sin(assetYaw);
-  const x = run.map((v, i) => co * v + so * left[i]);
-  const y = run.map((v, i) => -so * v + co * left[i]);
-  return [...x, ...y, ...up].map((v) => roundTo(v, 6));
 }
 
 // steepest a barrier panel is tilted (past it, a cliff: it steps instead)
@@ -10873,7 +10475,7 @@ function buildNativeBarrierObjects(terrainData, squareSize, biome = null, { skip
    * Add one TSStatic barrier instance at a geographic point with yaw.
    */
   const pushInstanceAtGeo = (pt, yaw, asset, name, zOffsetOverride) => {
-    if (objects.length >= caps.barriers) return;
+    if (objects.length >= exportState.caps.barriers) return;
     const rotationYaw = yaw + (Number.isFinite(asset.yawOffset) ? asset.yawOffset : 0);
     const world = geoToWorldPoint(
       pt.lat,
@@ -11042,7 +10644,7 @@ function buildNativeBarrierObjects(terrainData, squareSize, biome = null, { skip
     }
 
     for (let i = 0; i < panelCount; i++) {
-      if (objects.length >= caps.barriers) return;
+      if (objects.length >= exportState.caps.barriers) return;
       const panelSpacing = joints[i + 1] - joints[i];
       // each piece stretched or shrunk to reach the next joint (a mesh of
       // known length; others only shortened on a short stretch, not sticking
@@ -11108,7 +10710,7 @@ function buildNativeBarrierObjects(terrainData, squareSize, biome = null, { skip
 
     if (asset.postShapeName) {
       for (let i = 0; i < jointCount; i++) {
-        if (objects.length >= caps.barriers) return;
+        if (objects.length >= exportState.caps.barriers) return;
         const sample = { ...sampleAtDistance(joints[i]), terrainZ: jointZ[i] };
         // (as its rails: a post on a drawn road stood alone in the lane)
         if (skipLineAt(sample.x, sample.y, sample.terrainZ, sample.yaw) || skipAt(sample.x, sample.y, sample.terrainZ)) continue;
@@ -11151,7 +10753,7 @@ function buildNativeBarrierObjects(terrainData, squareSize, biome = null, { skip
     const rotationStartYaw = startYaw + (Number.isFinite(asset.yawOffset) ? asset.yawOffset : 0);
     const rotationEndYaw = endYaw + (Number.isFinite(asset.yawOffset) ? asset.yawOffset : 0);
 
-    if (objects.length < caps.barriers) {
+    if (objects.length < exportState.caps.barriers) {
       const worldStart = geoToWorldPoint(
         startPt.lat,
         startPt.lng,
@@ -11171,7 +10773,7 @@ function buildNativeBarrierObjects(terrainData, squareSize, biome = null, { skip
       });
     }
 
-    if (objects.length < caps.barriers) {
+    if (objects.length < exportState.caps.barriers) {
       const worldEnd = geoToWorldPoint(
         endPt.lat,
         endPt.lng,
@@ -11204,14 +10806,14 @@ function buildNativeBarrierObjects(terrainData, squareSize, biome = null, { skip
   const lerpGeo = (a, b, u) => ({ ...a, lat: a.lat + (b.lat - a.lat) * u, lng: a.lng + (b.lng - a.lng) * u });
 
   for (let featureIndex = 0; featureIndex < features.length; featureIndex++) {
-    if (objects.length >= caps.barriers) break;
+    if (objects.length >= exportState.caps.barriers) break;
     const asset = assets[featureIndex];
     if (!asset || gatePlan.lines.has(featureIndex)) continue;
     const pieces = splitAtCuts(features[featureIndex].geometry, barrierLines[featureIndex].pts, gatePlan.cuts[featureIndex], lerpGeo);
     pieces.forEach((geometry, piece) => {
       const feature = pieces.length > 1 ? { ...features[featureIndex], geometry } : features[featureIndex];
       pushFeatureInstances(feature, asset, `barrier_${featureIndex}${piece ? `_${piece}` : ''}`);
-      if (asset.endShapeName && objects.length < caps.barriers) pushGuardrailEndcaps(feature, asset, featureIndex);
+      if (asset.endShapeName && objects.length < exportState.caps.barriers) pushGuardrailEndcaps(feature, asset, featureIndex);
     });
   }
 
@@ -11814,7 +11416,7 @@ function buildStreetFurnitureObjects(terrainData, squareSize, biome, { carriagew
   let lampCount = 0;
   let benchCount = 0;
   const lampCells = new Set();
-  const LAMP_LIMIT = caps.streetLamps;
+  const LAMP_LIMIT = exportState.caps.streetLamps;
   const osmLampSpots = [];
   // Pole + dusk-to-dawn PointLight at the luminaire, arm toward `facing`.
   const addLamp = (posX, posY, facing, name, asset = profile.lamp, onZ = null) => {
@@ -11874,7 +11476,7 @@ function buildStreetFurnitureObjects(terrainData, squareSize, biome, { carriagew
       lampCount++;
       continue;
     }
-    if (isBench && benchCount >= caps.benches) continue;
+    if (isBench && benchCount >= exportState.caps.benches) continue;
 
     const pt = features[i].geometry[0];
     if (!Number.isFinite(pt?.lat) || !Number.isFinite(pt?.lng)) continue;
@@ -12131,7 +11733,7 @@ function buildStreetFurnitureObjects(terrainData, squareSize, biome, { carriagew
   objects.tagObjectCounts = tagObjectCounts;
 
   // Benches along major town streets (streetProps.js), facing the road.
-  for (let i = 0; i < (props?.benches.length ?? 0) && benchCount < caps.benches; i++) {
+  for (let i = 0; i < (props?.benches.length ?? 0) && benchCount < exportState.caps.benches; i++) {
     const b = props.benches[i];
     if (!benchModel?.shapeFile) break;
     objects.push({
@@ -12275,7 +11877,7 @@ function fuelLayout(terrainData, squareSize) {
   const features = terrainData.osmFeatures ?? [];
   const toW = (q) => { const p = geoToWorldPoint(q.lat, q.lng, terrainData, squareSize, 0); return [p[0], p[1]]; };
   const ring = (g) => (Array.isArray(g) && g.length >= 3 ? g.filter((q) => Number.isFinite(q?.lat)).map(toW) : null);
-  const stations = fuelStationFeatures(features).slice(0, caps.fuelStations)
+  const stations = fuelStationFeatures(features).slice(0, exportState.caps.fuelStations)
     .map((f) => ({ tags: f.tags || {}, pt: toW(f.geometry[0]), canopy: ring(f.canopy), area: ring(f.area) }));
   const buildings = features.filter((f) => f.type === 'building' && f.geometry?.length >= 3 && ['roof', 'canopy'].includes(f.tags?.building))
     .map((f) => ({ id: f.id, tags: f.tags, ring: ring(f.geometry) }));
@@ -12339,7 +11941,7 @@ function buildFuelStations(terrainData, squareSize) {
   const objects = [];
   const facilities = [];
 
-  const limit = Math.min(stations.length, caps.fuelStations);
+  const limit = Math.min(stations.length, exportState.caps.fuelStations);
   for (let si = 0; si < limit; si++) {
     const feature = stations[si];
     const tags = feature.tags || {};
@@ -12479,102 +12081,6 @@ function buildFuelStations(terrainData, squareSize) {
   }
 
   return { objects, facilities };
-}
-
-/**
- * Sanitize a SimObject name for BeamNG/Torque constraints.
- * Name must not start with a digit and should stay compact.
- */
-function sanitizeBeamNGObjectName(value, fallback = 'road') {
-  const ascii = String(value || '')
-    .normalize('NFKD')
-    .replace(/[^\x00-\x7F]/g, '');
-  let cleaned = ascii
-    .replace(/[^A-Za-z0-9_]/g, '_')
-    .replace(/_+/g, '_')
-    .replace(/^_+|_+$/g, '');
-
-  if (!cleaned) cleaned = String(fallback || 'road').replace(/[^A-Za-z0-9_]/g, '_');
-  if (!/^[A-Za-z_]/.test(cleaned)) cleaned = `r_${cleaned}`;
-  // (cut to 48: the start kept and a hash of the whole, so long names that
-  // differ only at their end stay apart; a plain cut made duplicate object
-  // names, which BeamNG resolves by dropping one)
-  if (cleaned.length > 48) {
-    let h = 2166136261;
-    for (let i = 0; i < cleaned.length; i++) { h ^= cleaned.charCodeAt(i); h = Math.imul(h, 16777619); }
-    cleaned = `${cleaned.slice(0, 40).replace(/_+$/g, '')}_${(h >>> 0).toString(36).slice(0, 7)}`;
-  }
-  return cleaned || 'road';
-}
-
-/**
- * Point-in-polygon test in geographic coordinates using ray casting.
- */
-function pointInPolygonLatLng(point, ring) {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const xi = ring[i].lng;
-    const yi = ring[i].lat;
-    const xj = ring[j].lng;
-    const yj = ring[j].lat;
-    const intersects = ((yi > point.lat) !== (yj > point.lat)) &&
-      (point.lng < ((xj - xi) * (point.lat - yi)) / ((yj - yi) || 1e-12) + xi);
-    if (intersects) inside = !inside;
-  }
-  return inside;
-}
-
-/**
- * Point-in-polygon test in world XY coordinates using ray casting.
- */
-/** inside(x, y): whether a world point lies inside any of the rings (bounding boxes on a 50 m grid first). */
-function pointInRings(rings) {
-  const CELL = 50; const cells = new Map();
-  for (const ring of rings) {
-    let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
-    for (const [x, y] of ring) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-    const item = { ring, x0, y0, x1, y1 };
-    for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) for (let cy = Math.floor(y0 / CELL); cy <= Math.floor(y1 / CELL); cy++) {
-      const k = `${cx},${cy}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(item);
-    }
-  }
-  return (x, y) => (cells.get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) || [])
-    .some((it) => x >= it.x0 && x <= it.x1 && y >= it.y0 && y <= it.y1 && pointInPolygonWorld(x, y, it.ring));
-}
-
-function pointInPolygonWorld(x, y, ring) {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const xi = ring[i][0];
-    const yi = ring[i][1];
-    const xj = ring[j][0];
-    const yj = ring[j][1];
-    const intersect = ((yi > y) !== (yj > y))
-      && (x < (((xj - xi) * (y - yi)) / ((yj - yi) || 1e-9)) + xi);
-    if (intersect) inside = !inside;
-  }
-  return inside;
-}
-
-/**
- * Deterministic string hash (FNV-1a style) used for pseudo-random seeding.
- */
-function hashString(value) {
-  let hash = 2166136261;
-  const input = String(value);
-  for (let i = 0; i < input.length; i++) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
-
-/**
- * Fast deterministic pseudo-random scalar in [0,1) from numeric seed.
- */
-function seededRandom(seed) {
-  const x = Math.sin(seed * 12.9898) * 43758.5453123;
-  return x - Math.floor(x);
 }
 
 /**
@@ -13566,11 +13072,11 @@ async function buildForestPlacements(terrainData, squareSize, { includeTrees, in
       underwater.kept++;
     }
     if (!(Math.abs(placement.pos[0]) < forestHalf && Math.abs(placement.pos[1]) < forestHalf)) return;
-    if (placed >= caps.forestTotal) return;
+    if (placed >= exportState.caps.forestTotal) return;
     const target = priority ? priorityPlacementsByType : regularPlacementsByType;
     if (!target.has(placement.type)) target.set(placement.type, []);
     const list = target.get(placement.type);
-    if (list.length >= caps.forestPerType) return;
+    if (list.length >= exportState.caps.forestPerType) return;
     list.push(placement);
     placed++;
   };
@@ -13709,7 +13215,7 @@ async function buildForestPlacements(terrainData, squareSize, { includeTrees, in
           const centre = centroidOf(feature);
           const urban = isUrbanPlace({ id: `area:${feature.id}`, geometry: [centre] });
           const placements = sampleAreaPlacements(feature, terrainData, squareSize, 'area_tree', scatter * scatterDensityMultiplier,
-            caps.forestPerArea, 1, 1, hashString(`${feature.id}:scatter`));
+            exportState.caps.forestPerArea, 1, 1, hashString(`${feature.id}:scatter`));
           placements.forEach((placement, idx) => {
             if (inBuildingOrWater(placement.pos[0], placement.pos[1])) return;
             if (!coverKeeps(placement, 'scatter', `${feature.id}:wcs${idx}`)) return;
@@ -13733,7 +13239,7 @@ async function buildForestPlacements(terrainData, squareSize, { includeTrees, in
             squareSize,
             'area_tree',
             (isOrchard ? 0.0028 : 0.0036) * treeDensityMultiplier,
-            caps.forestPerArea,
+            exportState.caps.forestPerArea,
             1,
             1,
             hashString(`${feature.id}:tree_area`),
@@ -13751,7 +13257,7 @@ async function buildForestPlacements(terrainData, squareSize, { includeTrees, in
           const floor = isOrchard ? null : understoryGroup(centre.lat, centre.lng);
           if (floor) {
             sampleAreaPlacements(feature, terrainData, squareSize, 'area_bush', UNDERSTORY_PER_M2 * bushDensityMultiplier,
-              caps.forestPerArea, 1, 1, hashString(`${feature.id}:floor`)).forEach((placement, idx) => {
+              exportState.caps.forestPerArea, 1, 1, hashString(`${feature.id}:floor`)).forEach((placement, idx) => {
               // (a wood's floor only under its trees: the same land cover rule)
               if (!plantAllowed(coverAt(placement.pos[0], placement.pos[1]), 'wood', seededRandom(hashString(`${feature.id}:wcf${idx}`)))) return;
               const choice = chooseTreeItem(floor, { lat: centre.lat, lon: centre.lng, seed: `${feature.id}:f${idx}` });
@@ -13769,7 +13275,7 @@ async function buildForestPlacements(terrainData, squareSize, { includeTrees, in
             squareSize,
             'area_bush',
             0.004 * bushDensityMultiplier,
-            caps.forestPerArea,
+            exportState.caps.forestPerArea,
             1,
             1,
             hashString(feature.id),
@@ -13919,7 +13425,7 @@ async function buildForestPlacements(terrainData, squareSize, { includeTrees, in
   for (const type of allTypes) {
     const priority = priorityPlacementsByType.get(type) || [];
     const regular = regularPlacementsByType.get(type) || [];
-    const merged = [...priority, ...regular].slice(0, caps.forestPerType);
+    const merged = [...priority, ...regular].slice(0, exportState.caps.forestPerType);
     if (merged.length > 0) placementsByType.set(type, merged);
   }
 
@@ -14749,16 +14255,16 @@ async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
     rightHandDrive,
     onProgress,
   } = options;
-  groundAsModelsActive = !!groundAsModels;
-  chunkZAdjustActive = null;
+  exportState.groundAsModels = !!groundAsModels;
+  exportState.chunkZAdjust = null;
   {
     // (the chunk's test in its own world metres: pixel x = x / sq + N / 2, row y = N / 2 - y / sq)
     const N = Number(terrainData?.width) || 0;
     const sqC = Number(terrainData?.processingMetersPerPixel) > 0 ? Number(terrainData.processingMetersPerPixel) : 1;
-    chunkOwnsActive = Array.isArray(chunkCore) && chunkCore.length === 4 && N > 0
+    exportState.chunkOwns = Array.isArray(chunkCore) && chunkCore.length === 4 && N > 0
       ? (x, y) => { const px = x / sqC + N / 2; const py = N / 2 - y / sqC; return px >= chunkCore[0] && px < chunkCore[2] && py >= chunkCore[1] && py < chunkCore[3]; }
       : null;
-    if (chunkOwnsActive) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: keeping only its core, pixels ${chunkCore.join(', ')} of ${N}² (ground, objects by position, roads cut at its edge).`);
+    if (exportState.chunkOwns) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: keeping only its core, pixels ${chunkCore.join(', ')} of ${N}² (ground, objects by position, roads cut at its edge).`);
   }
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Ground: ${groundAsModels ? `as models (experimental): the ground in tiled models with collision (the only TerrainBlock a small flat anchor under the spawn)${groundKeepSquare ? ', only the shape\'s squares' : ''}; DecalRoads projected onto objects; no ground cover (it grows on TerrainBlock layers only)` : 'a TerrainBlock (the default)'}.`);
   // (raised sidewalks are built only in the mesh style; the decal style draws strips instead)
@@ -15782,7 +15288,7 @@ async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
       countryPoles: roadsidePolesRegion(center.lat, center.lng),
       isBlocked: underDeck,
       lat: center.lat, lon: center.lng,
-      maxPoles: caps.poles,
+      maxPoles: exportState.caps.poles,
     })
     : { hydrants: [], bins: [], benches: [], poles: [], wires: [] };
   // (for the report: whether pole lines were added along country roads here)
@@ -16393,7 +15899,7 @@ async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
     // road node moved with the ground: a tunnel road held at its neighbour's height stepped 5.9 m at the seam where
     // the two chunks' ground over it differed.)
     const zBase = exportTerrainData.minHeight; const moves = { ground: 0, part: 0, off: 0 }; const roadsHeld = !!seamRoads;
-    chunkZAdjustActive = (x, y, z) => {
+    exportState.chunkZAdjust = (x, y, z) => {
       const fx = Math.max(0, Math.min(N - 1.001, x / sqC + N / 2)); const fy = Math.max(0, Math.min(N - 1.001, N / 2 - 1 - y / sqC));   // (row r from the north is at (N / 2 - 1 - r) squares: the game's grid)
       const c0 = Math.floor(fx); const r0 = Math.floor(fy); const tx = fx - c0; const ty = fy - r0;
       const at = (a) => a[r0 * N + c0] * (1 - tx) * (1 - ty) + a[r0 * N + c0 + 1] * tx * (1 - ty) + a[(r0 + 1) * N + c0] * (1 - tx) * ty + a[(r0 + 1) * N + c0 + 1] * tx * ty;
@@ -16412,7 +15918,7 @@ async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
       if (Math.abs(d) > 0.05) { if (f >= 1) moves.ground++; else if (f > 0) moves.part++; else moves.off++; }
       return d * f;
     };
-    chunkZAdjustActive.moves = moves;
+    exportState.chunkZAdjust.moves = moves;
     seamDebug?.({ levelName: requestedLevelName, N, delta, weight: Wt, target: T, core: chunkCore });
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: seam blend after the terrain steps: ${moved} grid point(s) brought exactly onto the finished neighbours' heights, at most ${maxD.toFixed(3)} m, ${over5} of them by more than 5 cm (what this chunk's own terrain steps changed near the seam after it started on the neighbours' ground); roads, objects and trees standing on that ground move with it (a road in a tunnel or on a deck and a structure's model keep their heights), sidewalk and rail models built before this step do not.`);
   }
@@ -17234,7 +16740,7 @@ async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
       if (!forestPlacements.has(type)) forestPlacements.set(type, []);
       const list = forestPlacements.get(type);
       for (const pc of pieces) {
-        if (list.length >= caps.forestPerType) break;
+        if (list.length >= exportState.caps.forestPerType) break;
         const z = getTerrainHeightAtWorldXY(pc.x, pc.y, exportTerrainData, squareSize);
         list.push({ ctxid: 0, pos: [roundTo(pc.x, 3), roundTo(pc.y, 3), roundTo(z + lift, 3)], rotationMatrix: rotationMatrixFromYaw(pc.yaw), scale: 1, type });
       }
@@ -17251,12 +16757,12 @@ async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
       if (solar && bRings.some((r) => inRing(cx, cy, r))) continue;
       rowsCounts.fields += 1;
       if (vine) {
-        const pieces = fillRows(ring, { holes, length: part('PROP_ITEMS.mapng_prop_vine_row').length, pitch: 3, margin: 1.5, cap: caps.forestPerType });
+        const pieces = fillRows(ring, { holes, length: part('PROP_ITEMS.mapng_prop_vine_row').length, pitch: 3, margin: 1.5, cap: exportState.caps.forestPerType });
         addRows('mapng_prop_vine_row', pieces); rowsCounts.vine += pieces.length;
       } else {
         // (the panels' working face is the model's +y: turned to the south in the north, to the north in the south)
         const yaw = center.lat >= 0 ? Math.PI : 0;
-        const pieces = fillRows(ring, { holes, length: part('PROP_ITEMS.mapng_prop_solar_row').length, pitch: 7, margin: 2, angle: 0, cap: caps.forestPerType }).map((pc) => ({ ...pc, yaw }));
+        const pieces = fillRows(ring, { holes, length: part('PROP_ITEMS.mapng_prop_solar_row').length, pitch: 7, margin: 2, angle: 0, cap: exportState.caps.forestPerType }).map((pc) => ({ ...pc, yaw }));
         addRows('mapng_prop_solar_row', pieces); rowsCounts.solar += pieces.length;
       }
     }
@@ -17317,7 +16823,7 @@ async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
     if (bgAtWorld(x, y)) return;
     if (!forestPlacements.has(type)) forestPlacements.set(type, []);
     const list = forestPlacements.get(type);
-    if (list.length >= caps.forestPerType) return;
+    if (list.length >= exportState.caps.forestPerType) return;
     list.push({ ctxid: 0, pos: [roundTo(x, 3), roundTo(y, 3), roundTo(z, 3)], rotationMatrix: rotationMatrixFromYaw(yaw), scale: 1, type });
   };
   for (const [x, y, z] of mappedStreetProps.hydrants) addPropPlacement(PROP_HYDRANT, x, y, z, propHash(x, y) * Math.PI * 2);
@@ -17327,11 +16833,11 @@ async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
   for (const b of streetProps.bins) addPropPlacement(binType(b.x, b.y), b.x, b.y, b.z, b.yaw);
   vegLap('kept off roads, props added');
   // a chunk: trees and props only in its core (and moved with the seam blend's ground)
-  if (chunkOwnsActive) {
+  if (exportState.chunkOwns) {
     let dropped = 0;
     for (const [type, list] of forestPlacements) {
-      const keep = list.filter((it) => chunkOwnsActive(it.pos[0], it.pos[1]));
-      if (chunkZAdjustActive) for (const it of keep) it.pos = [it.pos[0], it.pos[1], roundTo(it.pos[2] + chunkZAdjustActive(it.pos[0], it.pos[1], it.pos[2]), 3)];
+      const keep = list.filter((it) => exportState.chunkOwns(it.pos[0], it.pos[1]));
+      if (exportState.chunkZAdjust) for (const it of keep) it.pos = [it.pos[0], it.pos[1], roundTo(it.pos[2] + exportState.chunkZAdjust(it.pos[0], it.pos[1], it.pos[2]), 3)];
       dropped += list.length - keep.length; forestPlacements.set(type, keep);
     }
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: ${dropped} tree(s) and prop(s) outside its core left out.`);
@@ -17534,10 +17040,10 @@ async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
   let roadNameZones = buildRoadNameZones(decalRoads.carriageways || []);
   // (a chunk: zones by their middle, spots by position; the merge samples the level's spots once)
   let siteSpots = parkingSpots;
-  if (chunkOwnsActive) {
+  if (exportState.chunkOwns) {
     const mid = (z) => { const v = z.vertices || []; let x = 0; let y = 0; for (const q of v) { x += q[0]; y += q[1]; } return v.length ? [x / v.length, y / v.length] : (z.top?.pos || [0, 0]); };
-    const zn = roadNameZones.length; roadNameZones = roadNameZones.filter((z) => { const [x, y] = mid(z); return chunkOwnsActive(x, y); });
-    const sn = parkingSpots.length; siteSpots = parkingSpots.filter((sp) => chunkOwnsActive(sp.pos[0], sp.pos[1]));
+    const zn = roadNameZones.length; roadNameZones = roadNameZones.filter((z) => { const [x, y] = mid(z); return exportState.chunkOwns(x, y); });
+    const sn = parkingSpots.length; siteSpots = parkingSpots.filter((sp) => exportState.chunkOwns(sp.pos[0], sp.pos[1]));
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: sites keep ${roadNameZones.length} of ${zn} road-name zone(s) and ${siteSpots.length} of ${sn} parking spot(s) (by middle / position).`);
   }
   const parkingLines = roadType !== 'none' ? buildParkingMarkings(parkingSpots, exportTerrainData, squareSize) : [];
@@ -17555,7 +17061,7 @@ async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
     // rotation mirrored from ours, its parked cars sat across their bays,
     // our own stall lines being drawn from ours)
     // (parked cars switched off in What to build: no spots for traffic to fill; the bays stay painted)
-    parkingSpots: built('parkedCars') ? (chunkOwnsActive ? siteSpots : sampleSiteSpots(siteSpots)).map((sp) => ({ ...sp, rot: siteRotation(sp.rot) })) : [],
+    parkingSpots: built('parkedCars') ? (exportState.chunkOwns ? siteSpots : sampleSiteSpots(siteSpots)).map((sp) => ({ ...sp, rot: siteRotation(sp.rot) })) : [],
     zones: roadNameZones,
   }));
 
@@ -17567,8 +17073,8 @@ async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
   // ── signals.json ───────────────────────────────────────────────────────────
   // Generate OSM-driven signals when available; fall back to a valid empty schema.
   // (a chunk: the signals in its core, with the controllers and sequences they use)
-  if (chunkOwnsActive && signalData?.instances) {
-    const inst = signalData.instances.filter((i) => Array.isArray(i.pos) && chunkOwnsActive(i.pos[0], i.pos[1]));
+  if (exportState.chunkOwns && signalData?.instances) {
+    const inst = signalData.instances.filter((i) => Array.isArray(i.pos) && exportState.chunkOwns(i.pos[0], i.pos[1]));
     const seqIds = new Set(inst.map((i) => i.sequenceId).filter(Boolean));
     const sequences = (signalData.sequences || []).filter((q) => seqIds.has(q.id));
     const ctlIds = new Set(inst.map((i) => i.controllerId));
@@ -17605,7 +17111,7 @@ async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
     ? generateTurnArrowDecals(exportTerrainData, squareSize, { carriageways: decalRoads.carriageways || null, stops: decalRoads.stopBars || [] })
     : [])
     // (a chunk: the arrows in its core; an instance's position is at 3, 4)
-    .filter((inst) => !chunkOwnsActive || !Array.isArray(inst) || chunkOwnsActive(inst[3], inst[4]));
+    .filter((inst) => !exportState.chunkOwns || !Array.isArray(inst) || exportState.chunkOwns(inst[3], inst[4]));
   zip.file(`${base}/art/decals/managedDecalData.json`, JSON.stringify(
     turnArrowInstances.length > 0
       ? { [ROAD_ARROW_DECAL_DATA.name]: ROAD_ARROW_DECAL_DATA }
@@ -18099,9 +17605,9 @@ async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
       geo: { bounds: exportTerrainData.bounds, worldSize: exportTerrainData.width * squareSize },
     });
     // (a chunk: the probes in its core, lines by their middle point)
-    if (chunkOwnsActive && ingameProbes) {
-      ingameProbes.probes = (ingameProbes.probes || []).filter((q) => chunkOwnsActive(q.x, q.y));
-      ingameProbes.lines = (ingameProbes.lines || []).filter((l) => { const m = l.p?.[Math.floor((l.p?.length || 0) / 2)]; return m && chunkOwnsActive(m[0], m[1]); });
+    if (exportState.chunkOwns && ingameProbes) {
+      ingameProbes.probes = (ingameProbes.probes || []).filter((q) => exportState.chunkOwns(q.x, q.y));
+      ingameProbes.lines = (ingameProbes.lines || []).filter((l) => { const m = l.p?.[Math.floor((l.p?.length || 0) / 2)]; return m && exportState.chunkOwns(m[0], m[1]); });
     }
     zip.file(`${base}/mapng_probes.json`, JSON.stringify(ingameProbes));
   } catch (err) {
@@ -18987,7 +18493,7 @@ async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
   finishProcessingLog();
   lastPct = 100;
   onProgress?.({ step: 'Done', pct: 100, elapsedMs: performance.now() - exportT0, completed: processingLog[processingLog.length - 1] ?? null });
-  if (chunkZAdjustActive?.moves) { const m = chunkZAdjustActive.moves; console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: where the seam blend moved the ground by over 5 cm, ${m.ground} road node(s) and object(s) on the ground moved with it, ${m.part} near it moved in part, ${m.off} off the ground (tunnels, decks, structures) kept their heights.`); }
+  if (exportState.chunkZAdjust?.moves) { const m = exportState.chunkZAdjust.moves; console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: where the seam blend moved the ground by over 5 cm, ${m.ground} road node(s) and object(s) on the ground moved with it, ${m.part} near it moved in part, ${m.off} off the ground (tunnels, decks, structures) kept their heights.`); }
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Completed exportBeamNGLevel`);
   return {
     blob: zipBlob, filename: `${levelName}.zip`, structureChecks, ingameProbes,
