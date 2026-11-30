@@ -119,6 +119,7 @@ import { CHECKBOX, SELECT_XS } from '../base/controlStyles.js';
 import L from 'leaflet';
 import { squareOfDrag } from '../../services/modelArea.js';
 import { frameUV, frameLatLngAt, metresPerDegree } from '../../services/mapFrame.js';
+import { turnedOverlayLayout } from '../../services/turnedOverlay.js';
 import { footprintMaskPixels } from '../../services/batchShape.js';
 import 'leaflet/dist/leaflet.css';
 import { attachContentLayer } from './contentLayer.js';
@@ -310,12 +311,10 @@ const turnedOf = () => { const b = td()?.bounds; return b && b.angle && b.frame 
 const TurnedMixin = {
   _turnedLayout() {
     const b = turnedOf(); if (!b || !this._map) return null;
-    const c = this._map.latLngToLayerPoint([b.frame.lat, b.frame.lng]);
-    // (screen pixels per metre at the centre, east-west: 1 m east of the centre)
-    const k = metresPerDegree(b.frame.lat);
-    const e = this._map.latLngToLayerPoint([b.frame.lat, b.frame.lng + 1 / k.lng]);
-    const ppm = Math.abs(e.x - c.x);
-    return { c, w: b.frame.wM * ppm, h: b.frame.hM * ppm, angle: b.angle };
+    // (unrounded: the map's rounded layer points gave a wrong size between whole zoom steps, services/turnedOverlay.js)
+    const map = this._map; const z = map.getZoom();
+    const t = turnedOverlayLayout(b.frame, metresPerDegree(b.frame.lat).lng, (lat, lng) => map.project([lat, lng], z), map.getPixelOrigin());
+    return { c: L.point(t.c.x, t.c.y), w: t.w, h: t.h, angle: b.angle };
   },
   _reset() {
     const t = this._turnedLayout();

@@ -56,7 +56,7 @@ export function sanitizeArea(a) {
 
 /** Export-panel settings: [name in the config, localStorage key, kind, default]. */
 export const EXPORT_FIELDS = [
-  ['baseTexture', 'mapng_beamNGBaseTexture', ['satellite', 'osm', 'hybrid', 'game', 'none', 'painted'], 'osm'],
+  ['baseTexture', 'mapng_beamNGBaseTexture', ['satellite', 'osm', 'hybrid', 'game', 'none', 'painted'], 'game'],
   ['groundMaterials', 'mapng_beamNGPbrSource', ['osm', 'none'], 'osm'],
   ['roads', 'mapng_beamNGRoadType', ['decal', 'none'], 'decal'],
   ['buildings', 'mapng_beamNGIncludeBuildings', 'bool', true],

@@ -71,16 +71,17 @@ The Windows build is code-signed from the version after 0.3.2 on (publisher **Ni
 
 ## What's New
 
-**MapNG 0.3.7** ([update page](https://mapng.com/updates/0.3.7/)): your own map data in more formats, smoother curves, very large levels
+**MapNG 0.3.8** ([update page](https://mapng.com/updates/0.3.8/)): sidewalks that sit right, an area you can turn, waypoints in road mode
 
-- **Your own OpenStreetMap data in more formats:** `.osm.bz2`, `.osm.xz`, `.osm.gz`, `.o5m`, history files and Shapefiles, as the extract services hand them out
-- **Smoother curves:** railways, footpaths, cycleways, rivers, canals and streams are rounded as roads already were; "Keep map lines as drawn" turns it off
-- **Very large levels:** written piece by piece into one zip (ZIP64 past 65,535 files or 4 GB), and the game's map screen shows the whole level
-- **Streets as mapped:** widths from mapped kerbs and road areas, traffic islands only where mapped, turn lanes that widen the road on their own side, lane widths from `width:lanes`
-- **Official test levels:** five levels holding one of every case MapNG builds, each labelled in the game, from the foot of the website or the desktop app's levels list
-- **Fixes:** slip roads meet the outer lane, power lines stand on poles, the 2D preview of a big level's surroundings no longer runs out of memory
+- **Sidewalks and curbs:** lawns meet the sidewalk's back edge flush, corners are joined, a sidewalk set back from the road gets a verge, and sidewalks follow a raised road
+- **Turn the area to fit the place:** drag the handle on the box's corner; terrain and map data line up as on a north-up map (one tile for now)
+- **Waypoints in road mode:** click farther along to lead the road on, drag a waypoint to send it another way
+- **Lane lines:** `change:lanes` decides dashed or solid, and everything is laid out for the left where traffic keeps left
+- **Roads mapped along one edge:** the ground, the bridge deck, stop lines and crossings follow the road as drawn
+- **Very large levels:** a 49 km level in 784 pieces saves; surrounding tiles download one at a time
+- **The code:** the 19,000-line export file is now a list of 21 stages in modules by subject; the tests run on GitHub
 
-**Earlier updates**, each with pictures: [0.3.6](https://mapng.com/updates/0.3.6/) (maps of any shape, a level along a road), [0.3.5](https://mapng.com/updates/0.3.5/), [0.3.4](https://mapng.com/updates/0.3.4/), [0.3.3](https://mapng.com/updates/0.3.3/), [0.3.2](https://mapng.com/updates/0.3.2/), [0.3.1](https://mapng.com/updates/0.3.1/), [0.3.0](https://mapng.com/updates/0.3.0/), [0.2.17](https://mapng.com/updates/0.2.17/), [0.2.16](https://mapng.com/updates/0.2.16/), [0.2.15](https://mapng.com/updates/0.2.15/), [0.2.14](https://mapng.com/updates/0.2.14/), [0.2.13](https://mapng.com/updates/0.2.13/), [0.2.12](https://mapng.com/updates/0.2.12/), [0.2.11](https://mapng.com/updates/0.2.11/), [0.2.9](https://mapng.com/updates/0.2.9/), [0.2.8](https://mapng.com/updates/0.2.8/), [0.2.7](https://mapng.com/updates/0.2.7/), [0.2.6](https://mapng.com/updates/0.2.6/), [0.2.5](https://mapng.com/updates/0.2.5/). Every release with its notes is on the [releases page](https://github.com/nikkiluzader/mapng/releases).
+**Earlier updates**, each with pictures: [0.3.7](https://mapng.com/updates/0.3.7/) (your own map data in more formats, very large levels), [0.3.6](https://mapng.com/updates/0.3.6/) (maps of any shape, a level along a road), [0.3.5](https://mapng.com/updates/0.3.5/), [0.3.4](https://mapng.com/updates/0.3.4/), [0.3.3](https://mapng.com/updates/0.3.3/), [0.3.2](https://mapng.com/updates/0.3.2/), [0.3.1](https://mapng.com/updates/0.3.1/), [0.3.0](https://mapng.com/updates/0.3.0/), [0.2.17](https://mapng.com/updates/0.2.17/), [0.2.16](https://mapng.com/updates/0.2.16/), [0.2.15](https://mapng.com/updates/0.2.15/), [0.2.14](https://mapng.com/updates/0.2.14/), [0.2.13](https://mapng.com/updates/0.2.13/), [0.2.12](https://mapng.com/updates/0.2.12/), [0.2.11](https://mapng.com/updates/0.2.11/), [0.2.9](https://mapng.com/updates/0.2.9/), [0.2.8](https://mapng.com/updates/0.2.8/), [0.2.7](https://mapng.com/updates/0.2.7/), [0.2.6](https://mapng.com/updates/0.2.6/), [0.2.5](https://mapng.com/updates/0.2.5/). Every release with its notes is on the [releases page](https://github.com/nikkiluzader/mapng/releases).
 
 ## Important Notes
 

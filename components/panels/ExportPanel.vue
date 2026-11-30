@@ -893,7 +893,7 @@ const normalizeBeamNGSeaLevelOffset = (value) => {
   if (!Number.isFinite(numeric)) return 0;
   return Math.max(-2000, Math.min(2000, numeric));
 };
-const resolveBeamNGBaseTexture = (terrainData, preferred = 'osm') => {
+const resolveBeamNGBaseTexture = (terrainData, preferred = 'game') => {
   const availableTextures = {
     painted: !!terrainData?.paintedTextureBlob,
     hybrid: !!terrainData?.hybridTextureUrl || !!terrainData?.hybridTextureCanvas,

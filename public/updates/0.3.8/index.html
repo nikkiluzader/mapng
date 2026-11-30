@@ -2,10 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MapNG 0.3.8: Sidewalks and Curbs</title>
-<meta name="description" content="MapNG 0.3.8 (draft): sidewalks and curbs that sit right in their streets.">
+<meta name="description" content="MapNG 0.3.8: sidewalks and curbs that sit right in their streets, an area you can turn, waypoints in road mode.">
 <link rel="canonical" href="https://mapng.com/updates/0.3.8/">
 <meta property="og:type" content="article">
 <meta property="og:title" content="MapNG 0.3.8: more file formats, smoother curves, very large levels">
@@ -150,7 +149,6 @@
     <a class="brand" href="/"><img src="/favicon.svg" alt="">MapNG</a>
     <h1>MapNG 0.3.8: sidewalks and curbs</h1>
     <p class="lede">Sidewalks that sit in their streets the way real ones do.</p>
-    <span class="draft-tag">Draft: not released yet</span>
   </div>
 </header>
 <main class="wrap">
@@ -162,6 +160,7 @@
       <li><b>A turned square.</b> Drag the round handle on the box's corner, or type an angle in Area &amp; detail (whole degrees). A long street or a diagonal valley now fits the square a level is, without paying for the empty corners round it.</li>
       <li><b>Still exactly where it is.</b> The terrain and every road, building and tree are read along the turned square's own axes, so they line up just as on a north-up map. The level's "up" is the turned direction; the sun, moon and stars are turned to match, so the shadows fall as they do in the real place.</li>
       <li><b>One tile for now.</b> Groups of tiles, uploaded elevation and levels built in pieces stay north-up in this release, and a turned area has no backdrop yet (the land round it would not line up). The angle travels in share codes and comes back with Modify.</li>
+      <li><b>The 2D preview keeps its picture in place.</b> On a turned area the preview's picture (the texture, the terrain views, the contour lines) came out the wrong size when you zoomed between whole steps or far out, sliding off the outline and the roads drawn over it. Its size was measured in whole screen pixels; it is measured exactly now.</li>
     </ul>
     <figure><img src="images/turned-map.jpg" alt="The map with a 512 m selection turned 30 degrees along a main road in Kaunas, with the rotate handle on its corner." loading="lazy"><figcaption>A 512 m area turned 30° to follow the street grid; the round marker on the corner turns it.</figcaption></figure>
     <figure><img src="images/turned-preview.jpg" alt="The 2D preview of the turned level: its texture, buildings and roads inside a turned orange outline." loading="lazy"><figcaption>The 2D preview of the same level: everything drawn in the turned square.</figcaption></figure>
@@ -256,6 +255,7 @@
       <li><b>Exit ramps on long roads.</b> Where a slip road leaves a road long enough to be drawn in several pieces, the ramp's surface was left lying across the lanes. Each piece works out its own merge.</li>
       <li><b>Desktop: Generate after Modify.</b> When a level's saved data is gone, Generate fetches the area afresh instead of stopping with "no saved data".</li>
       <li><b>Out of memory, said plainly.</b> A picture too big for the browser's memory was reported as "The object is in an invalid state"; it now says out of memory.</li>
+      <li><b>Game Texture by default.</b> The ground texture a new session starts with is the Game Texture (it was OSM). A texture you chose before stays chosen.</li>
     </ul>
   </section>
 

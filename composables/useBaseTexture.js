@@ -7,7 +7,8 @@ import { ref } from 'vue';
 // 'satellite' | 'osm' | 'hybrid' | 'game' | 'none' | 'painted' (the export's
 // touched-up texture; the preview shows hybrid for it).
 const STORAGE_KEY = 'mapng_beamNGBaseTexture';
-const read = () => { try { return localStorage.getItem(STORAGE_KEY) || 'osm'; } catch { return 'osm'; } };
+// (Game Texture unless another was chosen: the user, 2026-11-30; it was OSM)
+const read = () => { try { return localStorage.getItem(STORAGE_KEY) || 'game'; } catch { return 'game'; } };
 
 const baseTexture = ref(read());
 

@@ -201,3 +201,13 @@ back on a fresh session, the saved log tail is `scratch/coverage/crash_log_tail.
   was the whole square with seams along its edges, the hole on those same edges, and the triangulation broke.
 - **Fix:** 4eadc23, squares holding a hole use polyClip.difference first. Probe: dump the tile
   (scratch/swaudit/paveddump/hook.mjs) and mesh it with scratch/stagsw/probe/meshtile.mjs / persq.mjs.
+
+## A picture laid over the Leaflet map is the wrong size between whole zoom steps
+
+Seen 2026-11-30 (the user, on a turned area in the 2D preview): the satellite picture slid off the outline and the
+roads when zooming in and out. How to recognise it: right at the zoom the map opens at, wrong after a wheel step that
+ends on a fractional zoom or far out, and the error is a whole number of pixels per metre (512 px where 313 was due).
+Cause: `map.latLngToLayerPoint` rounds to whole pixels, so a size taken from the distance between two near points is
+rounded too (a metre is 1 px at 0.59 px per metre). Fix: `map.project(latlng, zoom)` (unrounded) over a long
+baseline, less `map.getPixelOrigin()`: `services/turnedOverlay.js`, test `tests/turnedOverlay.test.mjs`. Check tool:
+`scratch/verify-pw/turned_zoom_probe.mjs` logs the picture's size after each wheel step.
