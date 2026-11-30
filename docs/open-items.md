@@ -15,7 +15,7 @@ is where each item's full text, numbers and file names now live.
 `docs/handoff.md` is from 0.3.7 and out of date except its "Traps" and "Useful places"; this section is the start.
 
 1. **Ask the user first:** cut v0.3.8-dev.9 (main was updated on 2026-11-30, to 9b762eb)? And main for the export
-   file split once the sweep matrix has run. Both need their go-ahead each time.
+   file split (the sweep matrix has run: no difference). Both need their go-ahead each time.
 2. **Re-upload the official test levels** (the user's go-ahead of 2026-11-29 stands: "fix and upload the test maps when
    they are ready"). New scenes since manifest 2026-11-29c: roads O (2 + 1 lanes, left-hand), structures "placed
    bridge". Steps: `scripts/coverage/README.md`, "Publishing the official test levels".
@@ -40,7 +40,10 @@ is where each item's full text, numbers and file names now live.
 - **main at 9b762eb** since 2026-11-30 (the user's go-ahead; the sweep matrix was not run before it): everything up
   to the tests on GitHub, `CONTRIBUTING.md` and the README of 0.3.7. Issue #36 answered the same day.
 - **On dev, not on main:** the export file split (three commits, 2026-11-30; refs/output/history.md): no behaviour
-  change, levels identical file by file on four areas. **Owed before main: the sweep matrix.**
+  change, levels identical file by file on four areas. The sweep matrix (147 cells) gives the same numbers in
+  every cell before and after the split (2026-11-30). Waits on the user's go-ahead for main.
+  The matrix baselines (recorded 2026-11-29 at 57b1fc2) are behind main: 63 cells differ a little, from the
+  commits since; no regression flagged. Re-record with `--save` when the user agrees.
 - No work branches. Working tree clean.
 - Official test levels: manifest **2026-11-29c**, checked through mapng.com. Behind dev by two scenes (see Start here).
 - Sweep: 147/147 on b40ad07 (135 cells as before, a Kaunas cut turned 30 degrees, thecoachtoma's `tsm_rb`, `tsm_pr`,
