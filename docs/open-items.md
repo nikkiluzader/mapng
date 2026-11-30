@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-11-30 (main 7a25137; dev 4606ef1, six commits ahead of main; **0.3.7 is Latest**; test build v0.3.8-dev.8)
+Last reviewed: 2026-11-30 (main 7a25137; dev bbffecf, seven commits ahead of main; **0.3.7 is Latest**; test build v0.3.8-dev.8)
 
 The short "now" board: current work, what waits on someone, and checks owed on shipped work. The other tracking
 files: `refs/output/backlog.md` holds everything wanted later, by area; `refs/output/releases.md` what shipped;
@@ -37,6 +37,11 @@ is where each item's full text, numbers and file names now live.
   15b3839 Vite 6.4 and minimatch 11 (Dependabot: none open); bf83c3f the review-and-reports batch; ebbfc79 a bridge's
   deck moves with a placed road; b40ad07 lane lines follow the side the country drives on; 4606ef1 the Surrounding
   tiles download one tile at a time (plus this tracking commit).
+  Then bbffecf (2026-11-30): the tests run on GitHub (`.github/workflows/tests.yml`, green on dev), `CONTRIBUTING.md`,
+  the README brought up to 0.3.7. **The README and the tests badge show on GitHub only once this is on main.**
+- **Outside review of the repository (forwarded by the user, 2026-11-30):** done: tests in CI, CONTRIBUTING, README,
+  the repository's description and topics. Waiting on the user: the reply on issue #36 (drafted, not posted), main.
+  Later: splitting `services/exportBeamNGLevel.js` (backlog area 10).
 - No work branches. Working tree clean.
 - Official test levels: manifest **2026-11-29c**, checked through mapng.com. Behind dev by two scenes (see Start here).
 - Sweep: 147/147 on b40ad07 (135 cells as before, a Kaunas cut turned 30 degrees, thecoachtoma's `tsm_rb`, `tsm_pr`,
