@@ -71,6 +71,8 @@ The Windows build is code-signed from the version after 0.3.2 on (publisher **Ni
 
 ## What's New
 
+**MapNG 0.3.9** ([notes](https://mapng.com/updates/0.3.9/)) is a small fix: on a turned area the 3D preview drew everything off its ground.
+
 **MapNG 0.3.8** ([update page](https://mapng.com/updates/0.3.8/)): sidewalks that sit right, an area you can turn, waypoints in road mode
 
 - **Sidewalks and curbs:** lawns meet the sidewalk's back edge flush, corners are joined, a sidewalk set back from the road gets a verge, and sidewalks follow a raised road
