@@ -164,6 +164,7 @@
     </ul>
     <figure><img src="images/turned-map.jpg" alt="The map with a 512 m selection turned 30 degrees along a main road in Kaunas, with the rotate handle on its corner." loading="lazy"><figcaption>A 512 m area turned 30° to follow the street grid; the round marker on the corner turns it.</figcaption></figure>
     <figure><img src="images/turned-preview.jpg" alt="The 2D preview of the turned level: its texture, buildings and roads inside a turned orange outline." loading="lazy"><figcaption>The 2D preview of the same level: everything drawn in the turned square.</figcaption></figure>
+    <figure><img src="images/turned-zoom-before-after.jpg" alt="The 2D preview of a turned area zoomed in, twice: on the left the satellite picture covers only part of the outline and the buildings drawn over it sit on bare map; on the right the picture fills the outline and every building sits on its roof." loading="lazy"><figcaption>The turned preview after zooming out and in again, before and after: the picture now keeps its size at every zoom.</figcaption></figure>
   </section>
 
   <section id="road-mode" data-nav="Road mode">
@@ -257,16 +258,19 @@
       <li><b>Out of memory, said plainly.</b> A picture too big for the browser's memory was reported as "The object is in an invalid state"; it now says out of memory.</li>
       <li><b>Game Texture by default.</b> The ground texture a new session starts with is the Game Texture (it was OSM). A texture you chose before stays chosen.</li>
     </ul>
+    <figure><img src="images/game-texture-default.jpg" alt="MapNG after Generate in a new session: the 2D preview of St. Augustine with its Texture choice on Game Texture, and the export panel's Base texture on Game Texture." loading="lazy"><figcaption>A new session after Generate: the preview's texture (1) and the level's base texture (2) both start on Game Texture.</figcaption></figure>
+    <figure><img src="images/game-texture-in-game.jpg" alt="St. Augustine in BeamNG.drive from above: streets, car parks, lawns and the bay, with the Bridge of Lions and the fort." loading="lazy"><figcaption>The same town in the game with the Game Texture on the ground: asphalt, car parks, lawns and sand painted from the map data.</figcaption></figure>
   </section>
 
   <section id="code" data-nav="The code">
     <div class="kicker">Behind the scenes</div>
     <h2>Code that is easier to read</h2>
     <ul>
-      <li><b>The export, in parts.</b> The file that builds a level was 19,008 lines long. It is now 156: a list of 21 stages, each in its own module, with roads, junction paint, bridges, tunnels, vegetation, street furniture and the report in modules of their own. Nothing about the levels changed: nine test levels came out the same, file for file, before and after.</li>
+      <li><b>The export, in parts.</b> The file that builds a level was 19,008 lines long. It is now 156: a list of 21 stages. The stages live in 7 modules, and what they call (roads, junction paint, bridges, tunnels, vegetation, street furniture, the report) in 32 modules by subject. Nothing about the levels changed: nine test levels came out the same, file for file, before and after.</li>
       <li><b>Tests on every change.</b> MapNG's 1,630 tests now run on GitHub for every change and every pull request.</li>
       <li><b>Want to help?</b> <a href="https://github.com/nikkiluzader/mapng/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> says how to set up, the few rules that matter, and why MapNG stays plain JavaScript.</li>
     </ul>
+    <figure><img src="images/export-file-split.png" alt="Two bars of lines of code: before, one grey bar of 19,008 lines in one file; after, a thin orange slice of 156 lines, seven blue stage modules and 32 green modules by subject." loading="lazy"><figcaption>Behind the scenes: the export before and after, by lines of code. The orange slice is what is left of the old file.</figcaption></figure>
   </section>
 
   <footer>
