@@ -246,6 +246,29 @@
     <figure><img src="images/sidewalks-raised-road.png" alt="Cross sections of a street across a valley side: the ground under the sidewalks at the road's level on both sides, and the uphill side rising from there." loading="lazy"><figcaption>Behind the scenes: the raised street's cross sections after the fix; the sidewalks at road level.</figcaption></figure>
   </section>
 
+  <section id="big-levels" data-nav="Big levels">
+    <div class="kicker">From your reports</div>
+    <h2>Very large levels, downloads and exports</h2>
+    <ul>
+      <li><b>A 49 km level saves.</b> A level built in 784 pieces, with 199,000 road pieces, failed at its very last write with "Invalid string length". The joined files are now written in parts, never as one long text.</li>
+      <li><b>Surrounding tiles, one at a time.</b> The panel's download fetched every selected tile at the map's full size and held them all until the zip was made: 8 tiles round an 8192 map are over 2 GB. Each tile is now fetched, packed and let go before the next. The tiles' metadata gives the map's real metres per pixel (it always said 1).</li>
+      <li><b>GeoTIFF for a map of several tiles.</b> Every tile's GeoTIFF was placed at the same spot and the whole map's sat on its anchor tile; a map not at 1 m per pixel came out the wrong size. Each is placed by its own bounds now.</li>
+      <li><b>Exit ramps on long roads.</b> Where a slip road leaves a road long enough to be drawn in several pieces, the ramp's surface was left lying across the lanes. Each piece works out its own merge.</li>
+      <li><b>Desktop: Generate after Modify.</b> When a level's saved data is gone, Generate fetches the area afresh instead of stopping with "no saved data".</li>
+      <li><b>Out of memory, said plainly.</b> A picture too big for the browser's memory was reported as "The object is in an invalid state"; it now says out of memory.</li>
+    </ul>
+  </section>
+
+  <section id="code" data-nav="The code">
+    <div class="kicker">Behind the scenes</div>
+    <h2>Code that is easier to read</h2>
+    <ul>
+      <li><b>The export, in parts.</b> The file that builds a level was 19,008 lines long. It is now 156: a list of 21 stages, each in its own module, with roads, junction paint, bridges, tunnels, vegetation, street furniture and the report in modules of their own. Nothing about the levels changed: nine test levels came out the same, file for file, before and after.</li>
+      <li><b>Tests on every change.</b> MapNG's 1,630 tests now run on GitHub for every change and every pull request.</li>
+      <li><b>Want to help?</b> <a href="https://github.com/nikkiluzader/mapng/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> says how to set up, the few rules that matter, and why MapNG stays plain JavaScript.</li>
+    </ul>
+  </section>
+
   <footer>
     <p>MapNG is free and open source: <a href="https://github.com/nikkiluzader/mapng">github.com/nikkiluzader/mapng</a>. Thanks to everyone on Discord who sent maps, screenshots and reports. Earlier updates: <a href="/updates/0.3.7/">0.3.7</a>, <a href="/updates/0.3.6/">0.3.6</a>.</p>
   </footer>

@@ -24,9 +24,11 @@ is where each item's full text, numbers and file names now live.
    - sidewalks on a bridge approach (stay at the ground within 40 m of a deck; needs walls or a wider fill);
    - the open review findings below, as a batch;
    - Fizz_Mechanic's structure points and the joins in levels built in pieces ("Carried from 0.3.7" under Now).
-4. **For the 0.3.8 release:** the page `public/updates/0.3.8/` is a draft and lacks lines for the fixes of bf83c3f and
-   4606ef1; `refs/output/releases.md` has no 0.3.8 entry; Modify on a turned level not run on the desktop app; the
-   signed Windows installer not run since 0.3.6 (the user).
+4. **For the 0.3.8 release:** the page `public/updates/0.3.8/` is a draft, complete in text up to 777d432 (sections
+   "Very large levels, downloads and exports" and "Code that is easier to read" added 2026-11-30; no pictures for
+   them); `refs/output/releases.md` has no 0.3.8 entry. Before it, asked by the user 2026-11-30: an end-to-end run of
+   the Linux and the Windows build (a test build first: v0.3.8-dev.9 needs their go-ahead). Also not run: Modify on a
+   turned level on the desktop app; the signed Windows installer since 0.3.6 (the user).
 5. **Cost:** the user asked on 2026-11-30 to keep usage down: no subagents unless they ask, short Discord reads (the
    last 10 messages), one item at a time.
 
@@ -43,7 +45,9 @@ is where each item's full text, numbers and file names now live.
   set keep their numbers of 2026-11-29.
 - **main at 777d432** since 2026-11-30 (the user: "get main up to date when its ready"): `runBeamNGLevelExport` cut into
   21 stages, and every importer pointed at the module a name lives in (refs/output/history.md). The sweep matrix on
-  that commit: 147 cells, the same numbers as before the stage split. Not run on these two steps: the game.
+  that commit: 147 cells, the same numbers as before the stage split. In game on 777d432's code: w_amsterdam
+  (Mapterhorn) and stelvio (30 m), fresh levels, both looked right; stelvio's load log clean (amsterdam's was cut
+  by the game's 15,000-line cap, its end clean).
 - No work branches. Working tree clean.
 - Official test levels: manifest **2026-11-29c**, checked through mapng.com. Behind dev by two scenes (see Start here).
 - Sweep: 147/147 on b40ad07 (135 cells as before, a Kaunas cut turned 30 degrees, thecoachtoma's `tsm_rb`, `tsm_pr`,
