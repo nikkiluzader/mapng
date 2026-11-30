@@ -211,3 +211,15 @@ Cause: `map.latLngToLayerPoint` rounds to whole pixels, so a size taken from the
 rounded too (a metre is 1 px at 0.59 px per metre). Fix: `map.project(latlng, zoom)` (unrounded) over a long
 baseline, less `map.getPixelOrigin()`: `services/turnedOverlay.js`, test `tests/turnedOverlay.test.mjs`. Check tool:
 `scratch/verify-pw/turned_zoom_probe.mjs` logs the picture's size after each wheel step.
+
+## On a turned map, something is drawn smaller, unturned and off its ground
+
+Seen 2026-11-30 (the user, 0.3.8): in the 3D preview of a turned area every building, road and tree stood off the
+ground picture, gathered toward the middle and not turned. How to recognise it: right on a north-up map, wrong on a
+turned one, by tens of metres. Cause: code that places things by `bounds.west/east/north/south`. On a turned map
+those are the north-up box ROUND the map (wider than the map, and not its axes). Fix: `frameUV(bounds, lat, lng)`
+for a place and `mapWidthMetres(bounds)` for the width (services/mapFrame.js); services/export3d.js did neither, and
+the terrain mesh took its height scale from the box. Test `tests/export3dTurned.test.mjs`. The level export was not
+affected: checked by exporting the same place north-up and turned and fitting one onto the other
+(`scratch/rel038/turnfit.py`: objects within 1 cm, ground heights within 10 cm over 81 m of relief). Grep for
+`bounds.east - ` when adding anything that reads the map's size.

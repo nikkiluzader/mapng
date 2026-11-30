@@ -17,6 +17,10 @@ is where each item's full text, numbers and file names now live.
 1. **0.3.8 is published** (2026-11-30 21:25 UTC, Latest, tag v0.3.8 at c6166be; refs/output/releases.md). Owed on
    it: the release's own Windows installer and portable build not run (the test build's were); the turned preview's
    zoom fix and the Game Texture default seen in the browser only.
+   **Found after release (the user, 2026-11-30): the 3D preview of a turned area had every object off its ground**
+   (also the GLB / DAE model export, same code). Fixed on dev (services/export3d.js through the map's frame; test;
+   before and after `scratch/rel038/turned-3d-before.png`, `-after.png`). The BeamNG level export is not affected
+   (measured). Waits on the user: main (the website gets it at once) and a 0.3.9 for the desktop app.
 2. **Official test levels re-uploaded 2026-11-30** (manifest 2026-11-30a, from 76c9785; all five checked through
    mapng.com by checksum; lint clean; the sidewalk level's offline check still names the stairs model, backlog 10).
 3. **The user's list of 2026-11-30, not started, in the order proposed to them** (they have not confirmed the order):

@@ -67,6 +67,11 @@ export function normAngle(angle) {
 }
 /** Whether the bounds are of a turned map. */
 export const isTurned = (b) => !!(b && b.angle && b.frame);
+/**
+ * The map's width in metres: a turned map's own width (its bounds are the north-up box round it, wider than the map);
+ * else its east-west span at its middle latitude.
+ */
+export const mapWidthMetres = (b) => (isTurned(b) ? b.frame.wM : (b.east - b.west) * metresPerDegree((b.north + b.south) / 2).lng);
 
 /**
  * A point's place on the map as fractions: { u, v }, u from the west edge, v from the north edge (0..1 inside). On a

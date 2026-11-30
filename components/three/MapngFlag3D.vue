@@ -1,7 +1,7 @@
 <script setup>
 import { shallowRef, watch, toRaw, onUnmounted } from 'vue';
 import * as THREE from 'three';
-import { metresPerDegree } from '../../services/mapFrame.js';
+import { mapWidthMetres } from '../../services/mapFrame.js';
 import JSZip from 'jszip';
 import { ColladaLoader } from 'three/examples/jsm/loaders/ColladaLoader.js';
 import { useTresContext, useLoop } from '@tresjs/core';
@@ -18,7 +18,7 @@ let cachedTemplate = null;
 const SCENE_SIZE = 100;
 
 function getUnitsPerMeter(terrainData) {
-  const realWidthMeters = (terrainData.bounds.east - terrainData.bounds.west) * metresPerDegree((terrainData.bounds.north + terrainData.bounds.south) / 2).lng;
+  const realWidthMeters = mapWidthMetres(terrainData.bounds);
   return SCENE_SIZE / realWidthMeters;
 }
 

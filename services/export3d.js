@@ -1,6 +1,6 @@
 import { plantAllowed } from './worldCover.js';
 import * as THREE from "three";
-import { metresPerDegree, heightAtFraction } from "./mapFrame.js";
+import { heightAtFraction, frameUV, isTurned, mapWidthMetres } from "./mapFrame.js";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import JSZip from "jszip";
@@ -26,9 +26,7 @@ export const computeMetersPerUnit = (data) => {
   if (explicitMpp != null) {
     worldSizeMeters = data.width * explicitMpp;
   } else {
-    const latRad = (((data.bounds.north + data.bounds.south) / 2) * Math.PI) / 180;
-    const metersPerDegree = metresPerDegree((data.bounds.north + data.bounds.south) / 2).lng;
-    worldSizeMeters = (data.bounds.east - data.bounds.west) * metersPerDegree;
+    worldSizeMeters = mapWidthMetres(data.bounds);
   }
   return worldSizeMeters / SCENE_SIZE;
 };
@@ -44,15 +42,14 @@ let _cachedWest = 0;
 let _cachedEast = 0;
 let _cachedSouth = 0;
 let _cachedNorth = 0;
+let _cachedTurned = null;
 
 const _ensureCache = (data) => {
   // Use bounds as identity — same bounds = same projection
-  const dataId = `${data.bounds.north},${data.bounds.south},${data.bounds.east},${data.bounds.west},${data.width},${data.height}`;
+  const dataId = `${data.bounds.north},${data.bounds.south},${data.bounds.east},${data.bounds.west},${data.bounds.angle || 0},${data.width},${data.height}`;
   if (_cachedDataId !== dataId) {
     _cachedDataId = dataId;
-    const latRad = (((data.bounds.north + data.bounds.south) / 2) * Math.PI) / 180;
-    const metersPerDegree = metresPerDegree((data.bounds.north + data.bounds.south) / 2).lng;
-    const realWidthMeters = (data.bounds.east - data.bounds.west) * metersPerDegree;
+    const realWidthMeters = mapWidthMetres(data.bounds);
     _cachedUnitsPerMeter = SCENE_SIZE / realWidthMeters;
     _cachedMinHeight = data.minHeight;
     _cachedWidth = data.width;
@@ -62,6 +59,8 @@ const _ensureCache = (data) => {
     _cachedEast = data.bounds.east;
     _cachedSouth = data.bounds.south;
     _cachedNorth = data.bounds.north;
+    // (a turned map: places are read along its own axes, services/mapFrame.js frameUV)
+    _cachedTurned = isTurned(data.bounds) ? data.bounds : null;
   }
 };
 
@@ -73,8 +72,9 @@ const getTerrainHeight = (data, lat, lng) => {
 const latLngToScene = (data, lat, lng) => {
   _ensureCache(data);
 
-  const u = (lng - _cachedWest) / (_cachedEast - _cachedWest);
-  const v = (_cachedNorth - lat) / (_cachedNorth - _cachedSouth);
+  let u; let v;
+  if (_cachedTurned) ({ u, v } = frameUV(_cachedTurned, lat, lng));
+  else { u = (lng - _cachedWest) / (_cachedEast - _cachedWest); v = (_cachedNorth - lat) / (_cachedNorth - _cachedSouth); }
 
   const sceneX = u * SCENE_SIZE - SCENE_SIZE / 2;
   const sceneZ = v * SCENE_SIZE - SCENE_SIZE / 2;
@@ -86,8 +86,9 @@ const latLngToScene = (data, lat, lng) => {
 const _tmpSceneVec = new THREE.Vector3();
 const latLngToSceneFast = (data, lat, lng) => {
   _ensureCache(data);
-  const u = (lng - _cachedWest) / (_cachedEast - _cachedWest);
-  const v = (_cachedNorth - lat) / (_cachedNorth - _cachedSouth);
+  let u; let v;
+  if (_cachedTurned) ({ u, v } = frameUV(_cachedTurned, lat, lng));
+  else { u = (lng - _cachedWest) / (_cachedEast - _cachedWest); v = (_cachedNorth - lat) / (_cachedNorth - _cachedSouth); }
   _tmpSceneVec.x = u * SCENE_SIZE - SCENE_SIZE / 2;
   _tmpSceneVec.y = 0;
   _tmpSceneVec.z = v * SCENE_SIZE - SCENE_SIZE / 2;
@@ -667,9 +668,7 @@ const createTerrainMesh = async (data, maxMeshResolution = 1024, centerTextureTy
       // Calculate scale factor (units per meter)
       const latRad =
         (((data.bounds.north + data.bounds.south) / 2) * Math.PI) / 180;
-      const metersPerDegree = metresPerDegree((data.bounds.north + data.bounds.south) / 2).lng;
-      const realWidthMeters =
-        (data.bounds.east - data.bounds.west) * metersPerDegree;
+      const realWidthMeters = mapWidthMetres(data.bounds);
       const unitsPerMeter = SCENE_SIZE / realWidthMeters;
       const EXAGGERATION = 1.0;
 
@@ -794,9 +793,7 @@ export const createOSMGroup = (data, options = {}) => {
 
   const latRad =
     (((data.bounds.north + data.bounds.south) / 2) * Math.PI) / 180;
-  const metersPerDegree = metresPerDegree((data.bounds.north + data.bounds.south) / 2).lng;
-  const realWidthMeters =
-    (data.bounds.east - data.bounds.west) * metersPerDegree;
+  const realWidthMeters = mapWidthMetres(data.bounds);
   const unitsPerMeter = SCENE_SIZE / realWidthMeters;
   const footprintSimplifyToleranceScene = Math.max(0, Number(footprintSimplifyTolerance) || 0) * unitsPerMeter;
 
@@ -1572,7 +1569,7 @@ const disposeScene = (scene) => {
 const placeRootInLevelFrame = (root, data, placeMeters = null) => {
   const mpp = [data?.metersPerPixel, data?.processingMetersPerPixel].map(Number).find((v) => Number.isFinite(v) && v > 0) || 1;
   const latRad = (((data.bounds.north + data.bounds.south) / 2) * Math.PI) / 180;
-  const realWidthMeters = (data.bounds.east - data.bounds.west) * metresPerDegree((data.bounds.north + data.bounds.south) / 2).lng;
+  const realWidthMeters = mapWidthMetres(data.bounds);
   // (the model spans the whole map: W samples of mpp, as the game lays the level's grid; it was W - 1)
   const plan = (data.width * mpp) / SCENE_SIZE;
   const up = realWidthMeters / SCENE_SIZE;   // (heights were put in as metres * SCENE_SIZE / realWidthMeters)
@@ -1961,8 +1958,7 @@ export const createSurroundingMeshes = async (data, onProgress, maxMeshResolutio
     const results = await fetchSurroundings(data, onProgress, fetchOptions);
 
     const latRad = ((data.bounds.north + data.bounds.south) / 2 * Math.PI) / 180;
-    const metersPerDegree = metresPerDegree((data.bounds.north + data.bounds.south) / 2).lng;
-    const realWidthMeters = (data.bounds.east - data.bounds.west) * metersPerDegree;
+    const realWidthMeters = mapWidthMetres(data.bounds);
     const unitsPerMeter = SCENE_SIZE / realWidthMeters;
     const EXAGGERATION = 1.0;
 

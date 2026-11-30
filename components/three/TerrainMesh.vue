@@ -1,7 +1,7 @@
 <script setup>
 import { computed, shallowRef, reactive, watch, toRaw, markRaw, onUnmounted, ref } from 'vue';
 import * as THREE from 'three';
-import { metresPerDegree, heightAtFraction, frameUV } from '../../services/mapFrame.js';
+import { heightAtFraction, frameUV, mapWidthMetres } from '../../services/mapFrame.js';
 import { footprintTest } from '../../services/batchShape.js';
 import { useTresContext, useLoop } from '@tresjs/core';
 import { useMainStore } from '../../stores/mainStore';
@@ -138,7 +138,7 @@ const unitsPerMeter = computed(() => {
   const data = toRaw(props.terrainData);
   if (!data?.bounds) return 0;
   // (the map's real width on the ellipsoid, as the map's frame has it: services/mapFrame.js)
-  const realWidthMeters = (data.bounds.east - data.bounds.west) * metresPerDegree((data.bounds.north + data.bounds.south) / 2).lng;
+  const realWidthMeters = mapWidthMetres(data.bounds);
   if (!Number.isFinite(realWidthMeters) || realWidthMeters <= 0) return 0;
   return SCENE_SIZE / realWidthMeters;
 });
@@ -401,7 +401,7 @@ const buildTerrainNormalTexture = (data, targetSize, meshStride) => {
   // At stride 1 the mesh already carries every sample — no residual detail.
   if (!(meshStride > 1)) return null;
 
-  const realWidthMeters = (data.bounds.east - data.bounds.west) * metresPerDegree((data.bounds.north + data.bounds.south) / 2).lng;
+  const realWidthMeters = mapWidthMetres(data.bounds);
   if (!Number.isFinite(realWidthMeters) || realWidthMeters <= 0) return null;
   // (a sample every width / W: the map is W samples wide, not W - 1)
   const metersPerPixel = realWidthMeters / Math.max(1, w);
