@@ -34,8 +34,9 @@ pull request. A change to how a level is built comes with a test: most cases are
 ## Where things are
 
 - `services/`: everything that builds a level, one module per subject (bridges, sidewalks, racetracks, railways...).
-- `services/exportBeamNGLevel.js`: the export itself. It is very large; new work goes into its own module in
-  `services/` and is called from there, not added to this file.
+- `services/exportBeamNGLevel.js`: the export's order of steps. What each step does is in its own
+  `services/beamng*.js` module (roads, junction paint, bridges and tunnels, vegetation, street furniture, the
+  report...). New work goes into its own module and is called from there, not added to this file.
 - `components/`, `stores/`, `composables/`: the Vue interface.
 - `locales/`: the interface texts, in 7 languages.
 - `desktop/`: the desktop app. `worker/`: the website's Cloudflare Worker.
