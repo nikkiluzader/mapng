@@ -1,7 +1,7 @@
 // Which model a mapped barrier line gets (services/exportBeamNGLevel.js resolveNativeBarrierAsset).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveNativeBarrierAsset } from '../services/exportBeamNGLevel.js';
+import { resolveNativeBarrierAsset } from '../services/beamngBarriers.js';
 
 const shape = (tags) => resolveNativeBarrierAsset(tags)?.shapeName || null;
 

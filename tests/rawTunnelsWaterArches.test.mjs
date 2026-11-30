@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { solveTunnel } from '../services/beamngTunnels.js';
-import { tunnelGroundMisfit } from '../services/exportBeamNGLevel.js';
+import { tunnelGroundMisfit } from '../services/beamngTunnelGrading.js';
 import { planLakes, planRivers, carveLakeBeds, SHALLOW_BED_M } from '../services/beamngWater.js';
 import { styleDecks, linkArchCrossings, buildStyleGeometry } from '../services/bridgeStyles.js';
 import { findPortalBuildings } from '../services/portalBuildings.js';

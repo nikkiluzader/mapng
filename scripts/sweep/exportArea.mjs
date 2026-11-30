@@ -150,7 +150,7 @@ if (process.env.BACKDROP === '1') {
     try {
       const { fetchOsmWater } = await import('../../services/osm.js');
       const { backdropBounds } = await import('../../services/exportData.js');
-      const { exportDataInputs } = await import('../../services/exportBeamNGLevel.js');
+      const { exportDataInputs } = await import('../../services/beamngLidarDecks.js');
       surroundingWater = await fetchOsmWater(backdropBounds(exportDataInputs(terrainData).terrainData.bounds));
       fs.writeFileSync(f, JSON.stringify(surroundingWater));
     } catch (e) { console.warn('no backdrop water:', e?.message || e); }

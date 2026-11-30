@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { bridgeOverShortGaps } from '../services/exportBeamNGLevel.js';
+import { bridgeOverShortGaps } from '../services/beamngDecalRoads.js';
 
 // Ways along a meridian; ~11 m per 0.0001° of latitude.
 const way = (id, lat0, lat1, tags = {}) => ({

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { unpavedLook, UNPAVED_ROAD_MATERIALS, pedestrianSurfaceLayers } from '../services/exportBeamNGLevel.js';
+import { unpavedLook, UNPAVED_ROAD_MATERIALS } from '../services/beamngRoadStyles.js';
+import { pedestrianSurfaceLayers } from '../services/beamngPedestrian.js';
 
 test('unpaved surfaces look different: gravel with its stones, compacted pale, mud rutted, sand and grass their own', () => {
   const looks = ['dirt', 'gravel', 'fine_gravel', 'compacted', 'mud', 'woodchips', 'sand', 'grass'].map((s) => unpavedLook(s));

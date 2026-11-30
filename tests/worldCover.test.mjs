@@ -37,7 +37,7 @@ test('a server answering with a web page (a dev server) is no land cover, and ne
 });
 
 test('OSM trees with exact positions are never left out by the land cover; trees filling a mapped wood are', async () => {
-  const { __buildForestPlacements } = await import('../services/exportBeamNGLevel.js');
+  const { buildForestPlacements: __buildForestPlacements } = await import('../services/beamngVegetation.js');
   const { getBeamNGBiomeById } = await import('../services/beamngBiomeCatalog.js');
   const N = 257;
   const D = 0.004;   // ~445 m
@@ -69,7 +69,7 @@ test('OSM trees with exact positions are never left out by the land cover; trees
 });
 
 test('plants under water are left out, but for a sparse few near a road; a mapped tree always stands', async () => {
-  const { __buildForestPlacements } = await import('../services/exportBeamNGLevel.js');
+  const { buildForestPlacements: __buildForestPlacements } = await import('../services/beamngVegetation.js');
   const { getBeamNGBiomeById } = await import('../services/beamngBiomeCatalog.js');
   const N = 257; const D = 0.004;
   const td = {

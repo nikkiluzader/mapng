@@ -9,7 +9,8 @@
 //
 // The requests are the export's own (exportDataInputs, fetchSurroundings,
 // prefetchLidarDecks), so nothing here decides what to download.
-import { exportDataInputs, prefetchLidarDecks, BACKDROP_FETCH } from './exportBeamNGLevel.js';
+import { exportDataInputs, prefetchLidarDecks } from './beamngLidarDecks.js';
+import { BACKDROP_FETCH } from './beamngBackdrop.js';
 import { fetchSurroundings } from './export3d.js';
 import { fetchOsmWater } from './osm.js';
 import { backdropImageryFetch } from './backdropImagery.js';

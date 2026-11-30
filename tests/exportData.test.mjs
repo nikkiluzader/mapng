@@ -42,7 +42,7 @@ const terrain = (w, h, extra = {}) => ({
 
 test('the data step: what it needs, cropped exactly as the export crops', async () => {
   const { exportDataNeeds } = await import('../services/exportData.js');
-  const { exportDataInputs } = await import('../services/exportBeamNGLevel.js');
+  const { exportDataInputs } = await import('../services/beamngLidarDecks.js');
   const { prepareCroppedTerrainData } = await import('../services/cropTerrain.js');
   const td = terrain(48, 32);
   assert.equal(exportDataNeeds(td, { includeBackdrop: false, roadType: 'none' }), null, 'nothing to download');

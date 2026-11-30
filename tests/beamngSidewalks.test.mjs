@@ -895,7 +895,7 @@ test('a footbridge whose end is mapped on the shoreline lands on the bank, both 
 
 test('a path\'s own sidewalk is laid only where the ground beside it is level with it, never on a bank', async () => {
   // (a cycleway along a railway embankment, sidewalk=right on the embankment's side: Amsterdam Centraal, 2026-11-24)
-  const { sidewalkPieces } = await import('../services/exportBeamNGLevel.js');
+  const { sidewalkPieces } = await import('../services/beamngRoadLayers.js');
   const nodes = Array.from({ length: 31 }, (_, i) => [i * 2, 0, 0]);       // 60 m east
   // the ground right of the way (y < 0) climbs a bank between x = 20 and x = 40; level elsewhere and on the left
   const ground = (x, y) => (y < -2 && x > 20 && x < 40 ? 4 : 0);

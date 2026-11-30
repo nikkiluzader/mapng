@@ -32,7 +32,7 @@ test('a lake under a deck: its outline carved under the level', () => {
 });
 
 test('a v2 deck\'s road: its carriageway split, the stretch on the deck a bridge', async () => {
-  const { splitOnDecks } = await import('../services/exportBeamNGLevel.js');
+  const { splitOnDecks } = await import('../services/beamngWaterObjects.js');
   const nodes = []; for (let x = -50; x <= 50; x += 5) nodes.push([x, 0, 0]);
   const cws = [{ owner: 7, nodes, half: 4, bridge: false }, { owner: 8, nodes: [[0, 30, 0], [10, 30, 0]], half: 3, bridge: false }];
   const parts = [{ edge: 0, xy: [[-10, 0], [10, 0]], half: 4 }];

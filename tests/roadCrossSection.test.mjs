@@ -89,7 +89,7 @@ test('a street lined by buildings is urban; an empty road is not', () => {
 });
 
 test('one road name, mixed lane counts: tagged ways keep their own width', async () => {
-  const { generateDecalRoads } = await import('../services/exportBeamNGLevel.js');
+  const { generateDecalRoads } = await import('../services/beamngDecalRoads.js');
   // A canyon road: two 2-lane ways, a 4-lane way, an untagged way — split
   // where they meet a side road so each stays its own decal.
   const way = (id, lanes, a, b) => ({
@@ -125,7 +125,7 @@ test('one road name, mixed lane counts: tagged ways keep their own width', async
 });
 
 test('a passing lane ends where its way ends, with no side road there', async () => {
-  const { generateDecalRoads } = await import('../services/exportBeamNGLevel.js');
+  const { generateDecalRoads } = await import('../services/beamngDecalRoads.js');
   // A canyon road as OSM cuts it at a lane change: 2 lanes, 3 lanes for a
   // stretch, 2 lanes again, the ways meeting at plain nodes. Joined into one
   // run and painted from its first way, the third lane ran the whole road

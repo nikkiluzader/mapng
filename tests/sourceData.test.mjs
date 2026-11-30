@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { sourceMapData, reportToMarkdown, buildReportJson } from '../services/exportBeamNGLevel.js';
+import { sourceMapData, reportToMarkdown, buildReportJson } from '../services/beamngExportReport.js';
 
 const features = [
   { id: '1_seg_0', type: 'road', tags: { highway: 'residential' }, geometry: [{ lat: 45.5, lng: 6.9 }, { lat: 45.501, lng: 6.901 }] },

@@ -13,7 +13,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 test('the level ZIP stamps its entries with the local clock', () => {
   const code = `
     import JSZip from 'jszip';
-    import { zipEntryDate } from './services/exportBeamNGLevel.js';
+    import { zipEntryDate } from './services/beamngLevelZip.js';
     const now = new Date(2026, 10, 3, 9, 20, 46);   // 09:20:46 local
     const zip = new JSZip();
     zip.file('a.dae', 'x', { date: zipEntryDate(now) });

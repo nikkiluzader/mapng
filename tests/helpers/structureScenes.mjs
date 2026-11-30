@@ -274,7 +274,7 @@ export const SCENE_SQUARE_SIZE = SQ;
  * baseline tracks).
  */
 export async function runStructureScene(scene) {
-  const { generateDecalRoads, getTerrainHeightAtWorldXY } = await import('../../services/exportBeamNGLevel.js');
+  const { generateDecalRoads } = await import('../../services/beamngDecalRoads.js'); const { getTerrainHeightAtWorldXY } = await import('../../services/beamngExportBase.js');
   const { measureStructures, roadLinesFromDecals } = await import('../../services/structures/metrics.js');
   const td = scene.build();
   const groups = generateDecalRoads(td, SQ);

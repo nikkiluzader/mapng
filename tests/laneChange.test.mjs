@@ -1,7 +1,7 @@
 // Lane change lines from OSM change:lanes (thecoachtoma, Discord 2026-11-29)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildLineMarkingLayers, laneChangeCrossing } from '../services/exportBeamNGLevel.js';
+import { buildLineMarkingLayers, laneChangeCrossing } from '../services/beamngRoadLayers.js';
 
 const seps = (layers) => layers.filter((l) => l.name.startsWith('line_sep_')).map((l) => ({ name: l.name, m: l.material, o: +l.offset.toFixed(2) })).sort((a, b) => a.o - b.o);
 

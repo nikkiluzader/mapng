@@ -674,7 +674,7 @@ test('camera bookmarks: CameraBookmarks group ships valid editor viewpoints', as
 // ~zero-length segment; the engine then logs "packed position exceeded
 // supported local range … by inf m" and drops the batch in-game.
 test('road nodes: sanitizeRoadNodes collapses near-duplicates and keeps endpoints', async () => {
-  const { sanitizeRoadNodes } = await import('../services/exportBeamNGLevel.js');
+  const { sanitizeRoadNodes } = await import('../services/beamngRoadNodes.js');
 
   // Near-duplicate after the first node and a near-duplicate terminus.
   const nodes = [
@@ -723,7 +723,7 @@ test('road nodes: exported DecalRoads contain no non-finite or near-duplicate no
 });
 
 test('road nodes: sanitizeRoadNodes removes ~180-degree hairpin spikes', async () => {
-  const { sanitizeRoadNodes } = await import('../services/exportBeamNGLevel.js');
+  const { sanitizeRoadNodes } = await import('../services/beamngRoadNodes.js');
   // Straight road with a degenerate doubling-back node in the middle.
   const nodes = [
     [0, 0, 1, 2],

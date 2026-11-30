@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decalOntoDams } from '../services/exportBeamNGLevel.js';
+import { decalOntoDams } from '../services/beamngDecalRoads.js';
 
 // a dam 100 m long across x, 10 m wide, its crest at 50 m
 const dam = { ring: [[0, -5], [100, -5], [100, 5], [0, 5]], crest: 50 };

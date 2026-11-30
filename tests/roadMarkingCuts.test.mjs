@@ -9,7 +9,7 @@ import {
   isOnOtherCarriageway,
   parallelRoadAt,
 } from '../services/roadMarkingCuts.js';
-import { generateDecalRoads } from '../services/exportBeamNGLevel.js';
+import { generateDecalRoads } from '../services/beamngDecalRoads.js';
 
 // East–west road (self) crossed by a 10 m north–south road (cross) at x = 0.
 const index = buildCarriagewayIndex([

@@ -1,7 +1,7 @@
 // exportBeamNGLevel.js cutNodesTo: a chunk's lines cut exactly at its core's edge.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cutNodesTo } from '../services/exportBeamNGLevel.js';
+import { cutNodesTo } from '../services/beamngLevelFiles.js';
 
 const owns = (x) => x < 100;
 test('a road across the edge ends exactly on it, its height carried', () => {

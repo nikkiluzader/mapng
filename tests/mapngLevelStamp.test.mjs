@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mapngLevelStamp } from '../services/exportBeamNGLevel.js';
+import { mapngLevelStamp } from '../services/beamngLevelStamp.js';
 
 // levels/<name>/mapng.json: the desktop app lists MapNG levels by it and
 // rebuilds them from it, so it must carry the area and settings, never keys

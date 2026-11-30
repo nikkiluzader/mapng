@@ -15,7 +15,7 @@ const woodLevel = () => {
 };
 
 test('forest density: woods get more trees, a mapped tree keeps its copies', async () => {
-  const { __buildForestPlacements, FOREST_DENSITY, forestDensityMultiplier } = await import('../services/exportBeamNGLevel.js');
+  const { buildForestPlacements: __buildForestPlacements, FOREST_DENSITY, forestDensityMultiplier } = await import('../services/beamngVegetation.js');
   const { getBeamNGBiomeById } = await import('../services/beamngBiomeCatalog.js');
   const { geoToWorldPoint } = await import('../services/terrainLookup.js');
   assert.equal(forestDensityMultiplier('normal'), 1.5);

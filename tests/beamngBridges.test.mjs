@@ -139,7 +139,7 @@ test('a ship channel under a plain bridge (deep_draft water) takes the navigatio
 });
 
 test('water lookup: the sea by its coastline, islands of mapped land in it, ship channels', async () => {
-  const { buildWaterLookup } = await import('../services/exportBeamNGLevel.js');
+  const { buildWaterLookup } = await import('../services/beamngWaterLookup.js');
   // A 2 km map; a coastline running north along lng 0 (land on its left = west),
   // a wood island out in the sea, and a ship-channel river line through the sea.
   const terrainData = {
@@ -165,7 +165,7 @@ test('water lookup: the sea by its coastline, islands of mapped land in it, ship
 });
 
 test('the ground at an abutment meets the deck: a flat pad, filled under its end, never through it', async () => {
-  const { gradeAbutments } = await import('../services/exportBeamNGLevel.js');
+  const { gradeAbutments } = await import('../services/beamngBridgeGrading.js');
   // 400 m map at 2 m a pixel, ground sloping across the road (y); a deck along
   // +x ending at x = 0 at 3 m, rising to 6 m by x = -100, over ground 1.5 m up
   const w = 200; const sq = 2; const size = w * sq;
@@ -185,7 +185,7 @@ test('the ground at an abutment meets the deck: a flat pad, filled under its end
 });
 
 test('an overpass baked into the elevation: the road under it is not drawn over the hump', async () => {
-  const { generateDecalRoads } = await import('../services/exportBeamNGLevel.js');
+  const { generateDecalRoads } = await import('../services/beamngDecalRoads.js');
   // 1 km flat at 10 m; a 6.5 m ridge along y = 0 (the bridge and its
   // embankments in the DEM), as I-65 under SR 114 in 30 m Terrarium
   const N = 512; const size = 1000; const sq = size / (N - 1); const deg = size / 111320;
@@ -218,7 +218,7 @@ test('an overpass baked into the elevation: the road under it is not drawn over 
 });
 
 test('a short flyover whose embankment cannot be raised is carried on along its approach', async () => {
-  const { generateDecalRoads } = await import('../services/exportBeamNGLevel.js');
+  const { generateDecalRoads } = await import('../services/beamngDecalRoads.js');
   // flat 1 km; a 60 m trunk_link bridge over a motorway, a frontage road
   // right beside its approaches (no room for an embankment)
   const N = 512; const size = 1000; const sq = size / (N - 1); const deg = size / 111320;
@@ -313,7 +313,7 @@ test('a fork: the branches start as wide as the deck coming in, then narrow to t
 
 // A flat 1 km map for the network cases below.
 const flatMap = async (features) => {
-  const { generateDecalRoads } = await import('../services/exportBeamNGLevel.js');
+  const { generateDecalRoads } = await import('../services/beamngDecalRoads.js');
   const N = 512; const size = 1000; const sq = size / (N - 1); const deg = size / 111320;
   const ll = (x, y) => ({ lat: (y / size) * deg, lng: (x / size) * deg });
   // (20 m above the sea: a road under a bridge sinks no lower than it)

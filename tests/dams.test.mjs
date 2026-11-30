@@ -66,7 +66,7 @@ test('damAt and damGuardrails: a road stretch on a dam gets a rail each side at 
 });
 
 test('splitAtDams: a road is cut into its own piece where it runs on a dam', async () => {
-  const { splitAtDams } = await import('../services/exportBeamNGLevel.js');
+  const { splitAtDams } = await import('../services/beamngDecalRoads.js');
   const dams = [{ ring: [[-40, -5], [40, -5], [40, 5], [-40, 5]], crest: 100 }];
   const pts = Array.from({ length: 41 }, (_, i) => ({ x: -100 + i * 5 }));
   const pieces = splitAtDams(pts, dams, (p) => [p.x, 0]);

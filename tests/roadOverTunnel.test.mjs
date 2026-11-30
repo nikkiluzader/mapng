@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sceneTerrain, sceneWay } from './helpers/structureScenes.mjs';
-import { generateDecalRoads } from '../services/exportBeamNGLevel.js';
+import { generateDecalRoads } from '../services/beamngDecalRoads.js';
 
 const SQ = 1000 / 511;
 const quiet = (fn) => { const log = console.log; const warn = console.warn; console.log = () => {}; console.warn = () => {}; try { return fn(); } finally { console.log = log; console.warn = warn; } };

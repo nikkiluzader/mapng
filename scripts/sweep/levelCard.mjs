@@ -22,7 +22,7 @@ export async function renderLevelCard(title) {
     },
   };
   try {
-    const { generatePreviewBlob } = await import('../../services/exportBeamNGLevel.js');
+    const { generatePreviewBlob } = await import('../../services/beamngLevelImages.js');
     const blob = await generatePreviewBlob(title);
     return Buffer.from(await blob.arrayBuffer());
   } finally {

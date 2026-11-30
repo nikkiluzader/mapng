@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { findWidthTapers } from '../services/exportBeamNGLevel.js';
+import { findWidthTapers } from '../services/beamngWidthTapers.js';
 import { buildSidewalkRuns } from '../services/beamngSidewalks.js';
 
 const line = (x0, x1, n = 21) => Array.from({ length: n }, (_, i) => [x0 + ((x1 - x0) * i) / (n - 1), 0]);

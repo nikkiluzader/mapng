@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { sceneTerrain, sceneWay } from './helpers/structureScenes.mjs';
-import { generateDecalRoads } from '../services/exportBeamNGLevel.js';
+import { generateDecalRoads } from '../services/beamngDecalRoads.js';
 import { buildTrackGeometry, crossingDecals, railwayStats, RAIL_MATERIALS } from '../services/railTrack.js';
 import { RAIL_DEPTH_M } from '../services/railways.js';
 

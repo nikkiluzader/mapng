@@ -81,7 +81,7 @@ test('per-lane widths (width:lanes): the road their sum, the line placed in metr
 });
 
 test('lane lines at the mapped lane widths', async () => {
-  const { buildLineMarkingLayers } = await import('../services/exportBeamNGLevel.js');
+  const { buildLineMarkingLayers } = await import('../services/beamngRoadLayers.js');
   // a one-way road, lanes 2 m and 4 m from its left: the dashed line between them a third of the way from the left edge
   // line, two thirds from the right one
   const layers = buildLineMarkingLayers('primary', { oneway: 'yes', lanes: '2', 'width:lanes': '2|4' }, 3, { style: 'white' });
@@ -93,7 +93,7 @@ test('lane lines at the mapped lane widths', async () => {
 });
 
 test('lane line shares: the mapped widths from the right edge', async () => {
-  const { laneLineShares } = await import('../services/exportBeamNGLevel.js');
+  const { laneLineShares } = await import('../services/beamngWidthTapers.js');
   const sh = laneLineShares({ oneway: 'yes', lanes: '2', 'width:lanes': '2|4' }, { oneWay: true, lanes: 2, nF: 2, nB: 0 });
   near(sh[1], 4 / 6, 'the 4 m right lane first'); near(sh[2], 1, 'all of it');
   assert.equal(laneLineShares({ oneway: 'yes', lanes: '2' }, { oneWay: true, lanes: 2, nF: 2, nB: 0 }), null);

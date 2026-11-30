@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  generateDecalRoads, pavingOf, pavingStrips, pedestrianSurfaceLayers, usedPavingMaterials, PAVING_MATERIALS,
-} from '../services/exportBeamNGLevel.js';
+import { generateDecalRoads, usedPavingMaterials } from '../services/beamngDecalRoads.js';
+import { pavingOf, pavingStrips, PAVING_MATERIALS } from '../services/beamngRoadStyles.js';
+import { pedestrianSurfaceLayers } from '../services/beamngPedestrian.js';
 import { fetchOSMData } from '../services/osm.js';
 
 test('OSM surfaces map to their paving', () => {

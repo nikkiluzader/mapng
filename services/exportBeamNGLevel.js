@@ -6,8 +6,7 @@ import { createZipStreamWriter, memorySink } from './zipStreamWriter.js';
 import { getTerrainHeightWorld } from './terrainLookup.js';
 import { viewDistanceMeters } from './viewDistance.js';
 import { planLevelTunnels } from './levelTunnelPlan.js';
-import { BEAMNG_EXPORT_SERVICE_LOG, filterOSMFeaturesToBounds, sanitizeLevelId } from './beamngExportBase.js';
-import { buildForestPlacements } from './beamngVegetation.js';
+import { BEAMNG_EXPORT_SERVICE_LOG, sanitizeLevelId } from './beamngExportBase.js';
 import { captureConsole } from './beamngExportReport.js';
 import { exportSetup } from './beamngStageSetup.js';
 import { exportContentChoice, exportTerrainFrame, exportRoads } from './beamngStagePrepare.js';
@@ -22,51 +21,6 @@ import {
   exportLevelData, exportLevelScript, exportPicturesAndReports, exportLevelAssets, exportCompress,
 } from './beamngStageLevelFiles.js';
 import { exportSceneTree } from './beamngStageScene.js';
-export {
-  splitAtDams, decalOntoDams, chooseRoadNodeSpacing, usedPavingMaterials, bridgeOverShortGaps, generateDecalRoads,
-  generateDecalRoadsYielding, prepareRaceways, markDragStrips,
-} from './beamngDecalRoads.js';
-export { mapngLevelStamp } from './beamngLevelStamp.js';
-export { zipEntryDate } from './beamngLevelZip.js';
-export { defaultLidarProvider, exportDataInputs, prefetchLidarDecks } from './beamngLidarDecks.js';
-export {
-  SOURCE_DATA_DIR, MAP_DATA_LICENSE, sourceMapData, reportToMarkdown, buildReportJson,
-} from './beamngExportReport.js';
-export { buildBackdropMaterialDefs, buildBackdropSeamStrips, BACKDROP_FETCH } from './beamngBackdrop.js';
-export {
-  BRIDGE_MATERIAL, BRIDGE_STONE_MATERIAL, BRIDGE_DIRT_MATERIAL, TUNNEL_MATERIAL,
-} from './beamngStructureModels.js';
-export {
-  GROUND_MODEL_DIR, GROUND_TEXTURE_REL, GROUND_ANCHOR_SIZE, groundAnchorPosition, GROUND_ANCHOR_SQUARE_M,
-  GROUND_ANCHOR_DEPTH_M, groundModelMaterialDefs,
-} from './beamngGroundModels.js';
-export { settleSigns } from './beamngModelFiles.js';
-export { FOREST_DENSITY, forestDensityMultiplier } from './beamngVegetation.js';
-export { resolveNativeBarrierAsset } from './beamngBarriers.js';
-export { ROAD_ARROW_MATERIAL, ROAD_ARROW_DECAL_DATA, generateTurnArrowDecals } from './beamngTurnArrows.js';
-export { generateJunctionMarkingDecals } from './beamngJunctionPaint.js';
-export { cutCoverDig, tunnelGroundMisfit } from './beamngTunnelGrading.js';
-export { gradeDragStrips, gradeAbutments } from './beamngBridgeGrading.js';
-export { buildWaterLookup } from './beamngWaterLookup.js';
-export { pedestrianSurfaceLayers } from './beamngPedestrian.js';
-export { cutNodesTo } from './beamngLevelFiles.js';
-export {
-  sidewalkPieces, markingLaneCounts, laneChangeCrossing, buildLineMarkingLayers, edgeBlendOverlap,
-  cutSurfaceAtOtherSurfaces,
-} from './beamngRoadLayers.js';
-export {
-  buildParkingMarkings, SITES_MAX_PARKING_SPOTS, siteRotation, sampleSiteSpots, buildParkingSpots,
-} from './beamngParking.js';
-export { lampSpotLight, sportsLightObjects } from './beamngStreetFurniture.js';
-export { easeTightNodes, sanitizeRoadNodes } from './beamngRoadNodes.js';
-export { laneLineShares, sharesFromAcross, findWidthTapers } from './beamngWidthTapers.js';
-export { UNPAVED_ROAD_MATERIALS, unpavedLook, PAVING_MATERIALS, pavingOf, pavingStrips } from './beamngRoadStyles.js';
-export { splitOnDecks } from './beamngWaterObjects.js';
-export { PREVIEW_W, PREVIEW_H, generatePreviewBlob } from './beamngLevelImages.js';
-export {
-  SAFE_CAPS, roadEdgeMarginFor, setRoadEdgeMargin, setSafeCaps, setPaintSwitches,
-} from './beamngExportState.js';
-export { computeBeamNGTerrainSize, getTerrainHeightAtWorldXY } from './beamngExportBase.js';
 
 /**
  * The six stages the export card shows (components/ui/StageLoader.vue), each
@@ -200,7 +154,3 @@ async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
   await exportSceneTree(ex);
   return await exportCompress(ex);
 }
-
-// (tests: the planting on its own)
-export { buildForestPlacements as __buildForestPlacements };
-export { filterOSMFeaturesToBounds as __filterOSMFeaturesToBounds };

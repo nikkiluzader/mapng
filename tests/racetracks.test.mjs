@@ -187,7 +187,7 @@ test('a height only Overture guessed leaves a stand a stand; a mapped height mak
 });
 
 test('a drag strip mapped with a wobble is laid dead straight; a road joining it mid-strip stays joined', async () => {
-  const { markDragStrips: markDragStripsForTest } = await import('../services/exportBeamNGLevel.js');
+  const { markDragStrips: markDragStripsForTest } = await import('../services/beamngDecalRoads.js');
   const strip = { type: 'road', tags: { highway: 'raceway' }, geometry: [[0, 0], [300, 1.4], [600, -0.3], [900, 1.1], [1000, 0]].map(([x, y]) => ({ lat: y, lng: x })) };
   const lane = { type: 'road', tags: { highway: 'service' }, geometry: [[300, 1.4], [300, 50]].map(([x, y]) => ({ lat: y, lng: x })) };
   markDragStripsForTest([strip, lane], (lat, lng) => [lng, lat, 0]);
@@ -197,7 +197,7 @@ test('a drag strip mapped with a wobble is laid dead straight; a road joining it
 });
 
 test('a drag strip graded smooth: the bumps gone, its grade kept, the ground beside it untouched', async () => {
-  const { gradeDragStrips } = await import('../services/exportBeamNGLevel.js');
+  const { gradeDragStrips } = await import('../services/beamngBridgeGrading.js');
   const W = 256; const H = 256;
   // a 0.5 % grade along x with 3 cm noise everywhere
   let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
@@ -215,7 +215,7 @@ test('a drag strip graded smooth: the bumps gone, its grade kept, the ground bes
 });
 
 test('a motocross raceway with no surface is dirt; racing lines mapped as leisure=track are recognised', async () => {
-  const { prepareRaceways } = await import('../services/exportBeamNGLevel.js');
+  const { prepareRaceways } = await import('../services/beamngDecalRoads.js');
   const { isRacingTrackLine } = await import('../services/roadWidth.js');
   const mx = { type: 'road', tags: { highway: 'raceway', sport: 'motocross' }, geometry: [{ lat: 0, lng: 0 }, { lat: 1, lng: 1 }] };
   prepareRaceways([mx]);
@@ -226,7 +226,7 @@ test('a motocross raceway with no surface is dirt; racing lines mapped as leisur
 });
 
 test('a circuit straight is no drag strip; a lone strip and one with a return road are', async () => {
-  const { markDragStrips } = await import('../services/exportBeamNGLevel.js');
+  const { markDragStrips } = await import('../services/beamngDecalRoads.js');
   const proj = (lat, lng) => [lng, lat, 0];
   const way = (pts) => ({ type: 'road', tags: { highway: 'raceway', sport: 'motor' }, geometry: pts.map(([x, y]) => ({ lat: y, lng: x })) });
   const straight = way([[0, 0], [600, 0]]);
@@ -373,7 +373,7 @@ test('floodlights as real venues: a stadium field 6 poles outside it, tennis 4 l
 });
 
 test('a road node too tight for its width is eased, the ends staying put', async () => {
-  const { easeTightNodes } = await import('../services/exportBeamNGLevel.js');
+  const { easeTightNodes } = await import('../services/beamngRoadNodes.js');
   const K = 1 / 111320;
   const pts = [];
   for (let x = 0; x <= 40; x += 2) pts.push({ lat: 0, lng: x * K });

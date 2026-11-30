@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { composeTerrain } from '../services/structures/terrainCompose.js';
 import { shapingSwitches, shapingPlan } from '../services/structures/shaping.js';
 import { gradeLimit } from '../services/structures/profileSolve.js';
-import { generateDecalRoads, tunnelGroundMisfit, cutCoverDig } from '../services/exportBeamNGLevel.js';
+import { generateDecalRoads } from '../services/beamngDecalRoads.js';
+import { tunnelGroundMisfit, cutCoverDig } from '../services/beamngTunnelGrading.js';
 import { STRUCTURE_SCENES, SCENE_SQUARE_SIZE as SQ } from './helpers/structureScenes.mjs';
 
 // a scene through the road and structure passes with the given export

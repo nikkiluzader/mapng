@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildBackdropMaterialDefs } from '../services/exportBeamNGLevel.js';
+import { buildBackdropMaterialDefs } from '../services/beamngBackdrop.js';
 
 const LEVEL = 'mapng_demo';
 const ALL_TILES = ['NW', 'N', 'NE', 'W', 'E', 'SW', 'S', 'SE'].map((p) => `backdrop_${p}`);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { settleSigns } from '../services/exportBeamNGLevel.js';
+import { settleSigns } from '../services/beamngModelFiles.js';
 import { buildCarriagewayIndex, carriagewaysAt } from '../services/roadMarkingCuts.js';
 
 test('a sign on the drawn road goes off it to the side it stood on; one with no ground beside is left out', () => {
@@ -26,7 +26,7 @@ test('a sign on the drawn road goes off it to the side it stood on; one with no 
 });
 
 test('parking spots go to the sites file with their turn the other way round (the game mirrors it)', async () => {
-  const { siteRotation } = await import('../services/exportBeamNGLevel.js');
+  const { siteRotation } = await import('../services/beamngParking.js');
   const yaw = -0.5; const ours = [0, 0, Math.sin(yaw / 2), Math.cos(yaw / 2)];
   const out = siteRotation(ours);
   const read = 2 * Math.atan2(out[2], out[3]);

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.localStorage ??= { getItem: () => null, setItem() {} };
-const { roadEdgeMarginFor } = await import('../services/exportBeamNGLevel.js');
+const { roadEdgeMarginFor } = await import('../services/beamngExportState.js');
 
 test('the road edge margin is a distance, not a share of the map', () => {
   for (const size of [2048, 4096, 8192, 16384]) {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { cutSurfaceAtOtherSurfaces } from '../services/exportBeamNGLevel.js';
+import { cutSurfaceAtOtherSurfaces } from '../services/beamngRoadLayers.js';
 import { buildCarriagewayIndex } from '../services/roadMarkingCuts.js';
 
 // An asphalt street along y = 0 (8 m wide) and a brick lane coming in from

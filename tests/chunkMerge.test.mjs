@@ -144,7 +144,7 @@ test('a chunked level: each chunk\'s report its own file, the level\'s report on
 });
 
 test('the ground-as-models anchor terrain: small, under the spawn (the map screen frames it with the roads)', async () => {
-  const { groundAnchorPosition, GROUND_ANCHOR_SIZE, GROUND_ANCHOR_SQUARE_M, GROUND_ANCHOR_DEPTH_M } = await import('../services/exportBeamNGLevel.js');
+  const { groundAnchorPosition, GROUND_ANCHOR_SIZE, GROUND_ANCHOR_SQUARE_M, GROUND_ANCHOR_DEPTH_M } = await import('../services/beamngGroundModels.js');
   const side = GROUND_ANCHOR_SIZE * GROUND_ANCHOR_SQUARE_M;
   assert.ok(side < 30, `a side of ${side} m`);
   const p = groundAnchorPosition([100, -2500, 22]);

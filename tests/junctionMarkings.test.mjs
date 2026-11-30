@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { generateJunctionMarkingDecals, generateTurnArrowDecals } from '../services/exportBeamNGLevel.js';
+import { generateJunctionMarkingDecals } from '../services/beamngJunctionPaint.js';
+import { generateTurnArrowDecals } from '../services/beamngTurnArrows.js';
 import { buildCarriagewayIndex } from '../services/roadMarkingCuts.js';
 
 const W = 256;

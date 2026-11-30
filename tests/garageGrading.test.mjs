@@ -25,7 +25,7 @@ test('a garage on a slope gets a flat pad blended back into the hillside', async
 });
 
 test('the sites file gets an even spread of at most 3000 parking spots', async () => {
-  const { sampleSiteSpots, SITES_MAX_PARKING_SPOTS } = await import('../services/exportBeamNGLevel.js');
+  const { sampleSiteSpots, SITES_MAX_PARKING_SPOTS } = await import('../services/beamngParking.js');
   const spots = [];
   for (let i = 0; i < 20000; i++) spots.push({ name: `s${i}`, pos: [(i % 200) * 10, Math.floor(i / 200) * 10, 0], oldId: i });
   const out = sampleSiteSpots(spots);
@@ -40,7 +40,7 @@ test('the sites file gets an even spread of at most 3000 parking spots', async (
 });
 
 test('road node spacing stays 2 m normally and widens for huge road networks', async () => {
-  const { chooseRoadNodeSpacing } = await import('../services/exportBeamNGLevel.js');
+  const { chooseRoadNodeSpacing } = await import('../services/beamngDecalRoads.js');
   const road = (km) => ({ type: 'road', geometry: [{ lat: 0, lng: 0 }, { lat: km / 111.32, lng: 0 }] });
   assert.equal(chooseRoadNodeSpacing([road(50)]).spacing, 2, 'a normal map keeps 2 m');
   const big = chooseRoadNodeSpacing(Array.from({ length: 82 }, () => road(10)));   // ~820 km, the 8 km Naples export

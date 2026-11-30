@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { __filterOSMFeaturesToBounds as filter } from '../services/exportBeamNGLevel.js';
+import { filterOSMFeaturesToBounds as filter } from '../services/beamngExportBase.js';
 
 test('a bridge spanning the area with its vertices on both banks outside it is kept', () => {
   const bounds = { north: 1, south: -1, west: -1, east: 1 };

@@ -2,7 +2,7 @@
 // case-sensitive, and the second road's fields landed on the first (its 240 m of nodes moved 670 m across town).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateDecalRoads } from '../services/exportBeamNGLevel.js';
+import { generateDecalRoads } from '../services/beamngDecalRoads.js';
 
 const deg = 1000 / 111320;
 const bounds = { south: -deg / 2, north: deg / 2, west: -deg / 2, east: deg / 2 };

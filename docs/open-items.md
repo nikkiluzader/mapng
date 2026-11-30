@@ -43,7 +43,9 @@ is where each item's full text, numbers and file names now live.
   set keep their numbers of 2026-11-29.
 - **On dev, not on main:** `runBeamNGLevelExport` cut into 21 stages (refs/output/history.md; the user: "Do step one
   first"). Nine levels identical file by file; the sweep matrix, 147 cells, the same numbers as before it and the
-  same export time. Not run: the game. Waits on the user's go-ahead for main.
+  same export time. Then every importer pointed at the module a name lives in, the re-exports removed (nine
+  levels identical, unit tests; the sweep matrix not run on this last commit). Not run: the game. Waits on the
+  user's go-ahead for main.
 - No work branches. Working tree clean.
 - Official test levels: manifest **2026-11-29c**, checked through mapng.com. Behind dev by two scenes (see Start here).
 - Sweep: 147/147 on b40ad07 (135 cells as before, a Kaunas cut turned 30 degrees, thecoachtoma's `tsm_rb`, `tsm_pr`,

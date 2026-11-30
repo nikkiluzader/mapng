@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildLineMarkingLayers } from '../services/exportBeamNGLevel.js';
+import { buildLineMarkingLayers } from '../services/beamngRoadLayers.js';
 
 const mats = (layers) => layers.map((l) => l.material).sort();
 const byName = (layers, name) => layers.filter((l) => l.name.startsWith(name));
@@ -103,7 +103,7 @@ test('absurd lane counts are capped', () => {
 });
 
 // Left-hand traffic (review 2026-11-30): the forward lanes are left of the way's node order
-import { markingLaneCounts as mlc, laneChangeCrossing as lcc } from '../services/exportBeamNGLevel.js';
+import { markingLaneCounts as mlc, laneChangeCrossing as lcc } from '../services/beamngRoadLayers.js';
 test('left-hand traffic: 2 forward + 1 backward puts the centre line a lane right of the middle, not left', () => {
   const tags = { lanes: '3', 'lanes:forward': '2', 'lanes:backward': '1' };
   const centre = (opts) => buildLineMarkingLayers('primary', tags, 5.25, opts).find((l) => l.name === 'line_center').offset;
