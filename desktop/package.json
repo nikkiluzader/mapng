@@ -24,5 +24,13 @@
     "electron-updater": "6.8.11"
   },
   "homepage": "https://mapng.com",
-  "repository": "github:nikkiluzader/mapng"
+  "repository": "github:nikkiluzader/mapng",
+  "overrides": {
+    "app-builder-lib": {
+      "minimatch": "11.0.1"
+    },
+    "@electron/universal": {
+      "minimatch": "11.0.1"
+    }
+  }
 }
