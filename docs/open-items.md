@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-11-30 (main = dev, with the export file split; **0.3.7 is Latest**; test build v0.3.8-dev.8)
+Last reviewed: 2026-11-30 (main a894c01, with the export file split; dev ahead by the stage split; **0.3.7 is Latest**; test build v0.3.8-dev.8)
 
 The short "now" board: current work, what waits on someone, and checks owed on shipped work. The other tracking
 files: `refs/output/backlog.md` holds everything wanted later, by area; `refs/output/releases.md` what shipped;
@@ -41,6 +41,9 @@ is where each item's full text, numbers and file names now live.
   in every cell before and after it). Issue #36 answered the same day. The split in game (w_amsterdam on Mapterhorn, a fresh level from the split code): a clean load, no texture or material errors, an overview, two bridges and a street looked right.
 - **Matrix baselines re-recorded** 2026-11-30 from that run (the user: "Yes please"); the 15 cells outside the smoke
   set keep their numbers of 2026-11-29.
+- **On dev, not on main:** `runBeamNGLevelExport` cut into 21 stages (refs/output/history.md; the user: "Do step one
+  first"). Nine levels identical file by file; the sweep matrix, 147 cells, the same numbers as before it and the
+  same export time. Not run: the game. Waits on the user's go-ahead for main.
 - No work branches. Working tree clean.
 - Official test levels: manifest **2026-11-29c**, checked through mapng.com. Behind dev by two scenes (see Start here).
 - Sweep: 147/147 on b40ad07 (135 cells as before, a Kaunas cut turned 30 degrees, thecoachtoma's `tsm_rb`, `tsm_pr`,
