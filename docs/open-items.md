@@ -14,10 +14,14 @@ is where each item's full text, numbers and file names now live.
 
 `docs/handoff.md` is from 0.3.7 and out of date except its "Traps" and "Useful places"; this section is the start.
 
-1. **Ask the user first:** cut v0.3.8-dev.9 (main was updated on 2026-11-30)? It needs their go-ahead each time.
-2. **Re-upload the official test levels** (the user's go-ahead of 2026-11-29 stands: "fix and upload the test maps when
-   they are ready"). New scenes since manifest 2026-11-29c: roads O (2 + 1 lanes, left-hand), structures "placed
-   bridge". Steps: `scripts/coverage/README.md`, "Publishing the official test levels".
+1. **0.3.8 release, in the order the user gave on 2026-11-30** ("go ahead and do all of these in order"):
+   test build v0.3.8-dev.9 cut (76c9785; checksums and both manifest signatures good); end to end on the Linux
+   AppImage and the Windows portable folder, both passed (Generate, export, a turned level with Modify and a second
+   export; Reset on Windows; logs in `scratch/rel038/`); **waiting on the user: run `MapNG-Setup-0.3.8-dev.9.exe`**;
+   then the release itself (notes drafted: `refs/output/release-notes-0.3.8.md`; page public, LATEST_UPDATE,
+   sitemap, desktop version 0.3.8, main, tag, draft check, publish).
+2. **Official test levels re-uploaded 2026-11-30** (manifest 2026-11-30a, from 76c9785; all five checked through
+   mapng.com by checksum; lint clean; the sidewalk level's offline check still names the stairs model, backlog 10).
 3. **The user's list of 2026-11-30, not started, in the order proposed to them** (they have not confirmed the order):
    - a turned backdrop (backlog area 6: the files and what "done" means), then turned tile groups, uploads and levels
      in pieces (`refs/output/rotation-plan.md`);
