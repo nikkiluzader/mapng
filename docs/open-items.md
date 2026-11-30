@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-11-30 (main = dev; **0.3.8 is Latest**; last test build v0.3.8-dev.9)
+Last reviewed: 2026-11-30 (main = dev; **0.3.9 is Latest**; last test build v0.3.8-dev.9)
 
 The short "now" board: current work, what waits on someone, and checks owed on shipped work. The other tracking
 files: `refs/output/backlog.md` holds everything wanted later, by area; `refs/output/releases.md` what shipped;
@@ -14,13 +14,10 @@ is where each item's full text, numbers and file names now live.
 
 `docs/handoff.md` is from 0.3.7 and out of date except its "Traps" and "Useful places"; this section is the start.
 
-1. **0.3.8 is published** (2026-11-30 21:25 UTC, Latest, tag v0.3.8 at c6166be; refs/output/releases.md). Owed on
-   it: the release's own Windows installer and portable build not run (the test build's were); the turned preview's
-   zoom fix and the Game Texture default seen in the browser only.
-   **Found after release (the user, 2026-11-30): the 3D preview of a turned area had every object off its ground**
-   (also the GLB / DAE model export, same code). Fixed on dev (services/export3d.js through the map's frame; test;
-   before and after `scratch/rel038/turned-3d-before.png`, `-after.png`). The BeamNG level export is not affected
-   (measured). Waits on the user: main (the website gets it at once) and a 0.3.9 for the desktop app.
+1. **0.3.9 is published** (2026-11-30 22:46 UTC, Latest, tag v0.3.9 at 96f4526; refs/output/releases.md): the 3D
+   preview and 3D model export of a turned area (found by the user after 0.3.8, published 21:25 UTC the same day).
+   Owed: the Windows installers of 0.3.8 and 0.3.9 not run; the GLB / DAE export of a turned area not looked at
+   (shared code fixed); the turned 2D preview's zoom fix and the Game Texture default not seen on Windows.
 2. **Official test levels re-uploaded 2026-11-30** (manifest 2026-11-30a, from 76c9785; all five checked through
    mapng.com by checksum; lint clean; the sidewalk level's offline check still names the stairs model, backlog 10).
 3. **The user's list of 2026-11-30, not started, in the order proposed to them** (they have not confirmed the order):
@@ -29,13 +26,13 @@ is where each item's full text, numbers and file names now live.
    - sidewalks on a bridge approach (stay at the ground within 40 m of a deck; needs walls or a wider fill);
    - the open review findings below, as a batch;
    - Fizz_Mechanic's structure points and the joins in levels built in pieces ("Carried from 0.3.7" under Now).
-4. **Next version:** nothing started. The desktop version is 0.3.8; the next test build is 0.3.9-dev.1 (ask first).
+4. **Next version:** nothing started. The desktop version is 0.3.9; the next test build is 0.3.10-dev.1 (ask first).
 5. **Cost:** the user asked on 2026-11-30 to keep usage down: no subagents unless they ask, short Discord reads (the
    last 10 messages), one item at a time.
 
 ## Branch state
 
-- **main = dev**, 0.3.8 released from c6166be (2026-11-30). Since 0.3.7: the fixes on the 0.3.8 page, the export
+- **main = dev**, 0.3.9 released from 96f4526 (2026-11-30; 0.3.8 from c6166be the same day). Since 0.3.7: the fixes on the 0.3.8 page, the export
   file split (refs/output/history.md), the turned preview's size at every zoom (services/turnedOverlay.js), Game
   Texture as the base texture a new session starts with. The tests run on GitHub on every push and pull request.
 - **Sweep matrix baselines** re-recorded 2026-11-30 (147 smoke cells; the 15 outside the smoke set keep 2026-11-29).
