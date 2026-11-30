@@ -433,6 +433,18 @@ function structures(regionKey) {
     drive(`driver: on ${what}, mid-span east`, GORGE_X, y, 0, 'down', deckZ); drive(`driver: eastbound off ${what}`, c - 30, y, 0, 'down', deckZ);
     drive(`driver: westbound off ${what}`, a + 30, y, Math.PI, 'down', deckZ);
   });
+  // a bridge whose way is mapped along its left edge, placement=left_of:1 on the bridge and both approaches (review
+  // 2026-11-30): the deck stands under the road as drawn, half the road's width to the right of the mapped line; the
+  // road was moved and the deck left on the line, half the asphalt hanging over one parapet
+  {
+    const y = -140; const x0 = GORGE_X - 180; const x1 = GORGE_X + 180; const a = GORGE_X - 100; const c = GORGE_X + 100;
+    const P = { highway: 'primary', oneway: 'yes', lanes: '2', placement: 'left_of:1' };
+    way(run(x0, y, a, y, 20), { ...P, name: 'Placed bridge road' });
+    way(run(a, y, c, y, 20), { ...P, bridge: 'yes', layer: '1', name: 'Placed bridge' });
+    way(run(c, y, x1, y, 20), { ...P, name: 'Placed bridge road' });
+    label('bridge mapped on its left edge (placement=left_of:1): the deck under the road', GORGE_X, y, [120, -60]);
+    drive('driver: eastbound onto the placed bridge', a - 40, y - 3.5, 0);
+  }
   // a long viaduct across the wide valley, a rail bridge beside it, a footbridge over the river
   {
     const a = VALLEY_X - 230; const c = VALLEY_X + 230;

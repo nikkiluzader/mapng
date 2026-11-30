@@ -59,9 +59,9 @@ Three read-only reviews of `0514745~1..v0.3.7` (about 7,500 added lines, by area
 - Dependabot: none open (Vite 6.4, minimatch 11 under electron-builder; 15b3839).
 
 **Open, from the reviews (not started):**
-- A placed way on a bridge or in a tunnel is drawn off its structure: the decal is shifted, the deck is built from the
-  unmoved graph edge (`exportBeamNGLevel.js`, the `e.bridge || e.tunnel` skips against the centerNodes move). Needs a
-  scene (a bridge with placement) in the structures level.
+- A placed way in a tunnel is drawn off its tube (the decal is shifted, the tube is built from the way's own line by
+  the tunnel builder). The bridge half of this is fixed: the deck's line moves with the road (structures level scene
+  "placed bridge", seen in game 2026-11-30).
 - Carriageway splits keep one plan per way: a carriageway that leaves one split and arrives at another loses one end
   (`carriagewaySplits.js` plans.set / tapers.set).
 - A width taper carries the lane lines onto the next piece in that piece's own node order, wrong where the two ways run

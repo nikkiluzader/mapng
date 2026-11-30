@@ -7629,7 +7629,10 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
     let moved = 0;
     for (const pl of placements.values()) {
       for (const e of structureGraph.edges) {
-        if (pl.wayId == null || e.wayId !== pl.wayId || e.bridge || e.tunnel || !(e.x?.length > 1)) continue;
+        // (a bridge's edge too: its deck is built from this line (structures/adapters.js), and left on the mapped line
+        // while the road was drawn off it, half the asphalt hung past the deck's edge (review 2026-11-30, the structures
+        // level's placed bridge). Not a tunnel's: its tube comes from the way's own line, by another builder)
+        if (pl.wayId == null || e.wayId !== pl.wayId || e.tunnel || !(e.x?.length > 1)) continue;
         const ox = Array.from(e.x); const oy = Array.from(e.y);
         for (let i = 0; i < ox.length; i++) {
           const m = placementAt(pl, ox[i], oy[i]); if (!m) continue;
