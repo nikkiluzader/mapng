@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-11-30 (main 384fdc7, with the export file split; dev one fixture-and-tracking commit ahead; **0.3.7 is Latest**; test build v0.3.8-dev.8)
+Last reviewed: 2026-11-30 (main = dev, with the export file split; **0.3.7 is Latest**; test build v0.3.8-dev.8)
 
 The short "now" board: current work, what waits on someone, and checks owed on shipped work. The other tracking
 files: `refs/output/backlog.md` holds everything wanted later, by area; `refs/output/releases.md` what shipped;
@@ -36,9 +36,9 @@ is where each item's full text, numbers and file names now live.
   15b3839 Vite 6.4 and minimatch 11 (Dependabot: none open); bf83c3f the review-and-reports batch; ebbfc79 a bridge's
   deck moves with a placed road; b40ad07 lane lines follow the side the country drives on; 4606ef1 the Surrounding
   tiles download one tile at a time (plus this tracking commit).
-- **main at 384fdc7** since 2026-11-30 (the user's go-ahead each time): the tests on GitHub, `CONTRIBUTING.md`, the README
+- **main = dev (a894c01)** since 2026-11-30 (the user's go-ahead each time): the tests on GitHub, `CONTRIBUTING.md`, the README
   of 0.3.7, then the export file split (refs/output/history.md; the sweep matrix, 147 cells, gave the same numbers
-  in every cell before and after it). Issue #36 answered the same day. Not run on the split: the game.
+  in every cell before and after it). Issue #36 answered the same day. The split in game (w_amsterdam on Mapterhorn, a fresh level from the split code): a clean load, no texture or material errors, an overview, two bridges and a street looked right.
 - **Matrix baselines re-recorded** 2026-11-30 from that run (the user: "Yes please"); the 15 cells outside the smoke
   set keep their numbers of 2026-11-29.
 - No work branches. Working tree clean.
