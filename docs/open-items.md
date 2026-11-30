@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-11-30 (main 777d432, the export file split in full; dev one tracking commit ahead; **0.3.7 is Latest**; test build v0.3.8-dev.8)
+Last reviewed: 2026-11-30 (main = dev; **0.3.8 is Latest**; last test build v0.3.8-dev.9)
 
 The short "now" board: current work, what waits on someone, and checks owed on shipped work. The other tracking
 files: `refs/output/backlog.md` holds everything wanted later, by area; `refs/output/releases.md` what shipped;
@@ -14,12 +14,9 @@ is where each item's full text, numbers and file names now live.
 
 `docs/handoff.md` is from 0.3.7 and out of date except its "Traps" and "Useful places"; this section is the start.
 
-1. **0.3.8 release, in the order the user gave on 2026-11-30** ("go ahead and do all of these in order"):
-   test build v0.3.8-dev.9 cut (76c9785; checksums and both manifest signatures good); end to end on the Linux
-   AppImage and the Windows portable folder, both passed (Generate, export, a turned level with Modify and a second
-   export; Reset on Windows; logs in `scratch/rel038/`); **waiting on the user: run `MapNG-Setup-0.3.8-dev.9.exe`**;
-   then the release itself (notes drafted: `refs/output/release-notes-0.3.8.md`; page public, LATEST_UPDATE,
-   sitemap, desktop version 0.3.8, main, tag, draft check, publish).
+1. **0.3.8 is published** (2026-11-30 21:25 UTC, Latest, tag v0.3.8 at c6166be; refs/output/releases.md). Owed on
+   it: the release's own Windows installer and portable build not run (the test build's were); the turned preview's
+   zoom fix and the Game Texture default seen in the browser only.
 2. **Official test levels re-uploaded 2026-11-30** (manifest 2026-11-30a, from 76c9785; all five checked through
    mapng.com by checksum; lint clean; the sidewalk level's offline check still names the stairs model, backlog 10).
 3. **The user's list of 2026-11-30, not started, in the order proposed to them** (they have not confirmed the order):
@@ -28,30 +25,17 @@ is where each item's full text, numbers and file names now live.
    - sidewalks on a bridge approach (stay at the ground within 40 m of a deck; needs walls or a wider fill);
    - the open review findings below, as a batch;
    - Fizz_Mechanic's structure points and the joins in levels built in pieces ("Carried from 0.3.7" under Now).
-4. **For the 0.3.8 release:** the page `public/updates/0.3.8/` is a draft, complete in text up to 777d432 (sections
-   "Very large levels, downloads and exports" and "Code that is easier to read" added 2026-11-30; no pictures for
-   them); `refs/output/releases.md` has no 0.3.8 entry. Before it, asked by the user 2026-11-30: an end-to-end run of
-   the Linux and the Windows build (a test build first: v0.3.8-dev.9 needs their go-ahead). Also not run: Modify on a
-   turned level on the desktop app; the signed Windows installer since 0.3.6 (the user).
+4. **Next version:** nothing started. The desktop version is 0.3.8; the next test build is 0.3.9-dev.1 (ask first).
 5. **Cost:** the user asked on 2026-11-30 to keep usage down: no subagents unless they ask, short Discord reads (the
    last 10 messages), one item at a time.
 
 ## Branch state
 
-- **In no test build yet** (v0.3.8-dev.8 is 7a25137):
-  15b3839 Vite 6.4 and minimatch 11 (Dependabot: none open); bf83c3f the review-and-reports batch; ebbfc79 a bridge's
-  deck moves with a placed road; b40ad07 lane lines follow the side the country drives on; 4606ef1 the Surrounding
-  tiles download one tile at a time (plus this tracking commit).
-- **main at a894c01** first, since 2026-11-30 (the user's go-ahead each time): the tests on GitHub, `CONTRIBUTING.md`, the README
-  of 0.3.7, then the export file split (refs/output/history.md; the sweep matrix, 147 cells, gave the same numbers
-  in every cell before and after it). Issue #36 answered the same day. The split in game (w_amsterdam on Mapterhorn, a fresh level from the split code): a clean load, no texture or material errors, an overview, two bridges and a street looked right.
-- **Matrix baselines re-recorded** 2026-11-30 from that run (the user: "Yes please"); the 15 cells outside the smoke
-  set keep their numbers of 2026-11-29.
-- **main at 777d432** since 2026-11-30 (the user: "get main up to date when its ready"): `runBeamNGLevelExport` cut into
-  21 stages, and every importer pointed at the module a name lives in (refs/output/history.md). The sweep matrix on
-  that commit: 147 cells, the same numbers as before the stage split. In game on 777d432's code: w_amsterdam
-  (Mapterhorn) and stelvio (30 m), fresh levels, both looked right; stelvio's load log clean (amsterdam's was cut
-  by the game's 15,000-line cap, its end clean).
+- **main = dev**, 0.3.8 released from c6166be (2026-11-30). Since 0.3.7: the fixes on the 0.3.8 page, the export
+  file split (refs/output/history.md), the turned preview's size at every zoom (services/turnedOverlay.js), Game
+  Texture as the base texture a new session starts with. The tests run on GitHub on every push and pull request.
+- **Sweep matrix baselines** re-recorded 2026-11-30 (147 smoke cells; the 15 outside the smoke set keep 2026-11-29).
+- Issue #36 answered 2026-11-30.
 - No work branches. Working tree clean.
 - Official test levels: manifest **2026-11-29c**, checked through mapng.com. Behind dev by two scenes (see Start here).
 - Sweep: 147/147 on b40ad07 (135 cells as before, a Kaunas cut turned 30 degrees, thecoachtoma's `tsm_rb`, `tsm_pr`,
