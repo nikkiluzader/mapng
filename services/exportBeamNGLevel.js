@@ -3351,7 +3351,8 @@ const shareOf = (f, k) => (f.shares && f.shares.length === f.lanes + 1 ? f.share
  * painted lines are laid out), k = 0..lanes; the mapped lane widths summed (width:lanes), else null (equal lanes).
  */
 export function laneLineShares(tags, counts, at = null) {
-  const across = laneWidthsAcross(tags, { oneway: counts.oneWay, forward: counts.nF, backward: counts.nB, total: counts.lanes }, false, at);
+  // (the tagged directions' counts and the traffic side: markingLaneCounts' fwd / back / leftHand)
+  const across = laneWidthsAcross(tags, { oneway: counts.oneWay, forward: counts.fwd ?? counts.nF, backward: counts.back ?? counts.nB, total: counts.lanes }, !!counts.leftHand, at);
   if (!across || across.length !== counts.lanes) return null;
   return sharesFromAcross(across);
 }
@@ -3752,7 +3753,11 @@ const buildsOwnSidewalk = (tags = {}) => ['sidewalk', 'sidewalk:both', 'sidewalk
  * (node order) on the right of the centre line, the backward ones on its left. Shared by the lane lines and the turn
  * arrows, so an arrow stands in the lane the lines draw.
  */
-export function markingLaneCounts(highway, tags = {}) {
+// (leftHand: where traffic keeps left the forward lanes are on the LEFT of the way's node order. nF and nB then count
+// the lanes right and left of the centre line, as every line offset here is laid out, and fwd / back keep the tagged
+// directions' counts for the readers of per-direction tags (lane widths, lane changes). A two-way road of 2 + 1 lanes
+// had its centre line a lane off, on the right-hand layout, in Britain, Japan, Australia: review 2026-11-30)
+export function markingLaneCounts(highway, tags = {}, leftHand = false) {
   const totalTag = parsePositiveInt(tags.lanes);
   const fwdTag = parsePositiveInt(tags['lanes:forward']);
   const backTag = parsePositiveInt(tags['lanes:backward']);
@@ -3763,8 +3768,10 @@ export function markingLaneCounts(highway, tags = {}) {
   let lanes = totalTag || (fwdTag && backTag ? fwdTag + backTag : 0) || getDefaultLaneCount(highway, false);
   let nF = fwdTag; let nB = backTag;
   if (!nF && !nB) { nF = Math.max(1, Math.floor(lanes / 2)); nB = Math.max(1, lanes - nF); } else { nF = nF || Math.max(1, lanes - nB); nB = nB || Math.max(1, lanes - nF); }
-  return { oneWay: false, lanes: nF + nB, nF, nB };
+  return leftHand ? { oneWay: false, lanes: nF + nB, nF: nB, nB: nF, fwd: nF, back: nB, leftHand: true } : { oneWay: false, lanes: nF + nB, nF, nB };
 }
+/** laneWidthsAcross's lane counts and traffic side for markingLaneCounts' result. */
+const acrossCounts = (c) => [{ oneway: c.oneWay, forward: c.fwd ?? c.nF, backward: c.back ?? c.nB, total: c.lanes }, !!c.leftHand];
 
 // Lane changes (OSM Key:change, change:lanes / :forward / :backward: per lane, left to right in its direction of travel,
 // yes / no / not_left / not_right; plain change for every lane): which dividers may be crossed, and from which side
@@ -3786,31 +3793,28 @@ export function laneChangeCrossing(tags = {}, counts) {
   const right = (v) => v === 'yes' || v === 'not_left';   // may move to its right
   const left = (v) => v === 'yes' || v === 'not_right';   // may move to its left
   if (!counts || !(counts.lanes >= 2)) return null;
+  // (a side's lanes m = 1..n from the frame's minus to its plus, driven with the node order (t = 1) or against it: the
+  // driver's left is the frame's plus with it, minus against it; so lane m is entry n - m of its list with it, m - 1
+  // against it, and the lane on a divider's plus side crosses it by moving right with the order, left against it)
+  const within = (list, n, m, t) => {
+    const minus = list[t > 0 ? n - m : m - 1]; const plus = list[t > 0 ? n - m - 1 : m];
+    if (minus === undefined || plus === undefined) return null;
+    return t > 0 ? { fromPlus: right(plus), fromMinus: left(minus) } : { fromPlus: left(plus), fromMinus: right(minus) };
+  };
   if (counts.oneWay) {
     const n = counts.lanes; const list = listFor('all', n); if (!list) return null;
-    const reverse = isReverseOneWayRoad(tags);
-    return (k) => {
-      // (forward: driving right is the - side, the list from the + side; reversed: the other way round)
-      const minus = reverse ? list[k - 1] : list[n - k]; const plus = reverse ? list[k] : list[n - k - 1];
-      if (minus === undefined || plus === undefined) return null;
-      return reverse ? { fromPlus: left(plus), fromMinus: right(minus) } : { fromPlus: right(plus), fromMinus: left(minus) };
-    };
+    const t = isReverseOneWayRoad(tags) ? -1 : 1;
+    return (k) => within(list, n, k, t);
   }
-  const { nF, nB } = counts;
-  const fwd = listFor('forward', nF); const back = listFor('backward', nB);
+  // (two-way: the lanes right of the centre line are the forward ones where traffic keeps right, the backward ones
+  // where it keeps left, markingLaneCounts)
+  const lh = !!counts.leftHand; const nR = counts.nF; const nL = counts.nB;
+  const fwd = listFor('forward', lh ? nL : nR); const back = listFor('backward', lh ? nR : nL);
   if (!fwd && !back) return null;
+  const listR = lh ? back : fwd; const listL = lh ? fwd : back; const tR = lh ? -1 : 1;
   return (k) => {
-    if (k < nF) {
-      if (!fwd) return null;
-      const minus = fwd[nF - k]; const plus = fwd[nF - k - 1];
-      return minus === undefined || plus === undefined ? null : { fromPlus: right(plus), fromMinus: left(minus) };
-    }
-    if (k > nF) {
-      if (!back) return null;
-      const j = k - nF; const minus = back[j - 1]; const plus = back[j];
-      // (the backward lanes driven the other way: their left is the frame's - side, the centre)
-      return minus === undefined || plus === undefined ? null : { fromPlus: left(plus), fromMinus: right(minus) };
-    }
+    if (k < nR) return listR ? within(listR, nR, k, tR) : null;
+    if (k > nR) return listL ? within(listL, nL, k - nR, -tR) : null;
     return null;
   };
 }
@@ -3823,7 +3827,7 @@ export function buildLineMarkingLayers(highway, tags = {}, styleHalfWidth = 3.5,
   const drawEdgeLines = majorRoad && !(options.urban && hasSidewalkTag(tags));
   const overtaking = String(tags.overtaking ?? '').trim().toLowerCase();
 
-  const counts = markingLaneCounts(highway, tags);
+  const counts = markingLaneCounts(highway, tags, !!options.leftHand);
   // (where the lanes' own widths are mapped, width:lanes: each line at the lanes' widths summed from the right edge,
   // the forward lanes on the right as everywhere here; equal lanes otherwise)
   const shares = laneLineShares(tags, counts);
@@ -3991,7 +3995,7 @@ function getLayeredRoadDecals(centerNodes, highway, tags, styleHalfWidth, parent
   }
   if (!isUnpaved && laneMarkingsEnabled) {
     layers.push(...buildLineMarkingLayers(highway, tags, drivingHalfWidth, {
-      style: options.markingStyle, urban: options.urban,
+      style: options.markingStyle, urban: options.urban, leftHand: !!options.leftHandTraffic,
     })
       .map((layer) => ({ ...layer, offset: layer.offset + laneShift })));
   }
@@ -7481,7 +7485,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
     const w = widthsOf(sf); const tags = sf.sourceFeature.tags || {};
     const lineBase = w.crossSection?.laneShift || 0;
     const lineEdge = Math.max(0.5, w.drivingHalfWidth - EDGE_LINE_INSET_M);
-    const c = markingLaneCounts(sf.highway, tags);
+    const c = markingLaneCounts(sf.highway, tags, leftHandTraffic);
     const lineShares = laneLineShares(tags, c);
     const lineCentre = lineBase + (c.oneWay || !c.lanes ? 0 : -lineEdge + 2 * lineEdge * (lineShares ? lineShares[c.nF] : c.nF / c.lanes));
     return { lineBase, lineEdge, lineCentre, lanes: c.lanes, nF: c.nF, oneWay: c.oneWay, reverse: c.oneWay && isReverseOneWayRoad(tags), lineShares };
@@ -7518,8 +7522,8 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
   const alongs = new Map();
   drivableRoads.forEach((sf, k) => {
     const t = sf.sourceFeature?.tags || {};
-    const c = markingLaneCounts(sf.highway, t);
-    const al = laneWidthsAlong(t, { oneway: c.oneWay, forward: c.nF, backward: c.nB, total: c.lanes }, false);
+    const c = markingLaneCounts(sf.highway, t, leftHandTraffic);
+    const al = laneWidthsAlong(t, ...acrossCounts(c));
     if (!al || !lineFrameOf(sf).lineShares) return;
     const sum = (a) => a.reduce((x, l) => x + l.w, 0);
     // (measured along the whole mapped way: a junction part way along splits it into pieces, each a share of the change)
@@ -7986,6 +7990,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
           } : {}),
           laneShift: crossSection.laneShift,
           markingStyle,
+          leftHandTraffic,
           urban: urbanRoad,
       curbed: isCurbedClass(highway) && (urbanRoad || isCurbedStreet(feature)),
       edgeSeed: String(feature.id),
@@ -8661,7 +8666,7 @@ const TURN_ARROW_STOP_REACH_M = 40;    // a stop bar this near the way's end is 
  * offsets, buildLineMarkingLayers), and how far back from that end the arrows' tips go (behind the stop bar there, or
  * where the lane lines stop short of the junction). Returns null when the way has no carriageway near that end.
  */
-function arrowFrameOnCarriageway(carriageways, road, endXY, stops) {
+function arrowFrameOnCarriageway(carriageways, road, endXY, stops, leftHand = false) {
   let best = null;
   for (const c of carriageways) {
     if (c.wayId !== road.id || !(c.nodes?.length >= 2)) continue;
@@ -8676,10 +8681,11 @@ function arrowFrameOnCarriageway(carriageways, road, endXY, stops) {
   // (toward the junction: travel follows the carriageway's node order when it ends there)
   const pts = atEnd ? c.nodes : [...c.nodes].reverse();
   const e = Math.max(0.5, (c.drivingHalf || c.half) - EDGE_LINE_INSET_M);
-  const counts = markingLaneCounts(c.highway || road.tags?.highway, c.tags || road.tags || {});
-  // (the lane span, in the carriageway's offsets: positive is left of its node order; forward lanes right of the centre)
+  const counts = markingLaneCounts(c.highway || road.tags?.highway, c.tags || road.tags || {}, leftHand);
+  // (the lane span, in the carriageway's offsets: positive is left of its node order; the lanes driven with the node
+  // order are right of the centre line where traffic keeps right, left of it where it keeps left)
   let lo = -e; let hi = e;
-  if (!counts.oneWay) { const b = -e + (2 * e * counts.nF) / counts.lanes; if (atEnd) hi = b; else lo = b; }
+  if (!counts.oneWay) { const b = -e + (2 * e * counts.nF) / counts.lanes; if (atEnd !== leftHand) hi = b; else lo = b; }
   // back from the end: the stop bar of this approach, or the lane lines' end
   const [ex, ey] = pts[pts.length - 1];
   const [px, py] = pts[pts.length - 2];
@@ -8849,7 +8855,7 @@ export function generateTurnArrowDecals(terrainData, squareSize, { carriageways 
       // On the drawn carriageway: in the lanes its lines divide, behind its stop bar or where its lines stop. (From
       // the way's own line and a guessed width, the arrows stood off the painted lanes, a left arrow on the centre
       // line, and 8 m from the junction's middle: past the stop bar, in the crosswalk's way)
-      const frame = carriageways ? arrowFrameOnCarriageway(carriageways, road, geoToWorldPoint(endPt.lat, endPt.lng, terrainData, squareSize, 0), stops) : null;
+      const frame = carriageways ? arrowFrameOnCarriageway(carriageways, road, geoToWorldPoint(endPt.lat, endPt.lng, terrainData, squareSize, 0), stops, !!terrainData.roadRules?.leftHandTraffic) : null;
       if (frame) {
         stat.onCarriageway++;
         if (frame.stop) stat.behindStop++; else stat.behindLines++;

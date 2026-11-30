@@ -101,3 +101,33 @@ test('absurd lane counts are capped', () => {
   const layers = buildLineMarkingLayers('trunk', { oneway: 'yes', lanes: '12' }, 9);
   assert.equal(byName(layers, 'line_sep_').length, 6);
 });
+
+// Left-hand traffic (review 2026-11-30): the forward lanes are left of the way's node order
+import { markingLaneCounts as mlc, laneChangeCrossing as lcc } from '../services/exportBeamNGLevel.js';
+test('left-hand traffic: 2 forward + 1 backward puts the centre line a lane right of the middle, not left', () => {
+  const tags = { lanes: '3', 'lanes:forward': '2', 'lanes:backward': '1' };
+  const centre = (opts) => buildLineMarkingLayers('primary', tags, 5.25, opts).find((l) => l.name === 'line_center').offset;
+  const rh = centre({ style: 'white' }); const lh = centre({ style: 'white', leftHand: true });
+  // (offsets: positive is left of the node order. Right-hand: forward lanes on the right, the centre line left of the
+  // middle; left-hand: mirrored)
+  assert.ok(rh > 0.5, `right-hand ${rh}`);
+  assert.ok(Math.abs(lh + rh) < 1e-9, `left-hand ${lh} mirrors ${rh}`);
+  assert.deepEqual(mlc('primary', tags, true), { oneWay: false, lanes: 3, nF: 1, nB: 2, fwd: 2, back: 1, leftHand: true });
+  assert.deepEqual(mlc('primary', tags), { oneWay: false, lanes: 3, nF: 2, nB: 1 });
+});
+test('left-hand traffic: mapped lane widths and lane changes read in their own direction', () => {
+  // forward lanes 3 | 4 m (left to right as driven), backward 5 m: left-hand, the forward pair is on the left
+  const tags = { lanes: '3', 'lanes:forward': '2', 'lanes:backward': '1', 'width:lanes:forward': '3|4', 'width:lanes:backward': '5', 'change:lanes:forward': 'yes|no' };
+  const L = buildLineMarkingLayers('primary', tags, 6, { style: 'white', leftHand: true });
+  const e = 6 - 0.3; const at = (name) => L.filter((l) => l.name.startsWith(name)).map((l) => +l.offset.toFixed(3));
+  // from the right edge: 5 m backward lane, then the centre line; then forward lanes, the kerb-side one (3 m) outermost
+  // on the left, the 4 m lane by the centre
+  const total = 12; const centre = -e + 2 * e * (5 / total); const sep = -e + 2 * e * (9 / total);
+  assert.ok(Math.abs(at('line_center')[0] - centre) < 1e-3, `centre ${at('line_center')} want ${centre}`);
+  const seps = at('line_sep_'); assert.ok(seps.every((o) => Math.abs(o - sep) < 0.1), `divider ${seps} want ${sep}`);
+  // the forward divider: the left lane (kerb side, 'yes') may move right across it, the right lane ('no') may not.
+  // Driven with the node order on the left half: the kerb lane is the frame's plus side
+  const c = lcc(tags, mlc('primary', tags, true));
+  assert.deepEqual(c(2), { fromPlus: true, fromMinus: false });
+  assert.equal(c(1), null, 'the centre line');
+});

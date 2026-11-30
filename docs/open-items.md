@@ -82,8 +82,10 @@ and one Generate out of memory at 16384 (told so); MR-5JTN9C Generate at 16384 w
 memory); MR-23SJBF access violation at 16384 on 0.3.6 and two crashes without a log or dump (MR-TFFCZK on
 0.3.8-dev.1 "a small area in Latvia", MR-3DVBKW): nothing to go on.
 
-**Open, from the user's list of 2026-11-30 (not started):** left-hand traffic for two-way lane lines (about ten
-functions share the right-hand layout; needs a left-hand scene or sweep area first); a turned backdrop, turned tile
+**Done from the user's list:** left-hand traffic for two-way lane lines, lane widths, lane-change lines and turn arrows
+(`markingLaneCounts` leftHand; roads level scene O; the asia region's roads level built and seen in game).
+
+**Open, from the user's list of 2026-11-30 (not started):** a turned backdrop, turned tile
 groups, uploads and levels in pieces; sidewalks on a bridge approach; the "surrounding tiles + backdrop" crash (to
 reproduce); Fizz_Mechanic's structure points; joins in levels built in pieces.
 

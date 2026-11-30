@@ -374,6 +374,12 @@ function roads(regionKey) {
     label('change:lanes no|not_right|yes: each divider crossed from its right-hand lane only (solid + dashed pairs)', -450, -1000, [55, 0]);
     way(run(0, -1000, 400, -1000, 20), { highway: 'secondary', lanes: '4', 'lanes:forward': '2', 'lanes:backward': '2', 'change:lanes:forward': 'yes|no', 'change:lanes:backward': 'no|no', name: 'Lane change M2' });
     label('change:lanes:forward yes|no (solid + dashed), :backward no|no (solid)', 200, -1000, [55, 0]);
+    // O: a two-way road of 2 lanes forward (eastbound here) and 1 back, change:lanes:forward yes|no. Where traffic keeps
+    // right the two forward lanes are the south pair and the centre line a third in from the north edge; where it keeps
+    // left (the asia region's level) they are the north pair and the centre line a third in from the south edge. It
+    // was laid out the right-hand way everywhere (review 2026-11-30)
+    way(run(680, -1000, 960, -1000, 20), { highway: 'secondary', lanes: '3', 'lanes:forward': '2', 'lanes:backward': '1', 'change:lanes:forward': 'yes|no', name: 'Two and one O' });
+    label('2 lanes forward + 1 back: the centre line by the single lane, on the side the country drives', 820, -1000, [55, 0]);
     // N: a lane gained to turn into a driveway (thecoachtoma's Savanoriu pr., Discord 2026-11-29): one way of 2 lanes, then
     // 3 (left|| at its end), then 2 again, the driveway meeting the joint from the side. The 3-lane piece runs full width
     // to the driveway and ends square there; it was narrowed into the next piece and the turn lane closed before the turn
