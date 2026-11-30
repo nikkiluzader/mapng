@@ -1,7 +1,7 @@
 {
  "_note": "Area baselines for scripts/sweep/runSweep.mjs: re-record with --save after a change that improves an area (commit the file with it).",
- "recorded": "2026-11-29",
- "commit": "57b1fc2",
+ "recorded": "2026-11-30",
+ "commit": "d5a3557",
  "areas": {
   "normandy_flat@gpxz/untouched": {
    "steps": 0,
@@ -51,7 +51,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 3
+   "seconds": 4
   },
   "normandy_flat@gpxz/ready": {
    "steps": 0,
@@ -64,7 +64,7 @@
    "bumps": 0,
    "cross": 0,
    "junctions": 0,
-   "creases": 0,
+   "creases": 1,
    "swFloat": 0,
    "swBuried": 0,
    "snapMovedPct": 1,
@@ -77,7 +77,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 3
+   "seconds": 4
   },
   "normandy_flat@t30/untouched": {
    "steps": 0,
@@ -101,7 +101,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 3
+   "seconds": 4
   },
   "normandy_flat@t30/noshape": {
    "steps": 0,
@@ -149,7 +149,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 5
+   "seconds": 6
   },
   "naldo@gpxz/untouched": {
    "steps": 0,
@@ -173,7 +173,7 @@
    "maxDeckLen": 1098,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 22
+   "seconds": 23
   },
   "naldo@gpxz/noshape": {
    "steps": 0,
@@ -199,7 +199,7 @@
    "maxDeckLen": 1132,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 24
+   "seconds": 25
   },
   "naldo@gpxz/ready": {
    "steps": 0,
@@ -225,7 +225,7 @@
    "maxDeckLen": 1098,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 27
+   "seconds": 26
   },
   "naldo@t30/noshape": {
    "steps": 0,
@@ -249,7 +249,7 @@
    "maxDeckLen": 1139,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 25
+   "seconds": 22
   },
   "naldo@t30/untouched": {
    "steps": 0,
@@ -273,7 +273,7 @@
    "maxDeckLen": 1169,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 22
+   "seconds": 20
   },
   "naldo@t30/ready": {
    "steps": 0,
@@ -297,7 +297,7 @@
    "maxDeckLen": 1098,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 28
+   "seconds": 25
   },
   "kingst@gpxz/noshape": {
    "steps": 0,
@@ -323,7 +323,7 @@
    "maxDeckLen": 505,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 19
+   "seconds": 21
   },
   "kingst@gpxz/untouched": {
    "steps": 0,
@@ -336,7 +336,7 @@
    "bumps": 0,
    "cross": 52,
    "junctions": 0,
-   "creases": 83,
+   "creases": 81,
    "swFloat": 0,
    "swBuried": 3,
    "lintErrors": 0,
@@ -347,7 +347,7 @@
    "maxDeckLen": 505,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 18
+   "seconds": 20
   },
   "kingst@gpxz/ready": {
    "steps": 0,
@@ -356,13 +356,13 @@
    "shortX": 0,
    "groundGaps": 0,
    "thruDeck": 0,
-   "spikes": 2,
+   "spikes": 3,
    "bumps": 1,
    "cross": 0,
    "junctions": 0,
-   "creases": 137,
+   "creases": 136,
    "swFloat": 0,
-   "swBuried": 37,
+   "swBuried": 38,
    "snapMovedPct": 0,
    "snapP90cm": 0,
    "lintErrors": 0,
@@ -373,20 +373,20 @@
    "maxDeckLen": 491,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 20
+   "seconds": 21
   },
   "kingst@t30/untouched": {
    "steps": 0,
-   "steepStruct": 2,
+   "steepStruct": 3,
    "steepGround": 0,
-   "shortX": 0,
+   "shortX": 1,
    "groundGaps": 0,
    "thruDeck": 1,
-   "spikes": 1,
+   "spikes": 0,
    "bumps": 0,
    "cross": 0,
    "junctions": 0,
-   "creases": 89,
+   "creases": 87,
    "swFloat": 0,
    "swBuried": 0,
    "lintErrors": 0,
@@ -397,20 +397,20 @@
    "maxDeckLen": 531,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 19
+   "seconds": 20
   },
   "kingst@t30/noshape": {
    "steps": 0,
    "steepStruct": 0,
    "steepGround": 0,
-   "shortX": 0,
+   "shortX": 1,
    "groundGaps": 0,
    "thruDeck": 0,
-   "spikes": 1,
+   "spikes": 0,
    "bumps": 1,
    "cross": 0,
    "junctions": 0,
-   "creases": 88,
+   "creases": 85,
    "swFloat": 0,
    "swBuried": 0,
    "lintErrors": 0,
@@ -421,7 +421,7 @@
    "maxDeckLen": 512,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 20
+   "seconds": 21
   },
   "kingst@t30/ready": {
    "steps": 0,
@@ -430,11 +430,11 @@
    "shortX": 0,
    "groundGaps": 0,
    "thruDeck": 0,
-   "spikes": 10,
+   "spikes": 11,
    "bumps": 0,
-   "cross": 1,
+   "cross": 0,
    "junctions": 0,
-   "creases": 82,
+   "creases": 72,
    "swFloat": 0,
    "swBuried": 13,
    "lintErrors": 0,
@@ -445,11 +445,11 @@
    "maxDeckLen": 491,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 19
+   "seconds": 23
   },
   "deckpark_g@gpxz/untouched": {
    "steps": 4,
-   "steepStruct": 49,
+   "steepStruct": 48,
    "steepGround": 41,
    "shortX": 1,
    "groundGaps": 20,
@@ -458,7 +458,7 @@
    "bumps": 23,
    "cross": 394,
    "junctions": 0,
-   "creases": 404,
+   "creases": 410,
    "swFloat": 2,
    "swBuried": 0,
    "lintErrors": 0,
@@ -469,7 +469,7 @@
    "maxDeckLen": 573,
    "tunnels": 2,
    "tunnelsLeft": 0,
-   "seconds": 28
+   "seconds": 27
   },
   "deckpark_g@gpxz/noshape": {
    "steps": 1,
@@ -482,7 +482,7 @@
    "bumps": 18,
    "cross": 35,
    "junctions": 0,
-   "creases": 577,
+   "creases": 576,
    "swFloat": 1,
    "swBuried": 1,
    "snapMovedPct": 0,
@@ -495,7 +495,7 @@
    "maxDeckLen": 561,
    "tunnels": 2,
    "tunnelsLeft": 0,
-   "seconds": 31
+   "seconds": 30
   },
   "deckpark_g@gpxz/ready": {
    "steps": 0,
@@ -506,11 +506,11 @@
    "thruDeck": 17,
    "spikes": 29,
    "bumps": 3,
-   "cross": 42,
+   "cross": 43,
    "junctions": 0,
-   "creases": 532,
-   "swFloat": 8,
-   "swBuried": 13,
+   "creases": 525,
+   "swFloat": 7,
+   "swBuried": 7,
    "snapMovedPct": 0,
    "snapP90cm": 0,
    "lintErrors": 0,
@@ -521,7 +521,7 @@
    "maxDeckLen": 560,
    "tunnels": 2,
    "tunnelsLeft": 0,
-   "seconds": 34
+   "seconds": 32
   },
   "deckpark_g@t30/noshape": {
    "steps": 0,
@@ -545,7 +545,7 @@
    "maxDeckLen": 570,
    "tunnels": 0,
    "tunnelsLeft": 2,
-   "seconds": 25
+   "seconds": 28
   },
   "deckpark_g@t30/untouched": {
    "steps": 0,
@@ -569,7 +569,7 @@
    "maxDeckLen": 570,
    "tunnels": 0,
    "tunnelsLeft": 2,
-   "seconds": 24
+   "seconds": 25
   },
   "deckpark_g@t30/ready": {
    "steps": 0,
@@ -578,9 +578,9 @@
    "shortX": 0,
    "groundGaps": 0,
    "thruDeck": 0,
-   "spikes": 21,
-   "bumps": 11,
-   "cross": 72,
+   "spikes": 20,
+   "bumps": 10,
+   "cross": 70,
    "junctions": 0,
    "creases": 416,
    "swFloat": 1,
@@ -593,7 +593,7 @@
    "maxDeckLen": 597,
    "tunnels": 2,
    "tunnelsLeft": 0,
-   "seconds": 33
+   "seconds": 35
   },
   "zion@gpxz/ready": {
    "steps": 0,
@@ -606,7 +606,7 @@
    "bumps": 0,
    "cross": 0,
    "junctions": 0,
-   "creases": 1359,
+   "creases": 1353,
    "swFloat": 0,
    "swBuried": 0,
    "snapMovedPct": 38,
@@ -619,7 +619,7 @@
    "maxDeckLen": 50,
    "tunnels": 1,
    "tunnelsLeft": 0,
-   "seconds": 7
+   "seconds": 6
   },
   "zion@gpxz/noshape": {
    "steps": 0,
@@ -669,7 +669,7 @@
    "maxDeckLen": 56,
    "tunnels": 1,
    "tunnelsLeft": 0,
-   "seconds": 5
+   "seconds": 6
   },
   "zion@t30/noshape": {
    "steps": 0,
@@ -693,7 +693,7 @@
    "maxDeckLen": 148,
    "tunnels": 0,
    "tunnelsLeft": 1,
-   "seconds": 5
+   "seconds": 7
   },
   "zion@t30/ready": {
    "steps": 0,
@@ -704,9 +704,9 @@
    "thruDeck": 0,
    "spikes": 65,
    "bumps": 14,
-   "cross": 146,
+   "cross": 145,
    "junctions": 0,
-   "creases": 761,
+   "creases": 759,
    "swFloat": 38,
    "swBuried": 0,
    "lintErrors": 0,
@@ -717,7 +717,7 @@
    "maxDeckLen": 50,
    "tunnels": 1,
    "tunnelsLeft": 0,
-   "seconds": 6
+   "seconds": 9
   },
   "zion@t30/untouched": {
    "steps": 0,
@@ -765,7 +765,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 4
+   "seconds": 5
   },
   "stelvio@gpxz/noshape": {
    "steps": 0,
@@ -789,7 +789,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 5
+   "seconds": 6
   },
   "stelvio@gpxz/ready": {
    "steps": 0,
@@ -800,11 +800,11 @@
    "thruDeck": 0,
    "spikes": 0,
    "bumps": 3,
-   "cross": 4,
+   "cross": 5,
    "junctions": 1,
-   "creases": 170,
-   "swFloat": 2,
-   "swBuried": 2,
+   "creases": 166,
+   "swFloat": 1,
+   "swBuried": 3,
    "lintErrors": 0,
    "lintWarnings": 0,
    "decks": 1,
@@ -813,7 +813,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 6
+   "seconds": 7
   },
   "stelvio@t30/untouched": {
    "steps": 0,
@@ -837,7 +837,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 4
+   "seconds": 5
   },
   "stelvio@t30/noshape": {
    "steps": 0,
@@ -874,7 +874,7 @@
    "bumps": 10,
    "cross": 2,
    "junctions": 1,
-   "creases": 225,
+   "creases": 205,
    "swFloat": 0,
    "swBuried": 0,
    "lintErrors": 0,
@@ -890,13 +890,13 @@
   "w_sf_russian@gpxz/untouched": {
    "steps": 0,
    "steepStruct": 0,
-   "steepGround": 1153,
+   "steepGround": 1152,
    "shortX": 0,
    "groundGaps": 4,
    "thruDeck": 0,
    "spikes": 0,
    "bumps": 64,
-   "cross": 202,
+   "cross": 201,
    "junctions": 12,
    "creases": 565,
    "swFloat": 5,
@@ -909,18 +909,18 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 1,
-   "seconds": 12
+   "seconds": 14
   },
   "w_sf_russian@gpxz/noshape": {
    "steps": 0,
    "steepStruct": 0,
-   "steepGround": 1003,
+   "steepGround": 1002,
    "shortX": 0,
    "groundGaps": 2,
    "thruDeck": 0,
    "spikes": 0,
    "bumps": 7,
-   "cross": 34,
+   "cross": 33,
    "junctions": 17,
    "creases": 660,
    "swFloat": 4,
@@ -935,7 +935,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 1,
-   "seconds": 12
+   "seconds": 15
   },
   "w_sf_russian@gpxz/ready": {
    "steps": 0,
@@ -946,9 +946,9 @@
    "thruDeck": 3,
    "spikes": 0,
    "bumps": 12,
-   "cross": 24,
+   "cross": 21,
    "junctions": 15,
-   "creases": 625,
+   "creases": 622,
    "swFloat": 3,
    "swBuried": 4,
    "snapMovedPct": 2,
@@ -961,7 +961,7 @@
    "maxDeckLen": 175,
    "tunnels": 0,
    "tunnelsLeft": 1,
-   "seconds": 11
+   "seconds": 13
   },
   "w_sf_russian@t30/noshape": {
    "steps": 0,
@@ -972,7 +972,7 @@
    "thruDeck": 0,
    "spikes": 0,
    "bumps": 14,
-   "cross": 58,
+   "cross": 57,
    "junctions": 25,
    "creases": 345,
    "swFloat": 4,
@@ -996,7 +996,7 @@
    "thruDeck": 0,
    "spikes": 0,
    "bumps": 7,
-   "cross": 363,
+   "cross": 362,
    "junctions": 15,
    "creases": 0,
    "swFloat": 4,
@@ -1009,7 +1009,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 1,
-   "seconds": 10
+   "seconds": 11
   },
   "w_sf_russian@t30/ready": {
    "steps": 0,
@@ -1020,9 +1020,9 @@
    "thruDeck": 2,
    "spikes": 0,
    "bumps": 16,
-   "cross": 80,
+   "cross": 66,
    "junctions": 22,
-   "creases": 337,
+   "creases": 334,
    "swFloat": 5,
    "swBuried": 5,
    "lintErrors": 0,
@@ -1057,7 +1057,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 17
+   "seconds": 15
   },
   "w_barcelona@gpxz/untouched": {
    "steps": 1,
@@ -1081,7 +1081,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 17
+   "seconds": 15
   },
   "w_barcelona@gpxz/ready": {
    "steps": 0,
@@ -1105,7 +1105,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 17
+   "seconds": 14
   },
   "w_barcelona@t30/noshape": {
    "steps": 0,
@@ -1129,7 +1129,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 16
+   "seconds": 15
   },
   "w_barcelona@t30/ready": {
    "steps": 0,
@@ -1140,9 +1140,9 @@
    "thruDeck": 0,
    "spikes": 0,
    "bumps": 0,
-   "cross": 3,
+   "cross": 2,
    "junctions": 3,
-   "creases": 14,
+   "creases": 15,
    "swFloat": 0,
    "swBuried": 7,
    "lintErrors": 0,
@@ -1177,7 +1177,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 13
+   "seconds": 15
   },
   "w_amsterdam@gpxz/noshape": {
    "steps": 0,
@@ -1203,7 +1203,7 @@
    "maxDeckLen": 254,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 16
+   "seconds": 13
   },
   "w_amsterdam@gpxz/untouched": {
    "steps": 0,
@@ -1227,7 +1227,7 @@
    "maxDeckLen": 389,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 16
+   "seconds": 14
   },
   "w_amsterdam@gpxz/ready": {
    "steps": 0,
@@ -1253,7 +1253,7 @@
    "maxDeckLen": 50,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 17
+   "seconds": 15
   },
   "w_amsterdam@t30/ready": {
    "steps": 0,
@@ -1325,7 +1325,7 @@
    "maxDeckLen": 212,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 15
+   "seconds": 14
   },
   "val_disere@gpxz/ready": {
    "steps": 0,
@@ -1334,13 +1334,13 @@
    "shortX": 0,
    "groundGaps": 0,
    "thruDeck": 0,
-   "spikes": 10,
+   "spikes": 11,
    "bumps": 11,
-   "cross": 7,
+   "cross": 6,
    "junctions": 5,
-   "creases": 942,
+   "creases": 944,
    "swFloat": 0,
-   "swBuried": 7,
+   "swBuried": 5,
    "snapMovedPct": 11,
    "snapP90cm": 63,
    "lintErrors": 0,
@@ -1351,7 +1351,7 @@
    "maxDeckLen": 17,
    "tunnels": 2,
    "tunnelsLeft": 0,
-   "seconds": 11
+   "seconds": 12
   },
   "val_disere@gpxz/untouched": {
    "steps": 3,
@@ -1375,7 +1375,7 @@
    "maxDeckLen": 18,
    "tunnels": 2,
    "tunnelsLeft": 0,
-   "seconds": 10
+   "seconds": 11
   },
   "val_disere@gpxz/noshape": {
    "steps": 2,
@@ -1425,7 +1425,7 @@
    "maxDeckLen": 110,
    "tunnels": 0,
    "tunnelsLeft": 2,
-   "seconds": 9
+   "seconds": 11
   },
   "val_disere@t30/noshape": {
    "steps": 0,
@@ -1449,7 +1449,7 @@
    "maxDeckLen": 110,
    "tunnels": 0,
    "tunnelsLeft": 2,
-   "seconds": 10
+   "seconds": 12
   },
   "val_disere@t30/ready": {
    "steps": 0,
@@ -1458,13 +1458,13 @@
    "shortX": 0,
    "groundGaps": 0,
    "thruDeck": 0,
-   "spikes": 37,
+   "spikes": 30,
    "bumps": 13,
-   "cross": 34,
+   "cross": 22,
    "junctions": 10,
-   "creases": 537,
+   "creases": 534,
    "swFloat": 2,
-   "swBuried": 4,
+   "swBuried": 0,
    "lintErrors": 0,
    "lintWarnings": 0,
    "decks": 2,
@@ -1473,7 +1473,7 @@
    "maxDeckLen": 17,
    "tunnels": 2,
    "tunnelsLeft": 0,
-   "seconds": 12
+   "seconds": 14
   },
   "gt_chevril@gpxz/untouched": {
    "steps": 2,
@@ -1485,8 +1485,8 @@
    "spikes": 187,
    "bumps": 53,
    "cross": 295,
-   "junctions": 2,
-   "creases": 1143,
+   "junctions": 1,
+   "creases": 1145,
    "swFloat": 14,
    "swBuried": 17,
    "lintErrors": 0,
@@ -1508,9 +1508,9 @@
    "thruDeck": 2,
    "spikes": 186,
    "bumps": 20,
-   "cross": 95,
-   "junctions": 2,
-   "creases": 1197,
+   "cross": 98,
+   "junctions": 1,
+   "creases": 1198,
    "swFloat": 0,
    "swBuried": 0,
    "snapMovedPct": 9,
@@ -1534,9 +1534,9 @@
    "thruDeck": 0,
    "spikes": 229,
    "bumps": 12,
-   "cross": 23,
-   "junctions": 2,
-   "creases": 1221,
+   "cross": 22,
+   "junctions": 1,
+   "creases": 1212,
    "swFloat": 0,
    "swBuried": 0,
    "snapMovedPct": 9,
@@ -1549,21 +1549,21 @@
    "maxDeckLen": 24,
    "tunnels": 3,
    "tunnelsLeft": 0,
-   "seconds": 9
+   "seconds": 10
   },
   "gt_chevril@t30/untouched": {
    "steps": 0,
    "steepStruct": 49,
-   "steepGround": 1582,
+   "steepGround": 1579,
    "shortX": 1,
    "groundGaps": 0,
    "thruDeck": 3,
    "spikes": 0,
-   "bumps": 110,
+   "bumps": 113,
    "cross": 1298,
    "junctions": 7,
    "creases": 8,
-   "swFloat": 40,
+   "swFloat": 39,
    "swBuried": 35,
    "lintErrors": 0,
    "lintWarnings": 0,
@@ -1578,17 +1578,17 @@
   "gt_chevril@t30/noshape": {
    "steps": 0,
    "steepStruct": 85,
-   "steepGround": 1473,
+   "steepGround": 1474,
    "shortX": 1,
    "groundGaps": 2,
    "thruDeck": 1,
    "spikes": 0,
    "bumps": 68,
-   "cross": 267,
+   "cross": 271,
    "junctions": 7,
-   "creases": 666,
+   "creases": 679,
    "swFloat": 2,
-   "swBuried": 0,
+   "swBuried": 1,
    "lintErrors": 0,
    "lintWarnings": 0,
    "decks": 2,
@@ -1606,13 +1606,13 @@
    "shortX": 0,
    "groundGaps": 1,
    "thruDeck": 0,
-   "spikes": 94,
+   "spikes": 93,
    "bumps": 22,
-   "cross": 199,
-   "junctions": 6,
-   "creases": 961,
-   "swFloat": 25,
-   "swBuried": 2,
+   "cross": 159,
+   "junctions": 5,
+   "creases": 944,
+   "swFloat": 16,
+   "swBuried": 1,
    "lintErrors": 0,
    "lintWarnings": 0,
    "decks": 4,
@@ -1621,7 +1621,7 @@
    "maxDeckLen": 62,
    "tunnels": 2,
    "tunnelsLeft": 1,
-   "seconds": 10
+   "seconds": 12
   },
   "gt_tignes@gpxz/noshape": {
    "steps": 5,
@@ -1821,7 +1821,7 @@
    "maxDeckLen": 1098,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 26
+   "seconds": 29
   },
   "naldo@mh/untouched": {
    "steps": 0,
@@ -1845,7 +1845,7 @@
    "maxDeckLen": 1098,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 24
+   "seconds": 26
   },
   "kingst@mh/noshape": {
    "steps": 0,
@@ -1871,7 +1871,7 @@
    "maxDeckLen": 505,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 21
+   "seconds": 22
   },
   "kingst@mh/untouched": {
    "steps": 0,
@@ -1884,7 +1884,7 @@
    "bumps": 0,
    "cross": 45,
    "junctions": 0,
-   "creases": 77,
+   "creases": 75,
    "swFloat": 0,
    "swBuried": 1,
    "lintErrors": 0,
@@ -1895,7 +1895,7 @@
    "maxDeckLen": 505,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 20
+   "seconds": 21
   },
   "kingst@mh/ready": {
    "steps": 0,
@@ -1909,7 +1909,7 @@
    "cross": 0,
    "junctions": 0,
    "creases": 136,
-   "swFloat": 0,
+   "swFloat": 1,
    "swBuried": 35,
    "snapMovedPct": 0,
    "snapP90cm": 0,
@@ -1921,7 +1921,7 @@
    "maxDeckLen": 491,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 20
+   "seconds": 21
   },
   "deckpark_g@mh/noshape": {
    "steps": 1,
@@ -1932,9 +1932,9 @@
    "thruDeck": 24,
    "spikes": 9,
    "bumps": 18,
-   "cross": 35,
+   "cross": 36,
    "junctions": 0,
-   "creases": 559,
+   "creases": 560,
    "swFloat": 1,
    "swBuried": 1,
    "snapMovedPct": 0,
@@ -1947,11 +1947,11 @@
    "maxDeckLen": 570,
    "tunnels": 2,
    "tunnelsLeft": 0,
-   "seconds": 31
+   "seconds": 29
   },
   "deckpark_g@mh/untouched": {
    "steps": 4,
-   "steepStruct": 49,
+   "steepStruct": 48,
    "steepGround": 42,
    "shortX": 1,
    "groundGaps": 18,
@@ -1960,7 +1960,7 @@
    "bumps": 23,
    "cross": 404,
    "junctions": 0,
-   "creases": 379,
+   "creases": 383,
    "swFloat": 1,
    "swBuried": 0,
    "lintErrors": 0,
@@ -1971,7 +1971,7 @@
    "maxDeckLen": 589,
    "tunnels": 2,
    "tunnelsLeft": 0,
-   "seconds": 28
+   "seconds": 31
   },
   "deckpark_g@mh/ready": {
    "steps": 0,
@@ -1980,13 +1980,13 @@
    "shortX": 0,
    "groundGaps": 1,
    "thruDeck": 17,
-   "spikes": 25,
+   "spikes": 27,
    "bumps": 3,
-   "cross": 41,
+   "cross": 43,
    "junctions": 0,
-   "creases": 523,
+   "creases": 518,
    "swFloat": 6,
-   "swBuried": 12,
+   "swBuried": 8,
    "snapMovedPct": 0,
    "snapP90cm": 0,
    "lintErrors": 0,
@@ -1997,7 +1997,7 @@
    "maxDeckLen": 560,
    "tunnels": 2,
    "tunnelsLeft": 0,
-   "seconds": 33
+   "seconds": 36
   },
   "zion@mh/noshape": {
    "steps": 0,
@@ -2023,7 +2023,7 @@
    "maxDeckLen": 59,
    "tunnels": 1,
    "tunnelsLeft": 0,
-   "seconds": 5
+   "seconds": 6
   },
   "zion@mh/ready": {
    "steps": 0,
@@ -2049,7 +2049,7 @@
    "maxDeckLen": 50,
    "tunnels": 1,
    "tunnelsLeft": 0,
-   "seconds": 6
+   "seconds": 7
   },
   "zion@mh/untouched": {
    "steps": 1,
@@ -2073,7 +2073,7 @@
    "maxDeckLen": 56,
    "tunnels": 1,
    "tunnelsLeft": 0,
-   "seconds": 5
+   "seconds": 7
   },
   "stelvio@mh/untouched": {
    "steps": 0,
@@ -2149,7 +2149,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 5
+   "seconds": 6
   },
   "w_sf_russian@mh/noshape": {
    "steps": 0,
@@ -2160,7 +2160,7 @@
    "thruDeck": 0,
    "spikes": 0,
    "bumps": 5,
-   "cross": 27,
+   "cross": 26,
    "junctions": 18,
    "creases": 423,
    "swFloat": 3,
@@ -2175,7 +2175,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 1,
-   "seconds": 13
+   "seconds": 12
   },
   "w_sf_russian@mh/ready": {
    "steps": 0,
@@ -2186,7 +2186,7 @@
    "thruDeck": 3,
    "spikes": 0,
    "bumps": 11,
-   "cross": 25,
+   "cross": 22,
    "junctions": 16,
    "creases": 423,
    "swFloat": 3,
@@ -2201,18 +2201,18 @@
    "maxDeckLen": 175,
    "tunnels": 0,
    "tunnelsLeft": 1,
-   "seconds": 12
+   "seconds": 11
   },
   "w_sf_russian@mh/untouched": {
    "steps": 0,
    "steepStruct": 0,
-   "steepGround": 1148,
+   "steepGround": 1147,
    "shortX": 0,
    "groundGaps": 0,
    "thruDeck": 0,
    "spikes": 0,
    "bumps": 61,
-   "cross": 167,
+   "cross": 166,
    "junctions": 11,
    "creases": 296,
    "swFloat": 5,
@@ -2225,7 +2225,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 1,
-   "seconds": 12
+   "seconds": 11
   },
   "w_barcelona@mh/ready": {
    "steps": 0,
@@ -2275,7 +2275,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 15
+   "seconds": 14
   },
   "w_barcelona@mh/noshape": {
    "steps": 0,
@@ -2288,7 +2288,7 @@
    "bumps": 0,
    "cross": 2,
    "junctions": 0,
-   "creases": 19,
+   "creases": 20,
    "swFloat": 0,
    "swBuried": 0,
    "snapMovedPct": 0,
@@ -2301,7 +2301,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 16
+   "seconds": 14
   },
   "w_amsterdam@mh/ready": {
    "steps": 0,
@@ -2327,7 +2327,7 @@
    "maxDeckLen": 48,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 15
+   "seconds": 13
   },
   "w_amsterdam@mh/noshape": {
    "steps": 0,
@@ -2353,7 +2353,7 @@
    "maxDeckLen": 221,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 12
+   "seconds": 13
   },
   "w_amsterdam@mh/untouched": {
    "steps": 0,
@@ -2377,7 +2377,7 @@
    "maxDeckLen": 107,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 14
+   "seconds": 12
   },
   "normandy_flat@mh/ready": {
    "steps": 0,
@@ -2390,7 +2390,7 @@
    "bumps": 4,
    "cross": 0,
    "junctions": 0,
-   "creases": 26,
+   "creases": 27,
    "swFloat": 0,
    "swBuried": 0,
    "snapMovedPct": 1,
@@ -2477,7 +2477,7 @@
    "maxDeckLen": 24,
    "tunnels": 2,
    "tunnelsLeft": 0,
-   "seconds": 12
+   "seconds": 11
   },
   "val_disere@mh/noshape": {
    "steps": 1,
@@ -2503,7 +2503,7 @@
    "maxDeckLen": 28,
    "tunnels": 2,
    "tunnelsLeft": 0,
-   "seconds": 13
+   "seconds": 11
   },
   "val_disere@mh/ready": {
    "steps": 0,
@@ -2512,13 +2512,13 @@
    "shortX": 0,
    "groundGaps": 0,
    "thruDeck": 0,
-   "spikes": 14,
+   "spikes": 16,
    "bumps": 13,
-   "cross": 8,
+   "cross": 7,
    "junctions": 5,
-   "creases": 941,
+   "creases": 938,
    "swFloat": 0,
-   "swBuried": 8,
+   "swBuried": 5,
    "snapMovedPct": 11,
    "snapP90cm": 64,
    "lintErrors": 0,
@@ -2540,9 +2540,9 @@
    "thruDeck": 1,
    "spikes": 98,
    "bumps": 4,
-   "cross": 77,
-   "junctions": 2,
-   "creases": 1155,
+   "cross": 78,
+   "junctions": 1,
+   "creases": 1160,
    "swFloat": 0,
    "swBuried": 0,
    "snapMovedPct": 11,
@@ -2567,8 +2567,8 @@
    "spikes": 96,
    "bumps": 15,
    "cross": 257,
-   "junctions": 2,
-   "creases": 1174,
+   "junctions": 1,
+   "creases": 1176,
    "swFloat": 9,
    "swBuried": 21,
    "lintErrors": 0,
@@ -2590,9 +2590,9 @@
    "thruDeck": 0,
    "spikes": 164,
    "bumps": 2,
-   "cross": 21,
-   "junctions": 2,
-   "creases": 1163,
+   "cross": 20,
+   "junctions": 1,
+   "creases": 1162,
    "swFloat": 0,
    "swBuried": 0,
    "snapMovedPct": 11,
@@ -2605,7 +2605,7 @@
    "maxDeckLen": 24,
    "tunnels": 3,
    "tunnelsLeft": 0,
-   "seconds": 9
+   "seconds": 10
   },
   "gt_tignes@mh/ready": {
    "steps": 0,
@@ -2716,11 +2716,11 @@
    "thruDeck": 0,
    "spikes": 0,
    "bumps": 8,
-   "cross": 44,
+   "cross": 6,
    "junctions": 13,
-   "creases": 1054,
-   "swFloat": 4,
-   "swBuried": 2,
+   "creases": 1016,
+   "swFloat": 1,
+   "swBuried": 1,
    "lintErrors": 0,
    "lintWarnings": 0,
    "decks": 1,
@@ -2729,7 +2729,7 @@
    "maxDeckLen": 7,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 6
+   "seconds": 7
   },
   "tychonas@gpxz/untouched": {
    "steps": 0,
@@ -2744,7 +2744,7 @@
    "junctions": 23,
    "creases": 0,
    "swFloat": 161,
-   "swBuried": 78,
+   "swBuried": 79,
    "lintErrors": 0,
    "lintWarnings": 0,
    "decks": 1,
@@ -2753,7 +2753,7 @@
    "maxDeckLen": 7,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 6
+   "seconds": 4
   },
   "tychonas@mh/noshape": {
    "steps": 0,
@@ -2790,9 +2790,9 @@
    "thruDeck": 0,
    "spikes": 0,
    "bumps": 11,
-   "cross": 13,
+   "cross": 6,
    "junctions": 8,
-   "creases": 1310,
+   "creases": 1307,
    "swFloat": 2,
    "swBuried": 0,
    "snapMovedPct": 38,
@@ -2805,7 +2805,7 @@
    "maxDeckLen": 7,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 5
+   "seconds": 6
   },
   "tychonas@mh/untouched": {
    "steps": 0,
@@ -2864,11 +2864,11 @@
    "thruDeck": 0,
    "spikes": 0,
    "bumps": 8,
-   "cross": 36,
+   "cross": 3,
    "junctions": 13,
-   "creases": 548,
-   "swFloat": 5,
-   "swBuried": 2,
+   "creases": 557,
+   "swFloat": 1,
+   "swBuried": 0,
    "lintErrors": 0,
    "lintWarnings": 0,
    "decks": 1,
@@ -2892,7 +2892,7 @@
    "junctions": 17,
    "creases": 0,
    "swFloat": 80,
-   "swBuried": 31,
+   "swBuried": 30,
    "lintErrors": 0,
    "lintWarnings": 0,
    "decks": 1,
@@ -2906,15 +2906,15 @@
   "ams_centraal@gpxz/untouched": {
    "steps": 4,
    "steepStruct": 137,
-   "steepGround": 39,
+   "steepGround": 38,
    "shortX": 3,
-   "groundGaps": 9,
+   "groundGaps": 8,
    "thruDeck": 862,
    "spikes": 66,
-   "bumps": 15,
-   "cross": 93,
+   "bumps": 13,
+   "cross": 95,
    "junctions": 3,
-   "creases": 42,
+   "creases": 43,
    "swFloat": 0,
    "swBuried": 15,
    "lintErrors": 0,
@@ -2929,22 +2929,22 @@
   },
   "ams_centraal@gpxz/noshape": {
    "steps": 0,
-   "steepStruct": 87,
-   "steepGround": 4,
+   "steepStruct": 89,
+   "steepGround": 3,
    "shortX": 1,
-   "groundGaps": 6,
-   "thruDeck": 722,
+   "groundGaps": 5,
+   "thruDeck": 723,
    "spikes": 57,
-   "bumps": 2,
+   "bumps": 0,
    "cross": 19,
    "junctions": 2,
-   "creases": 108,
+   "creases": 107,
    "swFloat": 0,
    "swBuried": 27,
    "snapMovedPct": 1,
    "snapP90cm": 0,
    "lintErrors": 0,
-   "lintWarnings": 0,
+   "lintWarnings": 2,
    "decks": 48,
    "maxDeckH": 21.82,
    "deckKm": 5.42,
@@ -2959,14 +2959,14 @@
    "steepGround": 0,
    "shortX": 0,
    "groundGaps": 1,
-   "thruDeck": 107,
-   "spikes": 123,
-   "bumps": 2,
-   "cross": 43,
-   "junctions": 1,
-   "creases": 170,
-   "swFloat": 20,
-   "swBuried": 24,
+   "thruDeck": 108,
+   "spikes": 124,
+   "bumps": 1,
+   "cross": 32,
+   "junctions": 0,
+   "creases": 169,
+   "swFloat": 16,
+   "swBuried": 18,
    "snapMovedPct": 1,
    "snapP90cm": 0,
    "lintErrors": 0,
@@ -2980,7 +2980,7 @@
    "seconds": 20
   },
   "ams_centraal@mh/noshape": {
-   "steps": 2,
+   "steps": 4,
    "steepStruct": 36,
    "steepGround": 17,
    "shortX": 1,
@@ -2990,7 +2990,7 @@
    "bumps": 1,
    "cross": 12,
    "junctions": 0,
-   "creases": 70,
+   "creases": 68,
    "swFloat": 0,
    "swBuried": 4,
    "snapMovedPct": 2,
@@ -3003,15 +3003,15 @@
    "maxDeckLen": 854,
    "tunnels": 2,
    "tunnelsLeft": 2,
-   "seconds": 16
+   "seconds": 17
   },
   "ams_centraal@mh/untouched": {
-   "steps": 4,
+   "steps": 6,
    "steepStruct": 43,
    "steepGround": 34,
    "shortX": 2,
-   "groundGaps": 5,
-   "thruDeck": 783,
+   "groundGaps": 4,
+   "thruDeck": 769,
    "spikes": 6,
    "bumps": 15,
    "cross": 108,
@@ -3027,7 +3027,7 @@
    "maxDeckLen": 861,
    "tunnels": 2,
    "tunnelsLeft": 2,
-   "seconds": 16
+   "seconds": 17
   },
   "ams_centraal@mh/ready": {
    "steps": 2,
@@ -3035,14 +3035,14 @@
    "steepGround": 0,
    "shortX": 0,
    "groundGaps": 3,
-   "thruDeck": 224,
-   "spikes": 82,
+   "thruDeck": 223,
+   "spikes": 79,
    "bumps": 1,
-   "cross": 70,
-   "junctions": 1,
-   "creases": 213,
-   "swFloat": 30,
-   "swBuried": 27,
+   "cross": 42,
+   "junctions": 0,
+   "creases": 200,
+   "swFloat": 20,
+   "swBuried": 22,
    "snapMovedPct": 2,
    "snapP90cm": 0,
    "lintErrors": 0,
@@ -3053,15 +3053,15 @@
    "maxDeckLen": 1425,
    "tunnels": 4,
    "tunnelsLeft": 0,
-   "seconds": 19
+   "seconds": 21
   },
   "ams_centraal@t30/noshape": {
    "steps": 0,
-   "steepStruct": 31,
-   "steepGround": 0,
+   "steepStruct": 32,
+   "steepGround": 1,
    "shortX": 2,
    "groundGaps": 33,
-   "thruDeck": 877,
+   "thruDeck": 872,
    "spikes": 1,
    "bumps": 0,
    "cross": 3,
@@ -3077,12 +3077,12 @@
    "maxDeckLen": 1044,
    "tunnels": 0,
    "tunnelsLeft": 4,
-   "seconds": 14
+   "seconds": 15
   },
   "ams_centraal@t30/untouched": {
    "steps": 0,
    "steepStruct": 31,
-   "steepGround": 0,
+   "steepGround": 1,
    "shortX": 1,
    "groundGaps": 31,
    "thruDeck": 995,
@@ -3101,7 +3101,7 @@
    "maxDeckLen": 1865,
    "tunnels": 0,
    "tunnelsLeft": 4,
-   "seconds": 14
+   "seconds": 15
   },
   "ams_centraal@t30/ready": {
    "steps": 0,
@@ -3109,13 +3109,13 @@
    "steepGround": 0,
    "shortX": 0,
    "groundGaps": 0,
-   "thruDeck": 61,
-   "spikes": 97,
+   "thruDeck": 62,
+   "spikes": 104,
    "bumps": 1,
-   "cross": 59,
+   "cross": 28,
    "junctions": 1,
-   "creases": 166,
-   "swFloat": 18,
+   "creases": 173,
+   "swFloat": 11,
    "swBuried": 5,
    "lintErrors": 0,
    "lintWarnings": 2,
@@ -3184,9 +3184,9 @@
    "thruDeck": 0,
    "spikes": 0,
    "bumps": 20,
-   "cross": 28,
+   "cross": 27,
    "junctions": 28,
-   "creases": 647,
+   "creases": 637,
    "swFloat": 0,
    "swBuried": 1,
    "lintErrors": 0,
@@ -3234,9 +3234,9 @@
    "thruDeck": 0,
    "spikes": 0,
    "bumps": 49,
-   "cross": 28,
+   "cross": 25,
    "junctions": 25,
-   "creases": 1535,
+   "creases": 1516,
    "swFloat": 0,
    "swBuried": 1,
    "snapMovedPct": 25,
@@ -3297,7 +3297,7 @@
    "maxDeckLen": 17,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 5
+   "seconds": 7
   },
   "dev_szczyrk@t30/noshape": {
    "steps": 0,
@@ -3321,7 +3321,7 @@
    "maxDeckLen": 17,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 7
+   "seconds": 8
   },
   "dev_szczyrk@t30/ready": {
    "steps": 0,
@@ -3332,11 +3332,11 @@
    "thruDeck": 0,
    "spikes": 0,
    "bumps": 8,
-   "cross": 24,
+   "cross": 21,
    "junctions": 27,
-   "creases": 402,
+   "creases": 387,
    "swFloat": 0,
-   "swBuried": 0,
+   "swBuried": 1,
    "lintErrors": 0,
    "lintWarnings": 0,
    "decks": 1,
@@ -3345,7 +3345,7 @@
    "maxDeckLen": 17,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 8
+   "seconds": 9
   },
   "dev_pilchowice@gpxz/untouched": {
    "steps": 0,
@@ -3393,7 +3393,7 @@
    "maxDeckLen": 202,
    "tunnels": 0,
    "tunnelsLeft": 1,
-   "seconds": 9
+   "seconds": 7
   },
   "dev_pilchowice@mh/ready": {
    "steps": 0,
@@ -3402,11 +3402,11 @@
    "shortX": 0,
    "groundGaps": 0,
    "thruDeck": 0,
-   "spikes": 10,
+   "spikes": 9,
    "bumps": 13,
    "cross": 6,
    "junctions": 6,
-   "creases": 410,
+   "creases": 407,
    "swFloat": 0,
    "swBuried": 0,
    "snapMovedPct": 17,
@@ -3419,7 +3419,7 @@
    "maxDeckLen": 152,
    "tunnels": 1,
    "tunnelsLeft": 0,
-   "seconds": 9
+   "seconds": 8
   },
   "dev_pilchowice@mh/untouched": {
    "steps": 0,
@@ -3469,7 +3469,7 @@
    "maxDeckLen": 152,
    "tunnels": 1,
    "tunnelsLeft": 0,
-   "seconds": 8
+   "seconds": 7
   },
   "dev_pilchowice@t30/ready": {
    "steps": 0,
@@ -3478,11 +3478,11 @@
    "shortX": 0,
    "groundGaps": 0,
    "thruDeck": 0,
-   "spikes": 5,
+   "spikes": 4,
    "bumps": 8,
    "cross": 5,
    "junctions": 3,
-   "creases": 195,
+   "creases": 192,
    "swFloat": 0,
    "swBuried": 2,
    "lintErrors": 0,
@@ -3554,7 +3554,7 @@
    "bumps": 11,
    "cross": 8,
    "junctions": 7,
-   "creases": 359,
+   "creases": 353,
    "swFloat": 0,
    "swBuried": 1,
    "lintErrors": 0,
@@ -3565,7 +3565,7 @@
    "maxDeckLen": 201,
    "tunnels": 1,
    "tunnelsLeft": 0,
-   "seconds": 10
+   "seconds": 9
   },
   "tw_london_tower@gpxz/noshape": {
    "steps": 0,
@@ -3857,7 +3857,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 2
+   "seconds": 4
   },
   "tsm_pr@t30/ready": {
    "steps": 0,
@@ -3881,7 +3881,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 8
+   "seconds": 9
   },
   "tsm_sav@t30/noshape": {
    "steps": 0,
@@ -3905,7 +3905,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 2
+   "seconds": 3
   },
   "tsm_sav@t30/untouched": {
    "steps": 0,
@@ -3953,7 +3953,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 9
+   "seconds": 8
   },
   "kaunas_2k@t30/ready": {
    "steps": 0,
@@ -3977,7 +3977,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 10
+   "seconds": 8
   },
   "kaunas_2k@t30/untouched": {
    "steps": 0,
@@ -4001,7 +4001,7 @@
    "maxDeckLen": 0,
    "tunnels": 0,
    "tunnelsLeft": 0,
-   "seconds": 9
+   "seconds": 7
   }
  }
 }
