@@ -30,7 +30,7 @@
  */
 import { box as detailBox, streetIndex, passageOpenings, passageCrossings, passageInside, parapet, stringCourse, shopfronts, entrance, garageDoors, hotelCanopy, hangingSign, CANOPY_COLOURS, PUB_SIGN_COLOURS, PUB_FASCIAS, chimney, roofPlant, churchTower, mosque, silo, naveRect, PARAPET, BATTLEMENTS, battlements, salientCorners, sentryBox, cornerTower, fortGate, castleCorners, mappedTower } from './buildingDetails.js';
 import { roofParts } from './roofParts.js';
-import { skeletonRoof } from './roofSkeleton.js';
+import { skeletonRoof, gableEnds } from './roofSkeleton.js';
 import * as THREE from 'three';
 import { buildingUse, businessTagsByBuilding, isHistoricBuilding } from './buildingUses.js';
 import { planFountains, buildFountain, FOUNTAIN_MATERIAL_STAGES } from './fountains.js';
@@ -67,7 +67,7 @@ const legacy = (dir, base, roughness) => ({
   roughnessFactor: roughness,
 });
 
-import { applyTexturePack, isPackKey, packIdOf, packMaterialName } from './buildingTexturePack.js';
+import { applyTexturePack, isPackKey, packIdOf, packKey, packMaterialName, WINDOW_SHEET_ID } from './buildingTexturePack.js';
 
 export const BUILDING_MATERIALS = {
   facade: 'mapng_bld_facade',
@@ -389,6 +389,8 @@ function houseLook(style, r) {
     paired: r('winPair') < PAIRED_WINDOWS_SHARE,
     shutterTint: r('shutters') < (habits.shutters ?? 0.1) ? pick(habits.shutterColours || DARK_SHUTTERS, r('shutterTint')) : null,
     trimTint: pickShare(TRIM_COLOURS, r('trim')),
+    // (with the texture pack's window sheet: the house's window style, a picture window, lower windows upstairs)
+    winStyle: pickShare(SHEET_STYLE_SHARES, r('winStyle')), picture: r('winPicture') < PICTURE_WINDOW_SHARE, smallUpper: r('winUpper') < SMALL_UPPER_SHARE,
   };
 }
 
@@ -1088,42 +1090,78 @@ function bandFloor(m, mat, band, a, b, z0, z1, col, seed, edge, floor) {
   }
 }
 
-function houseWindows(m, a, b, base, floors, floorH, zTop, winUv = WIN_UV, look = null) {
+// The texture pack's window sheet (services/buildingTexturePack.js; scripts/build-building-texture-pack.py gen_windows):
+// a window's own size by style [width, height] where it differs from the house's, and how often a house takes a style.
+const SHEET_STYLE_SIZES = { casement: [1.2, 1.3], cottage: [1.0, 1.2], transom: [1.15, 1.75], picture: [1.9, 1.4] };
+const SHEET_STYLE_SHARES = [['sash1', 3], ['sash2', 2.5], ['sash6', 2.5], ['casement', 2], ['transom', 1], ['cottage', 1.5]];
+const LIT_ROOMS_SHARE = 0.55;         // in a house with its lights on, the rooms that are lit (the rest dark)
+const PICTURE_WINDOW_SHARE = 0.3;    // houses with one wide picture window on the ground floor of each long wall
+const SMALL_UPPER_SHARE = 0.35;      // houses whose upper windows are lower than the ground floor's
+const WINDOW_HEAD_M = WIN_SILL + WIN_H;   // window heads line up at this height above the floor, whatever the window's height
+
+/**
+ * A house's windows along one wall. `winUv`: the game sheet's cut-out (lit or dark). `sheet` (with the texture pack):
+ * { mat, cells: { cols, rows, styles }, lit }: each window a cell of MapNG's window sheet in the house's style, a wide
+ * picture window on the ground floor of some, lower windows upstairs on some, louvred shutters in the house's colour.
+ */
+function houseWindows(m, a, b, base, floors, floorH, zTop, winUv = WIN_UV, look = null, sheet = null) {
   const L = fastHypot(b[0] - a[0], b[1] - a[1]);
-  const bay = look?.bay || HOUSE_BAY_M; const W = look?.winW || WIN_W; const H = look?.winH || WIN_H;
+  const bay = look?.bay || HOUSE_BAY_M;
+  const style = sheet ? (look?.winStyle || 'sash1') : null;
+  const [sw, sh] = (style && SHEET_STYLE_SIZES[style]) || [];
+  const W = sw || look?.winW || WIN_W; const H0 = sh || look?.winH || WIN_H;
   const nb = Math.floor(L / bay);
   if (nb < 1 || L < 2) return;
   const dx = (b[0] - a[0]) / L; const dy = (b[1] - a[1]) / L;
   const ox = dy * WIN_OUT_M; const oy = -dx * WIN_OUT_M;      // outward (ring is counter-clockwise)
-  const [u0, u1, v0, v1] = winUv;
   const white = [1, 1, 1];
+  // one cell of the sheet: [u0, u1, v0 (foot), v1 (head)], a hair inside the cell (no bleed from its neighbour)
+  const cell = (name, lit) => {
+    const { cols, rows, styles } = sheet.cells; const k = Math.max(0, styles.indexOf(name));
+    const c = k % cols; const r = Math.floor(k / cols) + (lit ? rows / 2 : 0); const e = 0.002;
+    return [c / cols + e, (c + 1) / cols - e, 1 - (r + 1) / rows + e, 1 - r / rows - e];
+  };
   // (two windows side by side where the bay has room for them; shutters only on single windows with room either side)
   const paired = !!look?.paired && L / nb >= 2 * W + 0.9;
   const shutterW = W * SHUTTER_W_SHARE;
   const shutters = look?.shutterTint && !paired && L / nb >= W + 2 * shutterW + 0.5 ? look.shutterTint : null;
-  const pane = (cx, cy, zf, w) => {
+  const pane = (cx, cy, zf, w, h, uv) => {
+    const [u0, u1, v0, v1] = uv;
     const p = [cx - dx * w / 2, cy - dy * w / 2]; const q = [cx + dx * w / 2, cy + dy * w / 2];
-    m.quad('facade', [p[0], p[1], zf], [q[0], q[1], zf], [q[0], q[1], zf + H], [p[0], p[1], zf + H], [u0, v0], [u1, v0], [u1, v1], [u0, v1], white);
+    m.quad(sheet ? sheet.mat : 'facade', [p[0], p[1], zf], [q[0], q[1], zf], [q[0], q[1], zf + h], [p[0], p[1], zf + h], [u0, v0], [u1, v0], [u1, v1], [u0, v1], white);
   };
-  // a shutter: a painted board beside the window, its top and foot inside the window's frame
-  const board = (cx, cy, zf) => {
+  // a shutter beside the window, its top and foot inside the window's frame: a louvred leaf of the sheet in the
+  // house's shutter colour, or without the pack a painted board
+  const board = (cx, cy, zf, h) => {
     const p = [cx - dx * shutterW / 2, cy - dy * shutterW / 2]; const q = [cx + dx * shutterW / 2, cy + dy * shutterW / 2];
-    const z0 = zf + 0.1; const z1 = zf + H - 0.04;
+    const z0 = zf + (sheet ? 0 : 0.1); const z1 = zf + h - (sheet ? 0 : 0.04);
+    if (sheet) { const [u0, u1, v0, v1] = cell('louvre', false); m.quad(sheet.mat, [p[0], p[1], z0], [q[0], q[1], z0], [q[0], q[1], z1], [p[0], p[1], z1], [u0, v0], [u1, v0], [u1, v1], [u0, v1], shutters); return; }
     m.quad('stucco', [p[0], p[1], z0], [q[0], q[1], z0], [q[0], q[1], z1], [p[0], p[1], z1], [0, 0], [shutterW / SIDING_UV_M, 0], [shutterW / SIDING_UV_M, (z1 - z0) / SIDING_UV_M], [0, (z1 - z0) / SIDING_UV_M], shutters);
   };
+  // (in a lit house some rooms are lit and some dark, window by window)
+  const litHere = (f, k) => !!sheet.lit && (!sheet.litAt || sheet.litAt(f, k));
+  const uvLit = sheet ? cell(style, true) : winUv; const uvDark = sheet ? cell(style, false) : winUv;
+  // (the picture window: where the wall has two bays or more and the bay has the room)
+  const pictureW = sheet && look?.picture && !paired && nb >= 2 ? Math.min(SHEET_STYLE_SIZES.picture[0], L / nb - 0.7) : 0;
   for (let f = 0; f < floors; f++) {
-    const zf = base + f * floorH + WIN_SILL;
+    const H = f > 0 && sheet && look?.smallUpper ? H0 * 0.84 : H0;
+    // (heads line up: a lower window sits higher off the floor)
+    const zf = base + f * floorH + (sheet ? Math.max(WIN_SILL, WINDOW_HEAD_M - H) : WIN_SILL);
     if (zf + H > zTop - 0.2) continue;
     for (let k = 0; k < nb; k++) {
       if (f === 0 && nb % 2 === 1 && k === (nb - 1) / 2) continue;   // where a front door would be
       const t = (k + 0.5) / nb;
       const cx = a[0] + (b[0] - a[0]) * t + ox; const cy = a[1] + (b[1] - a[1]) * t + oy;
-      if (paired) {
+      if (f === 0 && k === 0 && pictureW >= 1.4) {
+        const ph = SHEET_STYLE_SIZES.picture[1];
+        pane(cx, cy, base + WINDOW_HEAD_M - ph, pictureW, ph, cell('picture', litHere(f, k)));
+      } else if (paired) {
         const off = (W + 0.12) / 2;
-        pane(cx - dx * off, cy - dy * off, zf, W); pane(cx + dx * off, cy + dy * off, zf, W);
+        const uv = sheet && litHere(f, k) ? uvLit : uvDark;
+        pane(cx - dx * off, cy - dy * off, zf, W, H, uv); pane(cx + dx * off, cy + dy * off, zf, W, H, uv);
       } else {
-        pane(cx, cy, zf, W);
-        if (shutters) { const off = (W + shutterW) / 2 + 0.02; board(cx - dx * off, cy - dy * off, zf); board(cx + dx * off, cy + dy * off, zf); }
+        pane(cx, cy, zf, W, H, sheet && litHere(f, k) ? uvLit : uvDark);
+        if (shutters) { const off = (W + shutterW) / 2 + 0.02; board(cx - dx * off, cy - dy * off, zf, H); board(cx + dx * off, cy + dy * off, zf, H); }
       }
     }
   }
@@ -1151,7 +1189,7 @@ const SKELETON_MAX_AREA_WORSHIP_M2 = 4000; const SKELETON_MAX_PITCH_DEG = 38;
  * A hipped roof from a footprint's straight skeleton (services/roofSkeleton.js): each wall's face rises from the
  * eaves at the roof's angle. No overhang: the faces start on the walls.
  */
-function skeletonRoofMesh(m, skel, z, pitchDeg, mat, col) {
+function skeletonRoofMesh(m, skel, z, pitchDeg, mat, col, wallMat = null, wallCol = null) {
   const t = Math.tan((pitchDeg * Math.PI) / 180); const along = 1 / Math.cos((pitchDeg * Math.PI) / 180);
   const uvM = roofUvM(mat);
   for (const face of skel.faces) {
@@ -1159,6 +1197,12 @@ function skeletonRoofMesh(m, skel, z, pitchDeg, mat, col) {
     const ex = (e1[0] - e0[0]) / len; const ey = (e1[1] - e0[1]) / len;
     // (the texture's rows run along the wall, its courses up the slope)
     const uv = (p) => [((p[0] - e0[0]) * ex + (p[1] - e0[1]) * ey) / uvM, (p[2] * along) / uvM];
+    if (face.gable) {
+      // (a gabled end, roofSkeleton.js gableEnds: an upright triangle of wall over the end wall, facing out)
+      const [a, b, c] = face.pts; const wm = wallMat || 'stucco'; const wu = wallUvM(wm); const h = c[2] * t;
+      m.tri(wm, [a[0], a[1], z], [b[0], b[1], z], [c[0], c[1], z + h], [0, z / wu], [len / wu, z / wu], [len / 2 / wu, (z + h) / wu], wallCol || [1, 1, 1]);
+      continue;
+    }
     const tris = THREE.ShapeUtils.triangulateShape(face.pts.map((p) => new THREE.Vector2(p[0], p[1])), []);
     for (const [i, j, k] of tris) {
       let a = face.pts[i]; let b = face.pts[j]; let c = face.pts[k];
@@ -1962,6 +2006,8 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
         if (again.roof !== 'flat') {
           parts = probe && (again.kind !== 'block' || isWorship) ? roofParts(ring, box, again.pitch) : null;
           skel = parts ? null : (sk || (area <= skelMax ? skeletonRoof(ring, holes) : null));
+          // (a church's nave and transepts end in gables, its apse keeps its facets)
+          if (skel && isWorship) skel = gableEnds(skel);
           if (parts || skel) plan = again;
         }
       }
@@ -1980,6 +2026,9 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
     if (onDam) stats.onDams = (stats.onDams || 0) + 1;
     bump(stats.heightSource, plan.heightSource);
 
+    // (the pack's window sheet, counted among the sets this level uses once a house has windows)
+    const windowSheet = packSets?.[WINDOW_SHEET_ID]?.cells && plan.windows ? { mat: packKey(WINDOW_SHEET_ID), cells: packSets[WINDOW_SHEET_ID].cells } : null;
+    if (windowSheet) { stats.packSets = stats.packSets || {}; stats.packSets[WINDOW_SHEET_ID] = (stats.packSets[WINDOW_SHEET_ID] || 0) + 1; }
     const base = zMax;
     // the walls reach down past the lowest ground: on a slope a skirt, so no
     // corner floats over the falling street
@@ -2025,7 +2074,7 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
         const wallFrom = open ? zOpen : shop ? base + plan.floorH : base;
         wallStrip(builder, plan.wall, a, b, wallFrom, eave, plan.wallTint);
         const lit = hash01(seed, 'lit') < (plan.use === 'hotel' || plan.use === 'motel' ? HOTEL_LIT_SHARE : HOUSE_LIT_SHARE);
-        if (plan.windows && !open) houseWindows(detailB, a, b, shop ? base + plan.floorH : base, shop ? plan.floors - 1 : plan.floors, plan.floorH, eave, lit ? WIN_UV : WIN_UV_DARK, plan.look);
+        if (plan.windows && !open) houseWindows(detailB, a, b, shop ? base + plan.floorH : base, shop ? plan.floors - 1 : plan.floors, plan.floorH, eave, lit ? WIN_UV : WIN_UV_DARK, plan.look, windowSheet ? { ...windowSheet, lit, litAt: (f, k) => hash01(seed, 'winLit', i, f, k) < LIT_ROOMS_SHARE } : null);
       }
     };
     for (let i = 0; i < ring.length; i++) {
@@ -2090,7 +2139,8 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
         stats.details.multiRoofs = (stats.details.multiRoofs || 0) + 1;
       } else if (skel) {
         // (no steeper than 38 degrees: every wall carries a slope, and a wide hall at a church's 45 stood too tall)
-        skeletonRoofMesh(builder, skel, eave, Math.min(plan.pitch, SKELETON_MAX_PITCH_DEG), plan.roofMat, plan.roofTint);
+        skeletonRoofMesh(builder, skel, eave, Math.min(plan.pitch, SKELETON_MAX_PITCH_DEG), plan.roofMat, plan.roofTint, wallMat, plan.wallTint);
+        if (skel.gables) stats.details.skeletonGables = (stats.details.skeletonGables || 0) + skel.gables;
         stats.details.skeletonRoofs = (stats.details.skeletonRoofs || 0) + 1;
       } else pitchedRoof(builder, box, eave, plan, wallMat, wallUvM(wallMat), detailB);
     }

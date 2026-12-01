@@ -69,3 +69,40 @@ export function skeletonRoof(ring, holes = []) {
   if (maxD > Math.sqrt(footprint)) return null;
   return { faces, maxD };
 }
+
+/**
+ * A skeleton roof with gabled ends: where an arm of the footprint ends square (its end wall's roof face is a triangle
+ * with its top over the wall's middle: a hip), the hip is stood up into a gable. The top point moves out over the
+ * wall, so the two slopes beside it run on to the wall's plane and the end face becomes an upright triangle, to be
+ * built as wall (`gable: true`, pts [wall start, wall end, top]). A nave or a transept ends so; a chamfered apse
+ * keeps its facets. Moving the top along the arm keeps its distance to both side walls, so every slope stays flat.
+ * `minLen`, `maxLen`: the end walls taken, in metres. Returns a new skeleton and `gables`, how many ends were stood up.
+ */
+export function gableEnds(skel, { minLen = 3, maxLen = 20 } = {}) {
+  if (!skel?.faces?.length) return skel;
+  const key = (p) => `${Math.round(p[0] * 1e4)},${Math.round(p[1] * 1e4)}`;
+  const moves = new Map(); const ends = new Set(); const claims = new Map(); const found = [];
+  skel.faces.forEach((face, fi) => {
+    if (face.pts.length !== 3) return;
+    const top = face.pts.filter((p) => p[2] > 1e-6); const foot = face.pts.filter((p) => p[2] <= 1e-6);
+    if (top.length !== 1 || foot.length !== 2) return;
+    const [a, b] = face.edge; const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (!(len >= minLen && len <= maxLen)) return;
+    const ex = (b[0] - a[0]) / len; const ey = (b[1] - a[1]) / len; const p = top[0];
+    const along = ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / len;
+    // (a square end: the top over the middle, as far in as half the wall is long)
+    if (Math.abs(along - 0.5) > 0.08 || Math.abs(p[2] - len / 2) > 0.12 * len) return;
+    const k = key(p); claims.set(k, (claims.get(k) || 0) + 1);
+    found.push([fi, k, [a[0] + ex * len * along, a[1] + ey * len * along, p[2]]]);
+  });
+  // (a top that ends two walls or more, a square tower's pyramid, stays where it is: hips)
+  for (const [fi, k, to] of found) if (claims.get(k) === 1) { moves.set(k, to); ends.add(fi); }
+  if (!ends.size) return { ...skel, gables: 0 };
+  const faces = skel.faces.map((face, fi) => {
+    const pts = face.pts.map((p) => moves.get(key(p)) || p);
+    if (!ends.has(fi)) return { ...face, pts };
+    const top = pts.find((p) => p[2] > 1e-6);
+    return { ...face, pts: [[face.edge[0][0], face.edge[0][1], 0], [face.edge[1][0], face.edge[1][1], 0], top], gable: true };
+  });
+  return { ...skel, faces, gables: ends.size };
+}

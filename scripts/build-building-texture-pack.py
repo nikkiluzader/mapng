@@ -39,8 +39,8 @@ SETS = {
     'Bricks097': ('wall', 'brick', 1.9, 'dark mixed red brick'),
     'Bricks042': ('wall', 'brick', 1.1, 'dark multi brick'),
     # walls: stone and render
-    'Bricks089': ('wall', 'stone', 2.0, 'rubble stone'),
-    'Bricks008': ('wall', 'stone', 2.0, 'dressed stone blocks'),
+    'Bricks089': ('wall', 'stone', 3.2, 'rubble stone'),
+    'Bricks008': ('wall', 'stone', 3.2, 'dressed stone blocks'),
     'Plaster001': ('wall', 'stucco', 2.5, 'smooth pale render (takes a tint)'),
     'Plaster003': ('wall', 'stucco', 2.5, 'rough pale render (takes a tint)'),
     # walls: timber
@@ -65,7 +65,91 @@ SETS = {
     'RoofingTiles013A': ('roof', 'dark', 3.0, 'dark flat tiles'),
     'ThatchedRoof001A': ('roof', 'thatch', 3.0, 'thatch'),
     'ThatchedRoof002A': ('roof', 'thatch', 3.0, 'pale thatch'),
+    # ── added 2026-11-30 (the user: "more would be even better ... more variety"). Metres None: counted from the
+    # picture (courses_of below: the rows of bricks, boards or tiles times a real row's height).
+    'Bricks005': ('wall', 'brick', None, 'red brick'),
+    'Bricks009': ('wall', 'brick', None, 'fine red brick'),
+    'Bricks012': ('wall', 'brick', None, 'red brick, dark foot'),
+    'Bricks017': ('wall', 'brick', None, 'pale red brick'),
+    'Bricks020': ('wall', 'brick', None, 'purple-red brick'),
+    'Bricks025': ('wall', 'brick', None, 'clean orange brick'),
+    'Bricks030': ('wall', 'brick', None, 'pale mixed brick'),
+    'Bricks031': ('wall', 'brick', None, 'red multi brick'),
+    'Bricks033': ('wall', 'brick', None, 'grey brick'),
+    'Bricks052': ('wall', 'brick', None, 'salmon brick'),
+    'Bricks054': ('wall', 'brick', None, 'brown mixed brick'),
+    'Bricks057': ('wall', 'brick', None, 'brown brick'),
+    'Bricks059': ('wall', 'brick', None, 'red brick, white joints'),
+    'Bricks061': ('wall', 'brick', None, 'grey painted brick'),
+    'Bricks073A': ('wall', 'brick', None, 'rustic red brick'),
+    'Bricks074': ('wall', 'brick', None, 'fine red brick, patched'),
+    'Bricks077': ('wall', 'brick', None, 'pink-red brick'),
+    'Bricks085': ('wall', 'brick', None, 'red brick, pale joints'),
+    'Bricks086': ('wall', 'brick', None, 'orange-red brick'),
+    'Bricks092': ('wall', 'brick', None, 'orange brick'),
+    'Bricks093': ('wall', 'brick', None, 'cream brick'),
+    'Bricks101': ('wall', 'brick', None, 'red-orange brick, clean'),
+    'Bricks104': ('wall', 'brick', None, 'red brick, wide white joints'),
+    'Bricks105': ('wall', 'brick', None, 'buff brick'),
+    'Bricks075A': ('wall', 'stone', 3.2, 'random rubble, pale'),
+    'Bricks076A': ('wall', 'stone', 3.2, 'coursed rough stone'),
+    'Bricks083': ('wall', 'stone', 3.2, 'thin-bedded limestone'),
+    'Bricks084': ('wall', 'stone', 3.2, 'pale coursed stone'),
+    'Bricks091': ('wall', 'stone', 3.2, 'sandstone blocks'),
+    'Bricks108A': ('wall', 'stone', 3.2, 'grey dressed blocks'),
+    'Bricks109A': ('wall', 'stone', 3.2, 'coursed sandstone'),
+    'Plaster002': ('wall', 'stucco', 2.5, 'smooth pale render (takes a tint)'),
+    'Plaster004': ('wall', 'stucco', 2.5, 'trowelled pale render (takes a tint)'),
+    'Plaster005': ('wall', 'stucco', 2.5, 'pale render, marked (takes a tint)'),
+    'Plaster006': ('wall', 'stucco', 2.5, 'pale render, worn (takes a tint)'),
+    'PaintedPlaster017': ('wall', 'stucco', 2.5, 'white roughcast (takes a tint)'),
+    'PaintedBricks004': ('wall', 'brick', None, 'white painted brick (takes a tint)'),
+    'WoodSiding001': ('wall', 'timber', None, 'dark brown boards'),
+    'WoodSiding002': ('wall', 'timber', None, 'red-brown boards'),
+    'WoodSiding003': ('wall', 'timber', None, 'olive-brown boards'),
+    'WoodSiding004': ('wall', 'timber', None, 'brown boards'),
+    'WoodSiding006': ('wall', 'timber', None, 'brown log boards'),
+    'WoodSiding008': ('wall', 'timber', None, 'dark boards'),
+    'WoodSiding010': ('wall', 'shingle', 1.8, 'weathered wood shingles, grey'),
+    'WoodSiding012': ('wall', 'shingle', 1.8, 'weathered wood shingles, dark'),
+    'RoofingTiles002': ('roof', 'slate', 2.0, 'grey slate, fish-scale'),
+    'RoofingTiles004': ('roof', 'slate', 2.0, 'grey slate, small'),
+    'RoofingTiles005': ('roof', 'slate', 2.0, 'grey-green slate'),
+    'RoofingTiles015B': ('roof', 'slate', 2.4, 'purple-grey slate, weathered'),
+    'RoofingTiles013B': ('roof', 'dark', 3.0, 'dark flat tiles, weathered'),
+    'RoofingTiles008': ('roof', 'clay', 2.4, 'dark clay pantiles'),
+    'RoofingTiles011B': ('roof', 'clay', 3.0, 'plain clay tiles, weathered'),
+    'RoofingTiles012A': ('roof', 'clay', 3.0, 'plain clay tiles, clean orange'),
+    'RoofingTiles014B': ('roof', 'clay', 3.0, 'clay tiles, weathered'),
+    'CorrugatedSteel002': ('roof', 'metal', 2.0, 'red corrugated sheet'),
+    'CorrugatedSteel004': ('roof', 'metal', 2.0, 'pale corrugated sheet (takes a tint)'),
+    'ThatchedRoof001B': ('roof', 'thatch', 3.0, 'dark thatch'),
+    'ThatchedRoof002B': ('roof', 'thatch', 3.0, 'mossy thatch'),
 }
+# How often a set is taken among its family's (1 where not named): MapNG's own pale patterns carry most houses, the
+# odd ones are rare.
+WEIGHT = {'Bricks083': 0.5, 'Bricks084': 0.5, 'Bricks091': 0.6, 'MapngClapboard': 8, 'MapngBoardBatten': 2, 'MapngShingle3Tab': 5, 'MapngShingleArch': 5, 'MapngStandingSeam': 4, 'RoofingTiles001': 0,
+          'RoofingTiles002': 0.4, 'RoofingTiles015A': 0.5, 'RoofingTiles015B': 0.5, 'RoofingTiles009': 0.6, 'RoofingTiles010': 0.6, 'Bricks061': 0.4, 'Bricks033': 0.5, 'Bricks104': 0.5,
+          'ThatchedRoof001B': 0.5, 'ThatchedRoof002B': 0.3}
+# A real row's height by family, for sets whose metres are counted from the picture.
+ROW_M = {'brick': 0.075, 'timber': 0.14, 'siding': 0.14}
+
+
+def courses_of(colour):
+    """The rows (of bricks, boards) up a tileable picture: the period of its horizontal joints, from the
+    autocorrelation of each row's vertical-edge strength. Returns a whole number of rows."""
+    import numpy as np
+    g = np.asarray(colour.convert('L').resize((512, 512), Image.LANCZOS), dtype=float)
+    prof = np.abs(np.roll(g, -1, axis=0) - g).mean(axis=1); prof = prof - prof.mean()
+    ac = np.fft.irfft(np.abs(np.fft.rfft(prof)) ** 2); ac = ac / ac[0]
+    lo, hi = 8, 128                                       # between 4 and 64 rows
+    # the shortest period that is a clear peak (a bond's pattern repeats every second row too: the tallest peak may
+    # be twice the row)
+    seg = ac[lo:hi]; top = seg.max()
+    peaks = [i for i in range(1, len(seg) - 1) if seg[i] >= seg[i - 1] and seg[i] >= seg[i + 1] and seg[i] >= 0.55 * top]
+    k = lo + (peaks[0] if peaks else int(np.argmax(seg)))
+    return max(1, round(512 / k))
+
 MAPS = [('Color', 'b.color', 'RGB'), ('NormalGL', 'nm.normal', 'RGB'), ('Roughness', 'r.data', 'L'), ('AmbientOcclusion', 'ao.data', 'L')]
 
 
@@ -147,12 +231,104 @@ def gen_standing_seam(n, seed):
     return 0.3 + 0.7 * seam, col, 0.35 + 0.1 * streak
 
 
+# ── MapNG's window sheet ─────────────────────────────────────────────────────────────────────────────────────────
+# Every house window used to be one cut-out of one game texture (the user, 2026-11-30: "almost every single window on
+# every single building looks almost exactly the same"). One sheet of 4 x 4 cells: the top two rows are the styles by
+# day, the bottom two the same styles lit from inside (the emissive map glows only there). A cell is one whole window
+# with its frame, stretched over the window's quad; the last style is a louvred shutter, pale, to take a tint.
+WINDOW_STYLES = ['sash1', 'sash2', 'sash6', 'casement', 'picture', 'transom', 'cottage', 'louvre']
+WINDOW_GRID = (4, 4)
+
+
+def gen_windows(n):
+    """The window sheet at n x n: {'Color', 'NormalGL', 'Roughness', 'Emissive'} as PIL images."""
+    import numpy as np
+    from PIL import ImageDraw, ImageFilter
+    S = 2; N = n * S; c = N // 4                       # drawn at twice the size, then reduced
+    col = Image.new('RGB', (N, N), (236, 234, 228)); hgt = Image.new('L', (N, N), 255); rough = Image.new('L', (N, N), 150); emi = Image.new('RGB', (N, N), (0, 0, 0))
+    dc, dh, dr, de = ImageDraw.Draw(col), ImageDraw.Draw(hgt), ImageDraw.Draw(rough), ImageDraw.Draw(emi)
+    rng = np.random.default_rng(31)
+    FRAME = (238, 236, 230); SHADOW = (150, 150, 148)
+
+    def glass(x0, y0, x1, y1, lit, curtain):
+        if x1 - x0 < 2 or y1 - y0 < 2: return
+        g = Image.new('RGB', (x1 - x0, y1 - y0)); gd = ImageDraw.Draw(g); H = y1 - y0
+        glow = Image.new('RGB', (x1 - x0, y1 - y0)); gl = ImageDraw.Draw(glow)
+        for yy in range(H):
+            t = yy / max(1, H - 1)
+            # by day: the sky's blue-grey up the pane, darker toward the sill (the room behind); lit: warm, brighter low
+            # by day: the sky's blue-grey up the pane, darker toward the sill (the room behind); the glow, for the
+            # emissive map alone: warm, brighter low (a lit window's own colour is the day's: at noon it is no lamp)
+            gd.line([(0, yy), (x1 - x0, yy)], fill=(int(96 - 44 * t), int(118 - 52 * t), int(140 - 58 * t)))
+            if lit: gl.line([(0, yy), (x1 - x0, yy)], fill=(int(255 - 20 * t), int(214 - 30 * t), int(150 - 40 * t)))
+        if curtain:                                    # a drawn curtain down one or both sides, or a blind's upper part
+            W = x1 - x0; cw = int(W * 0.24); tone = (232, 226, 212); warm = (255, 236, 196)
+            boxes = [[0, 0, W, int(H * 0.42)]] if curtain == 'blind' else [[0, 0, cw, H]] + ([[W - cw, 0, W, H]] if curtain == 'both' else [])
+            for bx in boxes:
+                gd.rectangle(bx, fill=tone)
+                if lit: gl.rectangle(bx, fill=warm)
+        col.paste(g, (x0, y0)); dh.rectangle([x0, y0, x1 - 1, y1 - 1], fill=70); dr.rectangle([x0, y0, x1 - 1, y1 - 1], fill=30)
+        if lit: emi.paste(glow, (x0, y0))
+        dc.line([(x0, y0), (x1, y0)], fill=SHADOW, width=max(2, c // 90)); dc.line([(x0, y0), (x0, y1)], fill=SHADOW, width=max(2, c // 110))   # the frame's shadow on the glass
+
+    def bars(x0, y0, x1, y1, nx, ny, w):
+        for i in range(1, nx):
+            x = x0 + (x1 - x0) * i // nx; dc.rectangle([x - w // 2, y0, x + w // 2, y1], fill=FRAME); dh.rectangle([x - w // 2, y0, x + w // 2, y1], fill=200); dr.rectangle([x - w // 2, y0, x + w // 2, y1], fill=150); de.rectangle([x - w // 2, y0, x + w // 2, y1], fill=(0, 0, 0))
+        for j in range(1, ny):
+            y = y0 + (y1 - y0) * j // ny; dc.rectangle([x0, y - w // 2, x1, y + w // 2], fill=FRAME); dh.rectangle([x0, y - w // 2, x1, y + w // 2], fill=200); dr.rectangle([x0, y - w // 2, x1, y + w // 2], fill=150); de.rectangle([x0, y - w // 2, x1, y + w // 2], fill=(0, 0, 0))
+
+    for k, style in enumerate(WINDOW_STYLES):
+        for lit in (False, True):
+            cx = (k % 4) * c; cy = (k // 4 + (2 if lit else 0)) * c
+            f = int(c * 0.085); x0, y0, x1, y1 = cx + f, cy + f, cx + c - f, cy + c - int(f * 1.5)     # the frame, a deeper sill
+            dc.rectangle([cx, cy + c - int(f * 0.55), cx + c, cy + c], fill=(200, 198, 192))         # the sill's shadowed lip
+            curtain = [None, 'left', 'both', 'blind', None, 'both', 'left', None][k] if not lit else [None, 'both', None, 'blind', 'both', None, 'left', None][k]
+            thin = max(3, c // 60); mid = max(5, c // 26)
+            if style == 'louvre':
+                dc.rectangle([cx, cy, cx + c, cy + c], fill=(226, 226, 226)); dh.rectangle([cx, cy, cx + c, cy + c], fill=150); dr.rectangle([cx, cy, cx + c, cy + c], fill=170)
+                fr = int(c * 0.09); nl = 22
+                for j in range(nl):
+                    ya = cy + fr + (c - 2 * fr) * j // nl; yb = cy + fr + (c - 2 * fr) * (j + 1) // nl
+                    dc.rectangle([cx + fr, ya, cx + c - fr, yb], fill=(214, 214, 214)); dc.rectangle([cx + fr, yb - max(2, (yb - ya) // 3), cx + c - fr, yb], fill=(140, 140, 140))
+                    for yy in range(ya, yb): dh.line([(cx + fr, yy), (cx + c - fr, yy)], fill=int(90 + 130 * (yy - ya) / max(1, yb - ya)))
+                mr = cy + c // 2; dc.rectangle([cx + fr, mr - fr // 2, cx + c - fr, mr + fr // 2], fill=(226, 226, 226)); dh.rectangle([cx + fr, mr - fr // 2, cx + c - fr, mr + fr // 2], fill=150)
+                continue
+            if style in ('sash1', 'sash2', 'sash6'):
+                ym = (y0 + y1) // 2
+                glass(x0, y0, x1, ym - mid // 2, lit, curtain if curtain == 'blind' else None); glass(x0, ym + mid // 2, x1, y1, lit, curtain if curtain != 'blind' else None)
+                dc.rectangle([x0, ym - mid // 2, x1, ym + mid // 2], fill=FRAME)                    # the meeting rail
+                nx = {'sash1': 1, 'sash2': 2, 'sash6': 3}[style]; ny = 2 if style == 'sash6' else 1
+                bars(x0, y0, x1, ym - mid // 2, nx, ny, thin); bars(x0, ym + mid // 2, x1, y1, nx, ny, thin)
+            elif style == 'casement':
+                glass(x0, y0, x1, y1, lit, curtain); bars(x0, y0, x1, y1, 2, 1, mid)
+            elif style == 'picture':
+                glass(x0, y0, x1, y1, lit, curtain)
+            elif style == 'transom':
+                yt = y0 + (y1 - y0) * 28 // 100
+                glass(x0, y0, x1, yt - mid // 2, lit, None); glass(x0, yt + mid // 2, x1, y1, lit, curtain)
+                dc.rectangle([x0, yt - mid // 2, x1, yt + mid // 2], fill=FRAME); bars(x0, yt + mid // 2, x1, y1, 2, 1, mid); bars(x0, y0, x1, yt - mid // 2, 2, 1, thin)
+            elif style == 'cottage':
+                glass(x0, y0, x1, y1, lit, curtain); bars(x0, y0, x1, y1, 2, 2, mid)
+    out = {}
+    red = lambda im: im.resize((n, n), Image.LANCZOS)
+    col = red(col); h = np.asarray(red(hgt.filter(ImageFilter.GaussianBlur(S * 1.2))), dtype=float) / 255
+    k = 3.0 * n / 512
+    dx = (np.roll(h, -1, axis=1) - np.roll(h, 1, axis=1)) * k; dy = (np.roll(h, 1, axis=0) - np.roll(h, -1, axis=0)) * k
+    nz = 1 / np.sqrt(dx * dx + dy * dy + 1)
+    normal = np.stack([(-dx * nz) * 0.5 + 0.5, (-dy * nz) * 0.5 + 0.5, nz * 0.5 + 0.5], axis=2)
+    out['Color'] = col; out['NormalGL'] = Image.fromarray((np.clip(normal, 0, 1) * 255).astype('uint8'), 'RGB')
+    out['Roughness'] = red(rough); out['Emissive'] = red(emi)
+    return out
+
+
 GENERATED = {
     'MapngClapboard': ('wall', 'siding', 1.76, 'pale lap siding (takes a tint)', lambda n: gen_clapboard(n, 11)),
     'MapngBoardBatten': ('wall', 'siding', 1.8, 'pale board and batten (takes a tint)', lambda n: gen_board_batten(n, 12)),
     'MapngShingle3Tab': ('roof', 'shingle', 2.44, 'asphalt shingles, three-tab, pale grey (takes a tint)', lambda n: gen_shingles(n, 13)),
     'MapngShingleArch': ('roof', 'shingle', 2.44, 'asphalt shingles, architectural, pale grey (takes a tint)', lambda n: gen_shingles(n, 14, True)),
     'MapngStandingSeam': ('roof', 'metal', 1.6, 'standing-seam metal, pale (takes a tint)', lambda n: gen_standing_seam(n, 15)),
+    # (the window sheet: whole pictures made by gen_windows, not a height field; a cell is one window)
+    'MapngWindows': ('window', 'house', 1.0, 'house windows: seven styles and a louvred shutter, by day and lit', None),
 }
 
 
@@ -179,7 +355,8 @@ def fetch(url):
 
 QUALITIES = {'1k': 1024, '2k': 2048}
 FORMATS = {'Color': ('b.color', 'BC7_UNORM_SRGB', ['-srgb']), 'NormalGL': ('nm.normal', 'BC5_UNORM', []),
-           'Roughness': ('r.data', 'BC4_UNORM', []), 'AmbientOcclusion': ('ao.data', 'BC4_UNORM', [])}
+           'Roughness': ('r.data', 'BC4_UNORM', []), 'AmbientOcclusion': ('ao.data', 'BC4_UNORM', []),
+           'Emissive': ('e.color', 'BC7_UNORM_SRGB', ['-srgb'])}
 
 
 def cook(texconv_dir, png_names, fmt, extra):
@@ -196,7 +373,8 @@ def main():
     args = [a for a in args if a not in opt.values()]
     out = args[0]; tc = opt['--texconv']; only = set(opt['--only'].split(',')) if '--only' in opt else None
     qualities = opt.get('--quality', '1k,2k').split(',')
-    redo = set(opt['--redo'].split(',')) if '--redo' in opt else set()   # sets built again though they are there
+    redo = set(opt['--redo'].split(',')) if '--redo' in opt else set()
+    if 'all' in redo: redo = set(SETS) | set(GENERATED)   # sets built again though they are there
     src_dir = os.path.join(out, '_src'); os.makedirs(src_dir, exist_ok=True)
     for d in ('in', 'out'): os.makedirs(os.path.join(tc, d), exist_ok=True)
     today = datetime.date.today().isoformat()
@@ -221,17 +399,24 @@ def main():
                         continue
                     images[src] = Image.open(io.BytesIO(z.read(n))).convert(mode)
                 mean = [round(v / 255, 3) for v in images['Color'].resize((1, 1), Image.BOX).getpixel((0, 0))]
+                rows = courses_of(images['Color']) if family in ROW_M else None
+                if metres is None:
+                    metres = round(rows * ROW_M[family], 2)
+                    # (a count outside what a 2K scan of a wall shows is a miscount: the usual size instead)
+                    if not 0.85 <= metres <= 2.4: metres = 1.3 if family == 'brick' else 1.8
                 meta = {'source': f'https://ambientcg.com/a/{sid}', 'author': 'ambientCG', 'licence': LICENCE, 'licenceUrl': LICENCE_URL}
             else:
                 kind, family, metres, note, _make = GENERATED[sid]
-                images, g = generated_images(sid, size); mean = [g, g, g]
+                rows = None
+                if sid == 'MapngWindows': images = gen_windows(size); mean = [0.5, 0.5, 0.5]
+                else: images, g = generated_images(sid, size); mean = [g, g, g]
                 meta = {'source': 'https://github.com/nikkiluzader/mapng/blob/main/scripts/build-building-texture-pack.py', 'author': 'MapNG (drawn by this script)',
                         'licence': 'MIT', 'licenceUrl': 'https://github.com/nikkiluzader/mapng/blob/main/LICENSE'}
             files = []
             for src, im in images.items():
                 suffix, fmt, extra = FORMATS[src]
                 # (as the game ships its own: roughness and ambient occlusion at half the colour's size)
-                n = size if src in ('Color', 'NormalGL') else size // 2
+                n = size if src in ('Color', 'NormalGL', 'Emissive') else size // 2
                 if im.size != (n, n): im = im.resize((n, n), Image.LANCZOS)
                 png = f'{sid}_{suffix}.png'; im.save(os.path.join(tc, 'in', png), 'PNG')
                 cook(tc, [png], fmt, extra)
@@ -239,10 +424,11 @@ def main():
                 open(os.path.join(qdir, dds), 'wb').write(b)
                 os.remove(os.path.join(tc, 'in', png)); os.remove(os.path.join(tc, 'out', dds))
                 files.append({'name': dds, 'material': png, 'map': src, 'px': n, 'size': len(b), 'sha256': hashlib.sha256(b).hexdigest()})
-            manifest['sets'][sid] = {'kind': kind, 'family': family, 'note': note, 'metresPerRepeat': metres, 'meanColour': mean, **meta, 'licenceChecked': today, 'files': files}
+            manifest['sets'][sid] = {'kind': kind, 'family': family, 'note': note, 'tint': 'takes a tint' in note, 'weight': WEIGHT.get(sid, 1), 'metresPerRepeat': metres, 'meanColour': mean, **meta, 'licenceChecked': today, 'files': files}
+            if sid == 'MapngWindows': manifest['sets'][sid]['cells'] = {'cols': WINDOW_GRID[0], 'rows': WINDOW_GRID[1], 'styles': WINDOW_STYLES}
             manifest['version'] = today; manifest['quality'] = q; manifest['px'] = size
             json.dump(manifest, open(mpath, 'w'), indent=1)
-            print(f'{q} {sid}: {len(files)} maps, {sum(f["size"] for f in files) / 1e6:.1f} MB', flush=True)
+            print(f'{q} {sid}: {len(files)} maps, {sum(f["size"] for f in files) / 1e6:.1f} MB, {metres} m a repeat' + (f' ({rows} rows counted)' if rows else ''), flush=True)
         total = sum(f['size'] for st in manifest['sets'].values() for f in st['files'])
         print(f'{q}: {len(manifest["sets"])} sets, {total / 1e6:.0f} MB in {qdir}', flush=True)
 

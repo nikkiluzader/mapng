@@ -37,3 +37,18 @@ test('nothing for a sliver, or a footprint with too many points', () => {
   const many = Array.from({ length: 90 }, (_, i) => [Math.cos(i / 90 * 2 * Math.PI) * 20, Math.sin(i / 90 * 2 * Math.PI) * 20]);
   assert.equal(skeletonRoof(many), null);
 });
+
+test('gabled ends: a rectangle\'s two hips stand up into gables, the slopes run on to the end walls', async () => {
+  const { gableEnds } = await import('../services/roofSkeleton.js');
+  const sk = skeletonRoof([[0, 0], [20, 0], [20, 8], [0, 8]]);
+  const g = gableEnds(sk);
+  assert.equal(g.gables, 2);
+  const ends = g.faces.filter((f) => f.gable);
+  for (const f of ends) { assert.equal(f.pts.length, 3); assert.ok(Math.abs(f.pts[2][2] - 4) < 1e-6); assert.ok(Math.abs(f.pts[2][1] - 4) < 1e-6); assert.ok(f.pts[2][0] < 1e-6 || Math.abs(f.pts[2][0] - 20) < 1e-6); }
+  // the two long slopes now cover the whole footprint between them
+  const area = (pts) => Math.abs(pts.reduce((s, p, i) => { const q = pts[(i + 1) % pts.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+  const slopes = g.faces.filter((f) => !f.gable).reduce((s, f) => s + area(f.pts), 0);
+  assert.ok(Math.abs(slopes - 160) < 1e-6, `slopes cover ${slopes}`);
+  // a square's pyramid (one top over four walls) keeps its hips
+  assert.equal(gableEnds(skeletonRoof([[0, 0], [8, 0], [8, 8], [0, 8]])).gables, 0);
+});
