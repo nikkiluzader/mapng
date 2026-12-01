@@ -723,7 +723,11 @@
       "buildingTextures_1k": "MapNG Custom 1k",
       "buildingTextures_2k": "MapNG Custom 2k",
       "buildingTexturesShort": "More kinds of walls, roofs, windows and paving.",
-      "buildingTexturesHint": "An extra set of textures that MapNG downloads once and keeps: bricks, renders, roofs, windows and paving. Each level carries a copy of the ones it uses, so the level is larger (a small town: about 300 MB more). Free textures from ambientCG (CC0) and patterns of MapNG's own."
+      "buildingTexturesHint": "An extra set of textures that MapNG downloads once and keeps: bricks, renders, roofs, windows and paving. Each level carries a copy of the ones it uses, so the level is larger (a small town: about 300 MB more). Free textures from ambientCG (CC0) and patterns of MapNG's own.",
+      "buildingTexturesGetting": "Downloading the textures… {pct} %",
+      "buildingTexturesKept": "Textures downloaded and kept.",
+      "buildingTexturesFailed": "The textures could not be downloaded. A level exported now uses the game's own.",
+      "buildingTexturesRetry": "Try again"
     },
     "weight": {
       "title": "How heavy is this level?",

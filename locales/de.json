@@ -718,7 +718,11 @@
       "buildingTextures_1k": "MapNG Custom 1k",
       "buildingTextures_2k": "MapNG Custom 2k",
       "buildingTexturesShort": "Mehr Arten von Wänden, Dächern, Fenstern und Pflaster.",
-      "buildingTexturesHint": "Ein zusätzlicher Satz Texturen, den MapNG einmal herunterlädt und behält: Ziegel, Putz, Dächer, Fenster und Pflaster. Jedes Level enthält eine Kopie der verwendeten Texturen und wird dadurch größer (eine Kleinstadt: etwa 300 MB mehr). Freie Texturen von ambientCG (CC0) und eigene Muster von MapNG."
+      "buildingTexturesHint": "Ein zusätzlicher Satz Texturen, den MapNG einmal herunterlädt und behält: Ziegel, Putz, Dächer, Fenster und Pflaster. Jedes Level enthält eine Kopie der verwendeten Texturen und wird dadurch größer (eine Kleinstadt: etwa 300 MB mehr). Freie Texturen von ambientCG (CC0) und eigene Muster von MapNG.",
+      "buildingTexturesGetting": "Texturen werden heruntergeladen… {pct} %",
+      "buildingTexturesKept": "Texturen heruntergeladen und gespeichert.",
+      "buildingTexturesFailed": "Die Texturen konnten nicht heruntergeladen werden. Ein jetzt exportiertes Level verwendet die des Spiels.",
+      "buildingTexturesRetry": "Erneut versuchen"
     },
     "weight": {
       "title": "Wie schwer ist dieses Level?",

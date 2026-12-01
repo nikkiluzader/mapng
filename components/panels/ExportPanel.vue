@@ -44,6 +44,11 @@
                 <option value="2k">{{ t('exportPanel.ui.buildingTextures_2k') }}</option>
               </select>
             </SettingRow>
+            <!-- the pack's download, said here: a failed one would otherwise leave the level on the game's textures unsaid -->
+            <p v-if="hasOsmData && beamNGBuildingTextures !== 'off' && texturePackLine" class="pl-4 text-caption leading-snug" :class="texturePackLine.failed ? 'text-amber-700 dark:text-amber-300' : 'text-gray-500 dark:text-gray-400'" data-testid="building-textures-status">
+              {{ texturePackLine.text }}
+              <button v-if="texturePackLine.failed" type="button" class="ml-1 underline" data-testid="building-textures-retry" @click="retryTexturePack">{{ t('exportPanel.ui.buildingTexturesRetry') }}</button>
+            </p>
             <SettingRow :label="t('exportPanel.baseTexture')">
               <select v-model="beamNGBaseTexture" :class="SELECT_XS" @change="handleBeamNGBaseTextureChange">
                 <option value="none">{{ t('exportPanel.none') }}</option>
@@ -751,7 +756,7 @@ import { createWGS84ToLocal } from '../../services/geoUtils';
 import { exportBeamNGLevel, EXPORT_STEP_GROUPS } from '../../services/exportBeamNGLevel';
 import { terrainMode, terrainShapingOptions, terrainGenerationOptions } from '../../composables/useTerrainMode.js';
 import { desktopApp, exportLevelOnDesktop, prefetchExportDataOnDesktop } from '../../services/platform/desktop.js';
-import { downloadExportData, ensureExportData, exportDataNeeds, exportDataState, onExportDataChange } from '../../services/exportData.js';
+import { downloadExportData, ensureExportData, exportDataNeeds, exportDataState, forgetExportData, onExportDataChange } from '../../services/exportData.js';
 import { withDownloadGuard } from '../../services/dataCache.js';
 import { pageStepCache } from '../../services/stepCache.js';
 import { openHotspotPrivacy, reportExport, useExportHotspots } from '../../composables/useExportHotspots.js';
@@ -1185,6 +1190,21 @@ const refreshExportDataStatus = () => {
   const td = props.terrainData ? toRaw(props.terrainData) : null;
   const st = td ? exportDataState(td, exportDataOptions.value) : null;
   exportDataStatus.value = st ? { ...st } : null;
+};
+// (the texture pack's part of the data step, for the line under its choice)
+const texturePackLine = computed(() => {
+  const st = exportDataStatus.value; if (!st || st.status === 'idle') return null;
+  if (st.status === 'running') return { text: t('exportPanel.ui.buildingTexturesGetting', { pct: Math.round((st.fraction || 0) * 100) }), failed: false };
+  const pack = st.result?.texturePack;
+  // (the step itself failed: another download's failure, said by the line under Surroundings)
+  if (st.status === 'failed') return null;
+  if (pack?.failed) return { text: t('exportPanel.ui.buildingTexturesFailed'), failed: true };
+  return pack ? { text: t('exportPanel.ui.buildingTexturesKept'), failed: false } : null;
+});
+const retryTexturePack = () => {
+  const td = props.terrainData ? toRaw(props.terrainData) : null; if (!td) return;
+  forgetExportData(td, exportDataOptions.value);
+  ensureExportData(td, exportDataOptions.value, { run: runExportData }).catch((err) => console.warn('[Export data] the retry failed:', err?.message || err));
 };
 const offExportData = onExportDataChange(refreshExportDataStatus);
 onUnmounted(offExportData);

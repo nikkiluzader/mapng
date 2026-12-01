@@ -205,5 +205,11 @@ export function ensureExportData(terrainData, options, { run = downloadExportDat
   return entry.promise;
 }
 
+/** Forget these options' data step, so the next ensureExportData runs it again (a retry after a download that failed inside it). */
+export function forgetExportData(terrainData, options) {
+  const needs = exportDataNeeds(terrainData, options);
+  if (needs && runs.get(needs.key)?.state.status !== 'running') { runs.delete(needs.key); emit(); }
+}
+
 /** Forget finished data steps (a new terrain). */
 export function resetExportData() { runs.clear(); backdropTilesOf.clear(); emit(); }

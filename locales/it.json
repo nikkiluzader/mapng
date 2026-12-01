@@ -718,7 +718,11 @@
       "buildingTextures_1k": "MapNG Custom 1k",
       "buildingTextures_2k": "MapNG Custom 2k",
       "buildingTexturesShort": "Più tipi di muri, tetti, finestre e pavimentazioni.",
-      "buildingTexturesHint": "Un insieme aggiuntivo di texture che MapNG scarica una volta e conserva: mattoni, intonaci, tetti, finestre e pavimentazioni. Ogni livello porta con sé una copia di quelle che usa, quindi è più grande (una cittadina: circa 300 MB in più). Texture libere di ambientCG (CC0) e motivi propri di MapNG."
+      "buildingTexturesHint": "Un insieme aggiuntivo di texture che MapNG scarica una volta e conserva: mattoni, intonaci, tetti, finestre e pavimentazioni. Ogni livello porta con sé una copia di quelle che usa, quindi è più grande (una cittadina: circa 300 MB in più). Texture libere di ambientCG (CC0) e motivi propri di MapNG.",
+      "buildingTexturesGetting": "Download delle texture… {pct} %",
+      "buildingTexturesKept": "Texture scaricate e conservate.",
+      "buildingTexturesFailed": "Non è stato possibile scaricare le texture. Un livello esportato ora usa quelle del gioco.",
+      "buildingTexturesRetry": "Riprova"
     },
     "weight": {
       "title": "Quanto è pesante questo livello?",

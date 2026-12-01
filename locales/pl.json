@@ -718,7 +718,11 @@
       "buildingTextures_1k": "MapNG Custom 1k",
       "buildingTextures_2k": "MapNG Custom 2k",
       "buildingTexturesShort": "Więcej rodzajów ścian, dachów, okien i nawierzchni.",
-      "buildingTexturesHint": "Dodatkowy zestaw tekstur, który MapNG pobiera raz i zachowuje: cegły, tynki, dachy, okna i nawierzchnie. Każdy poziom zawiera kopię używanych tekstur, więc jest większy (małe miasto: około 300 MB więcej). Wolne tekstury z ambientCG (CC0) i własne wzory MapNG."
+      "buildingTexturesHint": "Dodatkowy zestaw tekstur, który MapNG pobiera raz i zachowuje: cegły, tynki, dachy, okna i nawierzchnie. Każdy poziom zawiera kopię używanych tekstur, więc jest większy (małe miasto: około 300 MB więcej). Wolne tekstury z ambientCG (CC0) i własne wzory MapNG.",
+      "buildingTexturesGetting": "Pobieranie tekstur… {pct} %",
+      "buildingTexturesKept": "Tekstury pobrane i zachowane.",
+      "buildingTexturesFailed": "Nie udało się pobrać tekstur. Poziom wyeksportowany teraz użyje tekstur z gry.",
+      "buildingTexturesRetry": "Spróbuj ponownie"
     },
     "weight": {
       "title": "Jak ciężki jest ten poziom?",

@@ -718,7 +718,11 @@
       "buildingTextures_1k": "MapNG Custom 1k",
       "buildingTextures_2k": "MapNG Custom 2k",
       "buildingTexturesShort": "Más tipos de muros, tejados, ventanas y pavimentos.",
-      "buildingTexturesHint": "Un conjunto adicional de texturas que MapNG descarga una vez y conserva: ladrillos, revocos, tejados, ventanas y pavimentos. Cada nivel lleva una copia de las que usa, por lo que ocupa más (un pueblo pequeño: unos 300 MB más). Texturas libres de ambientCG (CC0) y patrones propios de MapNG."
+      "buildingTexturesHint": "Un conjunto adicional de texturas que MapNG descarga una vez y conserva: ladrillos, revocos, tejados, ventanas y pavimentos. Cada nivel lleva una copia de las que usa, por lo que ocupa más (un pueblo pequeño: unos 300 MB más). Texturas libres de ambientCG (CC0) y patrones propios de MapNG.",
+      "buildingTexturesGetting": "Descargando las texturas… {pct} %",
+      "buildingTexturesKept": "Texturas descargadas y guardadas.",
+      "buildingTexturesFailed": "No se pudieron descargar las texturas. Un nivel exportado ahora usa las del juego.",
+      "buildingTexturesRetry": "Reintentar"
     },
     "weight": {
       "title": "¿Cuánto pesa este nivel?",
