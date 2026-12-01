@@ -64,6 +64,8 @@ test('a wing hanging past the body\'s corner keeps its own rectangle: its roof i
   assert.ok(p && p.wings.length === 1);
   const w = p.wings[0];
   assert.ok(near(w.width * w.length, 42), `wing ${w.length} x ${w.width}: the 7 x 6 m it stands on, no more`);
+  assert.equal(w.joined, false);
+  const l = roofParts(L, orientedBox(L), 30); assert.equal(l.wings[0].joined, true);
 });
 
 test('an L whose smallest box lies askew to its walls is still read along its walls', () => {

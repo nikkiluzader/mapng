@@ -2011,9 +2011,9 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
         // (a lid at the eaves under them all: what no part covers, a bay or a porch slab, is closed)
         flatRoof(builder, ring, holes, eave, plan.roofMat, plan.roofTint);
         pitchedRoof(builder, parts.main, eave, plan, wallMat, SIDING_UV_M, detailB);
-        // (a wing's roof is gabled at its outer end whatever the main roof is: a hip there would leave the wing's
-        // inner end short of the main roof)
-        for (const w of parts.wings) pitchedRoof(builder, w, eave, { ...plan, roof: 'gabled', pitch: w.pitch }, wallMat, SIDING_UV_M, detailB);
+        // (a wing's roof is gabled at its outer end whatever the main roof is, its inner end under the main roof; a
+        // wing that does not run in is hipped: its inner gable would stand as a bare wall over the main eaves)
+        for (const w of parts.wings) pitchedRoof(builder, w, eave, { ...plan, roof: w.joined ? 'gabled' : 'hipped', pitch: w.pitch }, wallMat, SIDING_UV_M, detailB);
         stats.details.crossGables = (stats.details.crossGables || 0) + parts.wings.length;
         stats.details.multiRoofs = (stats.details.multiRoofs || 0) + 1;
       } else pitchedRoof(builder, box, eave, plan, wallMat, SIDING_UV_M, detailB);

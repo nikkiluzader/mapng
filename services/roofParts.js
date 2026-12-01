@@ -56,7 +56,8 @@ function largestRect(us, vs, ok) {
  * ring: [[x, y], ...] (the footprint, no closing point); box: its oriented box ({ cx, cy, ux, uy, length, width },
  * services/beamngBuildings.js orientedBox); pitch: the roof's angle in degrees.
  * Returns { main, wings, cover } where main and each wing are boxes for a pitched roof ({ cx, cy, ux, uy, length,
- * width, pitch }: the ridge runs along (ux, uy) over `length`, the roof spans `width`), or null when the footprint is
+ * width, pitch }: the ridge runs along (ux, uy) over `length`, the roof spans `width`; a wing also `joined`, whether
+ * its inner end runs in under the main roof), or null when the footprint is
  * not a few rectangles along its own walls.
  */
 export function roofParts(ring, box, pitch) {
@@ -127,7 +128,7 @@ function partsAlong(ring, cx, cy, ux, uy, pitch) {
   const eps = MERGE_M * 1.5;
   const wings = [];
   for (const w of wingRects) {
-    let { u0, u1, v0, v1 } = w; let alongU; let depth;
+    let { u0, u1, v0, v1 } = w; let alongU; let depth; let joined = false;
     const overlapsU = Math.min(u1, M.u1) - Math.max(u0, M.u0) > 0.5; const overlapsV = Math.min(v1, M.v1) - Math.max(v0, M.v0) > 0.5;
     // which side of the main body the wing stands on; its ridge runs away from that side, and its inner end goes in
     // as far as the main ridge (on a long side) or a little under the main roof (on an end)
@@ -139,12 +140,14 @@ function partsAlong(ring, cx, cy, ux, uy, pitch) {
       if (u0 >= M.u0 - eps && u1 <= M.u1 + eps) {
         const inTo = mainAlongU ? (M.v0 + M.v1) / 2 : (side === '+v' ? M.v1 - INTO_END_M : M.v0 + INTO_END_M);
         if (side === '+v') v0 = Math.min(v0, inTo); else v1 = Math.max(v1, inTo);
+        joined = true;
       }
     } else if (side === '+u' || side === '-u') {
       alongU = true; depth = u1 - u0;
       if (v0 >= M.v0 - eps && v1 <= M.v1 + eps) {
         const inTo = mainAlongU ? (side === '+u' ? M.u1 - INTO_END_M : M.u0 + INTO_END_M) : (M.u0 + M.u1) / 2;
         if (side === '+u') u0 = Math.min(u0, inTo); else u1 = Math.max(u1, inTo);
+        joined = true;
       }
     } else { alongU = u1 - u0 >= v1 - v0; depth = Math.max(u1 - u0, v1 - v0); }   // (on another wing: a roof of its own)
     if (depth < WING_MIN_DEPTH_M) continue;
@@ -152,7 +155,9 @@ function partsAlong(ring, cx, cy, ux, uy, pitch) {
     // (never higher than the main roof: a wide wing gets a flatter roof)
     const rise = Math.tan((pitch * Math.PI) / 180) * (span / 2);
     const p = rise > mainRise * 0.95 ? (Math.atan((mainRise * 0.95) / (span / 2)) * 180) / Math.PI : pitch;
-    wings.push(world(u0, u1, v0, v1, alongU, p));
+    // (joined: its inner end lies under the main roof. One that is not gets a hipped roof where it is built: a gable
+    // there would stand as a bare wall triangle over the main roof's eaves)
+    wings.push({ ...world(u0, u1, v0, v1, alongU, p), joined });
   }
   if (!wings.length) return null;
   return { main, wings, cover: covered / total };
