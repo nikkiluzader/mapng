@@ -719,9 +719,9 @@
       "groundModels": "Ground as models (experimental)",
       "groundModelsHint": "On: the ground is built as 3D models instead of BeamNG's terrain, so a level of several tiles or along a road can be any shape (a long strip of tiles). The level loads slower (its collision is built at load) and has no grass cover; the terrain editor does not work on it. Off: the usual terrain.",
       "buildingTextures": "Building textures",
-      "buildingTexturesOff": "The game's own",
-      "buildingTextures_1k": "MapNG pack (about {mb} MB)",
-      "buildingTextures_2k": "MapNG pack, finer (about {gb} GB)",
+      "buildingTexturesOff": "Native",
+      "buildingTextures_1k": "MapNG Custom 1k",
+      "buildingTextures_2k": "MapNG Custom 2k",
       "buildingTexturesShort": "More kinds of walls, roofs, windows and paving.",
       "buildingTexturesHint": "An extra set of textures that MapNG downloads once and keeps: bricks, renders, roofs, windows and paving. Each level carries a copy of the ones it uses, so the level is larger (a small town: about 300 MB more). Free textures from ambientCG (CC0) and patterns of MapNG's own."
     },
@@ -2275,9 +2275,8 @@
     "via": "Waypoint {n}: drag it to lead the road through another spot, double-click to remove it"
   },
   "area": {
-    "turn": "Turn the area",
+    "turn": "Rotation",
     "turnUnit": "° from north",
-    "turnHint": "Drag the round handle on the box's corner, or type an angle: the level's own up points that way (0 is north-up). One tile only for now.",
     "turnHandle": "Turn the area ({deg}°): drag round the centre"
   }
 }

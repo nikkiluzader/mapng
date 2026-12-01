@@ -714,9 +714,9 @@
       "groundModels": "Sol en modèles (expérimental)",
       "groundModelsHint": "Activé : le sol est construit en modèles 3D au lieu du terrain de BeamNG, ainsi un niveau de plusieurs tuiles ou le long d'une route peut avoir n'importe quelle forme (une longue bande de tuiles). Le niveau se charge plus lentement (sa collision est construite au chargement) et n'a pas d'herbe ; l'éditeur de terrain ne fonctionne pas dessus. Désactivé : le terrain habituel.",
       "buildingTextures": "Textures des bâtiments",
-      "buildingTexturesOff": "Celles du jeu",
-      "buildingTextures_1k": "Pack MapNG (environ {mb} Mo)",
-      "buildingTextures_2k": "Pack MapNG, plus fin (environ {gb} Go)",
+      "buildingTexturesOff": "Natives",
+      "buildingTextures_1k": "MapNG Custom 1k",
+      "buildingTextures_2k": "MapNG Custom 2k",
       "buildingTexturesShort": "Plus de sortes de murs, de toits, de fenêtres et de pavages.",
       "buildingTexturesHint": "Un jeu de textures supplémentaire que MapNG télécharge une fois et conserve : briques, enduits, toits, fenêtres et pavages. Chaque niveau embarque une copie de celles qu'il utilise, il est donc plus lourd (une petite ville : environ 300 Mo de plus). Textures libres d'ambientCG (CC0) et motifs propres à MapNG."
     },
@@ -2275,9 +2275,8 @@
     "via": "Point de passage {n} : faites-le glisser pour faire passer la route ailleurs, double-cliquez pour le retirer"
   },
   "area": {
-    "turn": "Tourner la zone",
+    "turn": "Rotation",
     "turnUnit": "° depuis le nord",
-    "turnHint": "Faites glisser la poignée ronde au coin du cadre ou saisissez un angle : le haut du niveau pointe dans cette direction (0 = nord en haut). Une seule tuile pour l'instant.",
     "turnHandle": "Tourner la zone ({deg}°) : faites glisser autour du centre"
   }
 }

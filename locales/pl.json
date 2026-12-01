@@ -714,9 +714,9 @@
       "groundModels": "Podłoże jako modele (eksperymentalne)",
       "groundModelsHint": "Włączone: podłoże jest budowane jako modele 3D zamiast terenu BeamNG, dzięki czemu poziom z kilku kafli albo wzdłuż drogi może mieć dowolny kształt (długi pas kafelków). Poziom wczytuje się wolniej (jego kolizja jest budowana przy wczytywaniu) i nie ma trawy; edytor terenu na nim nie działa. Wyłączone: zwykły teren.",
       "buildingTextures": "Tekstury budynków",
-      "buildingTexturesOff": "Z gry",
-      "buildingTextures_1k": "Pakiet MapNG (około {mb} MB)",
-      "buildingTextures_2k": "Pakiet MapNG, dokładniejszy (około {gb} GB)",
+      "buildingTexturesOff": "Natywne",
+      "buildingTextures_1k": "MapNG Custom 1k",
+      "buildingTextures_2k": "MapNG Custom 2k",
       "buildingTexturesShort": "Więcej rodzajów ścian, dachów, okien i nawierzchni.",
       "buildingTexturesHint": "Dodatkowy zestaw tekstur, który MapNG pobiera raz i zachowuje: cegły, tynki, dachy, okna i nawierzchnie. Każdy poziom zawiera kopię używanych tekstur, więc jest większy (małe miasto: około 300 MB więcej). Wolne tekstury z ambientCG (CC0) i własne wzory MapNG."
     },
@@ -2275,9 +2275,8 @@
     "via": "Punkt pośredni {n}: przeciągnij, aby poprowadzić drogę przez inne miejsce, kliknij dwukrotnie, aby usunąć"
   },
   "area": {
-    "turn": "Obróć obszar",
+    "turn": "Obrót",
     "turnUnit": "° od północy",
-    "turnHint": "Przeciągnij okrągły uchwyt w rogu ramki lub wpisz kąt: góra poziomu wskazuje w tę stronę (0 to północ u góry). Na razie tylko z jednym kafelkiem.",
     "turnHandle": "Obróć obszar ({deg}°): przeciągnij wokół środka"
   }
 }

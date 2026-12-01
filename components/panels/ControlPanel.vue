@@ -123,7 +123,6 @@
               </span>
             </span>
           </label>
-          <p class="mt-1 text-micro leading-snug text-gray-500 dark:text-gray-400">{{ t('area.turnHint') }}</p>
         </fieldset>
         <!-- (the website only: big maps belong in the desktop app) -->
         <!-- (8192 and up: every website crash report so far is one of these, on machines with 16 to 32 GB: the

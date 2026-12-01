@@ -714,9 +714,9 @@
       "groundModels": "Boden als Modelle (experimentell)",
       "groundModelsHint": "An: Der Boden wird als 3D-Modelle statt als BeamNG-Terrain gebaut, so kann ein Level aus mehreren Kacheln oder entlang einer Straße jede Form haben (ein langer Streifen aus Kacheln). Das Level lädt langsamer (seine Kollision wird beim Laden gebaut) und hat keinen Grasbewuchs; der Terrain-Editor funktioniert darauf nicht. Aus: das übliche Terrain.",
       "buildingTextures": "Gebäudetexturen",
-      "buildingTexturesOff": "Die des Spiels",
-      "buildingTextures_1k": "MapNG-Paket (etwa {mb} MB)",
-      "buildingTextures_2k": "MapNG-Paket, feiner (etwa {gb} GB)",
+      "buildingTexturesOff": "Nativ",
+      "buildingTextures_1k": "MapNG Custom 1k",
+      "buildingTextures_2k": "MapNG Custom 2k",
       "buildingTexturesShort": "Mehr Arten von Wänden, Dächern, Fenstern und Pflaster.",
       "buildingTexturesHint": "Ein zusätzlicher Satz Texturen, den MapNG einmal herunterlädt und behält: Ziegel, Putz, Dächer, Fenster und Pflaster. Jedes Level enthält eine Kopie der verwendeten Texturen und wird dadurch größer (eine Kleinstadt: etwa 300 MB mehr). Freie Texturen von ambientCG (CC0) und eigene Muster von MapNG."
     },
@@ -2275,9 +2275,8 @@
     "via": "Wegpunkt {n}: ziehen, um die Straße über eine andere Stelle zu führen, Doppelklick zum Entfernen"
   },
   "area": {
-    "turn": "Bereich drehen",
+    "turn": "Drehung",
     "turnUnit": "° von Norden",
-    "turnHint": "Ziehe den runden Griff an der Ecke des Rahmens oder gib einen Winkel ein: Das Oben des Levels zeigt dorthin (0 ist nordausgerichtet). Vorerst nur mit einer Kachel.",
     "turnHandle": "Bereich drehen ({deg}°): um die Mitte ziehen"
   }
 }

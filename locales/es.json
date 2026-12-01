@@ -714,9 +714,9 @@
       "groundModels": "Suelo como modelos (experimental)",
       "groundModelsHint": "Activado: el suelo se construye como modelos 3D en lugar del terreno de BeamNG, así un nivel de varias teselas o a lo largo de una carretera puede tener cualquier forma (una franja larga de teselas). El nivel carga más lento (su colisión se construye al cargar) y no tiene hierba; el editor de terreno no funciona en él. Desactivado: el terreno habitual.",
       "buildingTextures": "Texturas de edificios",
-      "buildingTexturesOff": "Las del juego",
-      "buildingTextures_1k": "Paquete de MapNG (unos {mb} MB)",
-      "buildingTextures_2k": "Paquete de MapNG, más fino (unos {gb} GB)",
+      "buildingTexturesOff": "Nativas",
+      "buildingTextures_1k": "MapNG Custom 1k",
+      "buildingTextures_2k": "MapNG Custom 2k",
       "buildingTexturesShort": "Más tipos de muros, tejados, ventanas y pavimentos.",
       "buildingTexturesHint": "Un conjunto adicional de texturas que MapNG descarga una vez y conserva: ladrillos, revocos, tejados, ventanas y pavimentos. Cada nivel lleva una copia de las que usa, por lo que ocupa más (un pueblo pequeño: unos 300 MB más). Texturas libres de ambientCG (CC0) y patrones propios de MapNG."
     },
@@ -2275,9 +2275,8 @@
     "via": "Punto de paso {n}: arrástralo para llevar la carretera por otro sitio, doble clic para quitarlo"
   },
   "area": {
-    "turn": "Girar el área",
+    "turn": "Rotación",
     "turnUnit": "° desde el norte",
-    "turnHint": "Arrastra el tirador redondo de la esquina del recuadro o escribe un ángulo: el «arriba» del nivel apunta hacia allí (0 es con el norte arriba). Por ahora solo con una tesela.",
     "turnHandle": "Girar el área ({deg}°): arrastra alrededor del centro"
   }
 }

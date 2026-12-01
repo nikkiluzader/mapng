@@ -40,8 +40,8 @@
             <SettingRow v-if="hasOsmData" :label="t('exportPanel.ui.buildingTextures')" :hint="t('exportPanel.ui.buildingTexturesShort')" :more="t('exportPanel.ui.buildingTexturesHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')">
               <select v-model="beamNGBuildingTextures" :class="SELECT_XS" data-testid="building-textures">
                 <option value="off">{{ t('exportPanel.ui.buildingTexturesOff') }}</option>
-                <option value="1k">{{ t('exportPanel.ui.buildingTextures_1k', { mb: TEXTURE_PACK_MB['1k'] }) }}</option>
-                <option value="2k">{{ t('exportPanel.ui.buildingTextures_2k', { gb: (TEXTURE_PACK_MB['2k'] / 1000).toFixed(1) }) }}</option>
+                <option value="1k">{{ t('exportPanel.ui.buildingTextures_1k') }}</option>
+                <option value="2k">{{ t('exportPanel.ui.buildingTextures_2k') }}</option>
               </select>
             </SettingRow>
             <SettingRow :label="t('exportPanel.baseTexture')">
@@ -733,7 +733,7 @@ import {
 } from 'lucide-vue-next';
 import { zipIndexOfBlob, levelZipProblems } from '../../services/zipIndex.js';
 import { VIEW_DISTANCES_M, AUTO_VIEW_DISTANCE, viewDistanceChoice, autoViewDistance } from '../../services/viewDistance.js';
-import { textureQuality, TEXTURE_PACK_MB } from '../../services/buildingTexturePackStore.js';
+import { textureQuality } from '../../services/buildingTexturePackStore.js';
 import StageLoader from '../ui/StageLoader.vue';
 import { rasterizeMask, backgroundFraction } from '../../services/backgroundMask.js';
 import { summarizeExportSettings, translateExportSettings } from '../../services/exportSettingsSummary.js';

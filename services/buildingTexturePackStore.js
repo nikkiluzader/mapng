@@ -10,8 +10,6 @@
 // and gives the export its `{ quality, version, sets, getFile(name) }`.
 
 export const TEXTURE_QUALITIES = ['1k', '2k'];
-/** About what a quality's whole pack weighs, in MB (for the choice's label; the manifest has the exact sizes). */
-export const TEXTURE_PACK_MB = { '1k': 460, '2k': 1900 };
 export const textureQuality = (v) => (TEXTURE_QUALITIES.includes(String(v)) ? String(v) : null);
 const CACHE_NAME = 'mapng-building-textures';
 const FILE_URL = (sha) => `/api/building-textures/file/${sha}`;
