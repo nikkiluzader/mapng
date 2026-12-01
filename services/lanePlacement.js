@@ -32,10 +32,15 @@ export function laneCounts(tags = {}, half = 3.5) {
   return { oneway: false, forward: f, backward: b, total: f + b };
 }
 
-const parseWidths = (v) => {
+// (zeroOk: at one end of a way, width:lanes:start / :end, a lane may be 0 wide: it opens or closes along the way, a
+// turn lane growing out of the edge line, a lane merging away. Refused, the whole way fell back to equal lanes and
+// its ends were then blended into its neighbours (thecoachtoma, Savanoriu pr., Discord 2026-12-01). At least one
+// lane has a real width.)
+const parseWidths = (v, zeroOk = false) => {
   if (v === undefined || v === null || v === '') return null;
   const parts = String(v).split('|').map((x) => Number.parseFloat(String(x).trim()));
-  return parts.length && parts.every((w) => Number.isFinite(w) && w > 0.5 && w < 10) ? parts : null;
+  const ok = (w) => Number.isFinite(w) && w < 10 && (w > 0.5 || (zeroOk && w === 0));
+  return parts.length && parts.every(ok) && parts.some((w) => w > 0.5) ? parts : null;
 };
 
 /**
@@ -55,7 +60,7 @@ export function laneWidthsAcross(tags = {}, lanes = null, leftHand = false, at =
     return e.reduce((a, l) => a + l.w, 0) > s.reduce((a, l) => a + l.w, 0) ? e : s;
   }
   // (at one end: width:lanes:start, width:lanes:forward:start, ..., each falling back to its plain key)
-  const tag = (key) => parseWidths(at && tags[`${key}:${at}`] !== undefined ? tags[`${key}:${at}`] : tags[key]);
+  const tag = (key) => (at && tags[`${key}:${at}`] !== undefined ? parseWidths(tags[`${key}:${at}`], true) : parseWidths(tags[key]));
   if (lc.oneway) {
     const w = tag('width:lanes') || tag('width:lanes:forward');
     return w && w.length === lc.total ? w.map((x, i) => ({ dir: 'f', idx: i + 1, w: x })) : null;

@@ -86,7 +86,21 @@ function dividerOnto(f, n, k) {
   const j = k - f.nF; const nB = n.lanes - n.nF; return j <= nB - 1 ? n.nF + j : 0;
 }
 
-export function findWidthTapers(ways, { crossedAt = null } = {}) {
+/**
+ * At which ends of a way the mapper gave the lanes' own widths: { start, end }. width:lanes[:forward|:backward|
+ * :both_ways] gives them for the whole way (both ends); with :start or :end, for that end.
+ */
+export function mappedLaneWidthEnds(tags = {}) {
+  const out = { start: false, end: false };
+  for (const k of Object.keys(tags || {})) {
+    const m = /^width:lanes(?::(?:forward|backward|both_ways))?(?::(start|end))?$/.exec(k);
+    if (!m || !String(tags[k] || '').trim()) continue;
+    if (m[1]) out[m[1]] = true; else { out.start = true; out.end = true; }
+  }
+  return out;
+}
+
+export function findWidthTapers(ways, { crossedAt = null, onMapped = null } = {}) {
   // (ends met by where they lie, not their node keys: two ways sharing an
   // OSM node came out under different keys, and the step stayed)
   const ends = [];
@@ -125,6 +139,13 @@ export function findWidthTapers(ways, { crossedAt = null } = {}) {
     const sameRoad = (wa.name && wa.name === wb.name) || (!wa.name && !wb.name && wa.cls && wa.cls === wb.cls) || (wa.ref && wa.ref === wb.ref);
     if (a.k === b.k || !sameRoad) continue;
     if (a.out[0] * b.out[0] + a.out[1] * b.out[1] > -WIDTH_TAPER_ON_COS) continue;
+    // Both ends at the joint carry the lanes' widths as the mapper measured them (width:lanes, :start, :end): the
+    // joint is drawn as mapped, a step or a shift included. A lane mapped down to nothing along one way and a
+    // narrower way after it are the mapper's own taper; narrowing or easing on top of it bent the lines a second
+    // time (thecoachtoma, Savanoriu pr., Discord 2026-12-01: "if a user has specified lane widths at start and end
+    // they should be followed no matter what").
+    const mappedAt = (e) => !!ways[e.k].mapped?.[e.atStart ? 'start' : 'end'];
+    if (mappedAt(a) && mappedAt(b)) { onMapped?.(a, b); continue; }
     const [wide, narrow] = atEnd(a).half > atEnd(b).half ? [a, b] : [b, a];
     const step = atEnd(wide).half - atEnd(narrow).half;
     // (the two ends' drawn middles across the joint: each way's offset off the line (placement) along its left normal in

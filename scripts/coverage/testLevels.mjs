@@ -366,6 +366,18 @@ function roads(regionKey) {
     label('width:lanes:start 3|3|3 -> :end 3|3|5.5, placement=left_of:1: the right lane widening', -450, -965, [55, 0]);
     way(run(0, -930, 400, -930, 20), { highway: 'secondary', lanes: '4', 'lanes:forward': '2', 'lanes:backward': '2', 'width:lanes:backward': '3.5|3.5', 'width:lanes:forward:start': '3.5|3.5', 'width:lanes:forward:end': '3.5|2.5', name: 'Lane widths J2' });
     label('width:lanes:forward:start 3.5|3.5 -> :end 3.5|2.5: a forward lane narrowing', 200, -930, [55, 0]);
+    // J3: a lane that closes and one that opens, mapped as 0 wide at one end of a way (thecoachtoma, Savanoriu pr.,
+    // Discord 2026-12-01: a 0 in the list was refused, the way fell back to equal lanes and its ends were blended into
+    // the next pieces). Three one-way pieces mapped along their left edge: four lanes, the right one closing to 0;
+    // three lanes; then a fourth opening from 0 on the left. Every joint as mapped: no step, no second taper.
+    {
+      const J3 = { highway: 'primary', oneway: 'yes', placement: 'right_of:1', name: 'Lane widths J3' };
+      way(run(100, -965, 210, -965, 20), { ...J3, lanes: '4', 'width:lanes:start': '3.5|3.5|3.5|3.4', 'width:lanes:end': '3.5|3.5|3.5|0' });
+      way(run(210, -965, 310, -965, 20), { ...J3, lanes: '3', 'width:lanes': '3.5|3.5|3.5' });
+      // (the new lane opens on the left, so the mapped line, the right edge of the old first lane, is now the second's)
+      way(run(310, -965, 420, -965, 20), { ...J3, placement: 'right_of:2', lanes: '4', 'width:lanes:start': '0|3.5|3.5|3.5', 'width:lanes:end': '3.5|3.5|3.5|3.5' });
+      label('width:lanes:end ...|0 then :start 0|...: a lane closing to nothing, another opening from nothing', 260, -965, [55, 0]);
+    }
     // M: lane changes, change:lanes (thecoachtoma, Discord 2026-11-29): which dividers may be crossed and from which
     // side. M1 one-way, three lanes, no|not_right|yes: each divider crossed from its right-hand lane only (the middle lane
     // may only move left, the left lane not at all): two solid-and-dashed pairs. M2 two-way, change:lanes:forward yes|no

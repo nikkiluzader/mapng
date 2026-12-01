@@ -98,3 +98,17 @@ test('a lane drop: the closing lane\'s divider is cut back by the taper, the kep
   // edges and centre: as before (not dividers)
   assert.deepEqual(t.dropTrim(E4), { start: 0, end: 0 });
 });
+
+test('a joint whose two ends both carry mapped lane widths is left as mapped', async () => {
+  const { findWidthTapers, mappedLaneWidthEnds } = await import('../services/beamngWidthTapers.js');
+  assert.deepEqual(mappedLaneWidthEnds({ 'width:lanes:start': '3|3', 'width:lanes:forward:end': '3' }), { start: true, end: true });
+  assert.deepEqual(mappedLaneWidthEnds({ 'width:lanes:end': '3|3' }), { start: false, end: true });
+  assert.deepEqual(mappedLaneWidthEnds({ 'width:lanes': '3|3' }), { start: true, end: true });
+  assert.deepEqual(mappedLaneWidthEnds({ width: '7' }), { start: false, end: false });
+  const a = { name: 'A', cls: 'primary', ref: '', half: 7.5, xy: [[0, 0], [60, 0]] }; const b = { name: 'A', cls: 'primary', ref: '', half: 5.5, xy: [[60, 0], [140, 0]] };
+  assert.ok(findWidthTapers([a, b]).size > 0, 'unmapped: the wider piece narrows to the next');
+  const left = []; const mapped = (w, m) => ({ ...w, mapped: m });
+  assert.equal(findWidthTapers([mapped(a, { start: true, end: true }), mapped(b, { start: true, end: true })], { onMapped: () => left.push(1) }).size, 0);
+  assert.equal(left.length, 1);
+  assert.ok(findWidthTapers([mapped(a, { start: true, end: false }), mapped(b, { start: true, end: true })]).size > 0, 'one end not mapped: eased as before');
+});

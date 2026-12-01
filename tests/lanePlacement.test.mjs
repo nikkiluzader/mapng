@@ -122,3 +122,16 @@ test('width:lanes:forward:start / :end on a two-way road; the backward lanes fro
   assert.equal(laneWidthsAlong({ ...t, 'width:lanes:forward:end': '3.5|3.5|3' }), null);
   assert.equal(laneWidthsAlong({ highway: 'secondary', 'width:lanes': '3|3' }), null);
 });
+
+test('a lane 0 wide at one end of a way (it opens or closes along it) is read; 0 on the whole way is not', async () => {
+  const { laneWidthsAcross, laneWidthsAlong, laneWidthsAt } = await import('../services/lanePlacement.js');
+  const lc = { oneway: true, total: 4, forward: 4, backward: 0 };
+  const tags = { 'width:lanes:start': '3.8|3.8|4.1|3.4', 'width:lanes:end': '3.5|4|3.5|0' };
+  const al = laneWidthsAlong(tags, lc);
+  assert.ok(al, 'the way is read');
+  assert.deepEqual(al.end.map((l) => l.w), [3.5, 4, 3.5, 0]);
+  assert.ok(Math.abs(laneWidthsAt(al, 0.5)[3].w - 1.7) < 1e-9, 'the lane half as wide half way');
+  assert.equal(laneWidthsAcross(tags, lc).reduce((s, l) => s + l.w, 0).toFixed(1), '15.1', 'the plain widths are the wider end');
+  assert.equal(laneWidthsAcross({ 'width:lanes': '3.5|3.5|3.5|0' }, lc), null, 'a lane 0 wide all along is no lane');
+  assert.equal(laneWidthsAlong({ 'width:lanes:start': '0|0|0|0', 'width:lanes:end': '3.5|4|3.5|3' }, lc), null, 'an end with no lane at all is refused');
+});

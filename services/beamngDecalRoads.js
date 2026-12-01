@@ -50,7 +50,7 @@ import {
   buildStableDecalHalfWidthMap, hasWidthTags, getDecalWidthCorridorKey, getMergedRoadRenderTags,
   getEndpointTrimProfile,
 } from './beamngRoadStyles.js';
-import { laneLineShares, sharesFromAcross, findWidthTapers } from './beamngWidthTapers.js';
+import { laneLineShares, sharesFromAcross, findWidthTapers, mappedLaneWidthEnds } from './beamngWidthTapers.js';
 import { clipGeometryToMargin, easeTightNodes, resampleGeometryToSpacing, chunkPolyline } from './beamngRoadNodes.js';
 import {
   isBridgeRoad, getMarkingStyle, EDGE_LINE_INSET_M, markingLaneCounts, acrossCounts, getLayeredRoadDecals,
@@ -1096,7 +1096,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
       crossGrid.get(key).push({ x: P[i][0], y: P[i][1], dx: (b[0] - a[0]) / L, dy: (b[1] - a[1]) / L, id: f.id });
     }
   }
-  const crossedJoints = [];
+  const crossedJoints = []; const mappedJoints = [];
   const taperCrossedAt = (p, out, ks) => {
     const ids = new Set(ks.map((k) => drivableRoads[k]?.sourceFeature?.id));
     const cx = Math.floor(p[0] / CROSS_NEAR_M); const cy = Math.floor(p[1] / CROSS_NEAR_M);
@@ -1112,6 +1112,9 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
       const ends = [['start', xy[0]], ['end', xy[xy.length - 1]]];
       const pl = placements.get(k); const a = alongs.get(k);
       return { name: sf.sourceFeature.tags?.name || '', cls: sf.highway || '', ref: sf.sourceFeature.tags?.ref || '', half: widthsOf(sf).styleHalfWidth, ...lineFrameOf(sf), xy,
+      // (whether the mapper gave the lanes' widths at each end of the way: such an end is drawn as mapped, findWidthTapers)
+      // (only where those widths were read: a way whose list does not match its lanes is drawn at plain widths)
+      mapped: (a || (lineFrameOf(sf).lineShares && !Object.keys(sf.sourceFeature.tags || {}).some((key) => /^width:lanes.*:(start|end)$/.test(key)))) ? mappedLaneWidthEnds(sf.sourceFeature.tags) : { start: false, end: false },
       // (the drawn road's offset off its mapped line at each end of the piece, placement tags: a joint shifting sideways
       // is eased)
       shiftStart: pl ? placementAt(pl, ...xy[0]) : 0, shiftEnd: pl ? placementAt(pl, ...xy[xy.length - 1]) : 0,
@@ -1122,11 +1125,12 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
         return [at, { half: widthsOf(sf).styleHalfWidth - alongNarrow(a, t), lineEdge: f.lineEdge, lineCentre: f.lineCentre, lineShares: f.lineShares }];
       })) : null };
     })()
-    : null)), { crossedAt: taperCrossedAt });
+    : null)), { crossedAt: taperCrossedAt, onMapped: (e) => mappedJoints.push(drivableRoads[e.k]?.sourceFeature?.tags?.name || drivableRoads[e.k]?.highway || '?') });
   {
     // (what the width step did: the roads narrowed to the next piece of themselves, by name or class and ref)
     const names = [...widthTapers.keys()].map((k) => drivableRoads[k]?.sourceFeature?.tags?.name || drivableRoads[k]?.highway || '?');
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Width tapers: ${crossedJoints.length} joint(s) with a road crossing them left square (a lane ending at a side road or driveway)${crossedJoints.length ? ` (${[...new Set(crossedJoints)].slice(0, 8).join(', ')})` : ''}.`);
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Width tapers: ${mappedJoints.length} joint(s) left as mapped (the lanes' widths given at both ends meeting there: width:lanes, :start, :end)${mappedJoints.length ? ` (${[...new Set(mappedJoints)].slice(0, 12).join(', ')})` : ''}.`);
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Width tapers: ${widthTapers.size} road piece(s) narrowed to the next piece of the same road${names.length ? ` (${[...new Set(names)].slice(0, 12).join(', ')}${names.length > 12 ? ', ...' : ''})` : ''}.`);
   }
   // Carriageway splits (carriagewaySplits.js): a two-way road dividing into two one-way carriageways is no junction;
