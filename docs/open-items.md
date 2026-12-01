@@ -303,3 +303,6 @@ Each was open when its section moved. Detail in the H section named.
   - Checks owed: Leeds and tychonas with the pack; frame rate on a dense tile; the desktop app end to end (download
     into the app's data folder, export) on a test build; the pack's 2K quality in game; sizes of the paving sets.
   - Left in the user's mods folder for looking: `cadiz_street_new_roofs.zip`, `cadiz_street_textures.zip`.
+  - Test build v0.3.10-dev.2 (2026-12-01): Linux and Windows portable pass at 1K and 2K; waiting on the user's
+    run of the signed Windows installer. Then: say a failed pack download in the panel; one copy of the pack's
+    textures in a level built in pieces.
