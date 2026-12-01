@@ -310,4 +310,25 @@ Each was open when its section moved. Detail in the H section named.
     level built in pieces (a83360f, checked by merging one export as two pieces; not loaded in the game).
   - Done 2026-12-01: Leeds and tychonas looked at with the pack; the choice renamed (Native / Open Source 1k / 2k)
     with credit links; building parts (Simple 3D Buildings) read and checked (thecoachtoma's file, Potsdamer
-    Platz, the previews, a scene in the coverage test level). Owed: re-upload the official test levels (ask).
+    Platz, the previews, a scene in the coverage test level). Official test levels re-uploaded 2026-12-01 (version 2026-12-01b, live): the building-in-parts scene and roads scene J3.
+
+- **Discord, read 2026-12-01 (#general; #bug-reports quiet since August).** New:
+  - **thecoachtoma, a bug: lane lines at a road join ignore `width:lanes:start` / `:end`** ("it has a chance to
+    ignore them completely and try to do blending ... especially when there's a lane count difference"; his view:
+    widths given at start and end are followed whatever else). His picture, micro export and report:
+    `scratch/discord/2026-12-01/toma_join/` (Savanorių pr.; the report's log: 8 ways with widths along the way, 2
+    joints left square, 2 pieces "narrowed to the next piece of the same road"). His 238 MB kaunas.osm is on the
+    message, not fetched. **Fixed on dev 74ce477 (2026-12-01):** the cause was a lane mapped 0 wide at one end
+    of a way (it opens or closes along it): a 0 in the list was refused, the way fell back to equal lanes and its
+    ends were blended. Now read; and a joint with mapped lane widths on both sides gets no taper of MapNG's own.
+    Drawings `out/before_after.jpg` (top view), `out/ingame_after.jpg`; roads test level scene J3. Not run: the
+    sweep (needed before main: road output changed).
+  - **thecoachtoma, wanted most: `change=*`** (the whole key, for solid / double solid / dashed and their mixes on
+    the lines; `change:lanes` is read since 0.3.8). And **red cycle paths** by a `colour=red` tag on the way (the
+    user answered that colour might be detected from the satellite picture; he wants the tag too, for paths under
+    trees or bridges).
+  - **lominsax** is making a texture pack (starts 2026-12-02; told: PNG is fine, a permissive licence is needed) and
+    grass and earth textures with less visible repeat; says roof tiles look blurry and brick and tile look flat in
+    the game even with normal and AO maps. He could not find the pack's textures: he was on 0.3.9.
+  - The user's own next big feature, said there: an editor in the app (OSM edits in the 2D preview kept local,
+    terrain edits in the 3D preview).
