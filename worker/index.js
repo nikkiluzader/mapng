@@ -40,6 +40,7 @@ import { handleMapterhornTiles } from './mapterhornCache.js';
 import { handleTerrariumTiles } from './terrariumRelay.js';
 import { assetPageOn, handleAssetPage } from './assetPage.js';
 import { handleTestLevels } from './testLevels.js';
+import { handleBuildingTextures } from './buildingTextures.js';
 import { LATEST_UPDATE } from './updates.js';
 import { readWithRetry } from './retry.js';
 
@@ -385,6 +386,8 @@ const app = {
     if (url.pathname.startsWith('/api/asset-page/')) return handleAssetPage(request, url, env);
     // the official test levels: their manifest and zips (worker/testLevels.js)
     if (url.pathname === '/api/test-levels' || url.pathname.startsWith('/api/test-levels/')) return handleTestLevels(request, url, env);
+    // the optional building texture pack: a quality's manifest and its files by hash (worker/buildingTextures.js)
+    if (url.pathname.startsWith('/api/building-textures/')) return handleBuildingTextures(request, url, env);
 
     if (url.pathname.startsWith('/api/terrarium/')) {
       return handleTerrariumTiles(request, url, { env });

@@ -3,6 +3,7 @@
 // Stages of the level export (runBeamNGLevelExport in exportBeamNGLevel.js runs them in order). Each takes
 // what it needs from the export's shared object and leaves on it what later stages need.
 import { frameUV, levelXY, levelLatLng } from './mapFrame.js';
+import { setGroundPack } from './groundTexturePack.js';
 import { backgroundLookup, filterFeaturesByBackground, rawWeightLookup } from './backgroundMask.js';
 import { shapeRows, shapeOf, hasShape, keepSquareFor } from './batchShape.js';
 import { footprintClipper } from './footprintClip.js';
@@ -237,6 +238,8 @@ export async function exportTerrainFrame(ex) {
   const fallbackLevelName = `mapng_${lat}_${lng}`.replace(/-/g, '_').replace(/\./g, '_');
   const levelDisplayName = String(requestedLevelName || '').trim() || fallbackLevelName;
   const levelName = sanitizeLevelId(levelDisplayName || fallbackLevelName);
+  // (the texture pack's ground sets for this export, or none: services/groundTexturePack.js)
+  setGroundPack(ex.options.buildingTexturePack || null, { seed: `${ex.center?.lat},${ex.center?.lng}`, levelName });
   if (!/^[a-z_][a-z0-9_]{0,63}$/.test(levelName)) {
     throw new Error(`Generated invalid BeamNG level id: ${levelName}`);
   }

@@ -10,6 +10,7 @@
 // The requests are the export's own (exportDataInputs, fetchSurroundings,
 // prefetchLidarDecks), so nothing here decides what to download.
 import { exportDataInputs, prefetchLidarDecks } from './beamngLidarDecks.js';
+import { ensureTexturePack, textureQuality } from './buildingTexturePackStore.js';
 import { BACKDROP_FETCH } from './beamngBackdrop.js';
 import { fetchSurroundings } from './export3d.js';
 import { fetchOsmWater } from './osm.js';
@@ -38,12 +39,15 @@ export function exportDataNeeds(terrainData, options = {}) {
   // the water carried out over the backdrop: lakes, ponds, rivers round the
   // map (not with water off, nor where the user drew background areas)
   const water = !!backdrop && options.includeWater !== false && !(terrainData.backgroundMask || options.backgroundMask);
-  if (!backdrop && !lidar) return null;
+  // the optional building texture pack (services/buildingTexturePackStore.js): '1k' or '2k' when asked for and
+  // the level gets buildings
+  const textures = options.includeBuildings !== false ? textureQuality(options.buildingTextures) : null;
+  if (!backdrop && !lidar && !textures) return null;
   const b = terrainData.bounds;
   const key = [b.north, b.south, b.east, b.west].map((v) => Number(v).toFixed(6)).join(',')
-    + `|${terrainData.width}x${terrainData.height}|${backdrop ? `${backdrop.source}:${JSON.stringify(backdrop.imagery)}` : '-'}|${lidar ? 'lidar' : '-'}|${water ? 'water' : '-'}`
+    + `|${terrainData.width}x${terrainData.height}|${backdrop ? `${backdrop.source}:${JSON.stringify(backdrop.imagery)}` : '-'}|${lidar ? 'lidar' : '-'}|${water ? 'water' : '-'}|${textures || '-'}`
     + `|${terrainData.backgroundMask ? JSON.stringify(terrainData.backgroundMask).length : 0}`;
-  return { backdrop, lidar, water, key };
+  return { backdrop, lidar, water, textures, key };
 }
 
 /**
@@ -54,11 +58,19 @@ export function exportDataNeeds(terrainData, options = {}) {
 export async function downloadExportData(terrainData, options = {}, { onProgress, lidarProvider, onBackdropTiles } = {}) {
   const needs = exportDataNeeds(terrainData, options);
   if (!needs) return { backdrop: false, lidar: null };
+  // (the texture pack first, on its own: its files come from MapNG's server, a few at a time; a failure leaves the
+  // level on the game's own materials and is said, not thrown: the other downloads still matter)
+  let texturePack = null;
+  if (needs.textures) {
+    try { texturePack = await ensureTexturePack(needs.textures, { onProgress: (text, f) => onProgress?.(text, (needs.backdrop || needs.lidar || needs.water ? 0.5 : 1) * (f || 0)) }); }
+    catch (err) { console.warn('[Export data] the building textures could not be downloaded:', err?.message || err); texturePack = { failed: String(err?.message || err) }; }
+    if (!needs.backdrop && !needs.lidar && !needs.water) { onProgress?.('Downloads ready', 1); return { backdrop: false, lidar: null, texturePack }; }
+  }
   const { terrainData: td, squareSize } = exportDataInputs(terrainData, options);
   const parts = (needs.backdrop ? 1 : 0) + (needs.lidar ? 1 : 0) + (needs.water ? 1 : 0);
   let done = 0;
   const step = (text, f) => onProgress?.(text, (done + Math.max(0, Math.min(1, f || 0))) / parts);
-  const out = { backdrop: false, lidar: null, surroundWater: null };
+  const out = { backdrop: false, lidar: null, surroundWater: null, texturePack };
   // The three downloads need nothing from each other: all at once, the step as long as the slowest (one after
   // another, a city's took 70 s more than its bridge heights alone). One line under the bar: the bridge heights'
   // when they are read (the longest), the surroundings' otherwise; the rest run beside it.

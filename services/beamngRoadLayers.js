@@ -10,7 +10,7 @@ import { generatePersistentId, hashString, sanitizeBeamNGObjectName } from './be
 import {
   UNPAVED_SURFACES, parsePositiveInt, isReverseOneWayRoad, MAJOR_ROAD_MARKINGS, GLOBAL_DECAL_MATERIALS,
   shouldUseLaneMarkings, shouldUseGrassEdgeBlend, pavingOf, CONCRETE_SURFACES, ROAD_TEMPLATES, unpavedLook,
-  SURFACE_TEXTURE_LENGTH, pavingStrips, PAVING_MATERIALS, AI_PATH_LAYER, getSurfaceRenderPriority,
+  SURFACE_TEXTURE_LENGTH, pavingStrips, PAVING_MATERIALS, pavingLook, AI_PATH_LAYER, getSurfaceRenderPriority,
 } from './beamngRoadStyles.js';
 import { laneLineShares, offsetNodes } from './beamngWidthTapers.js';
 import { makeRoadDecal, trimNodesByDistance, maybeReverseDecalNodes } from './beamngRoadNodes.js';
@@ -577,7 +577,7 @@ export const surfaceKeyOf = (tags = {}, americas = false) => {
 };
 
 export const surfaceLook = (key) => (PAVING_MATERIALS[key]
-  ? { material: PAVING_MATERIALS[key].material.name, textureLength: PAVING_MATERIALS[key].tileM }
+  ? { material: PAVING_MATERIALS[key].material.name, textureLength: pavingLook(key).tileM }
   : key === 'concrete' ? { material: GLOBAL_DECAL_MATERIALS.concrete, textureLength: SURFACE_TEXTURE_LENGTH.concrete }
     : { material: GLOBAL_DECAL_MATERIALS.asphalt, textureLength: SURFACE_TEXTURE_LENGTH.asphalt });
 

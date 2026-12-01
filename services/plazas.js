@@ -6,6 +6,7 @@
 // (sportsFields.drapedMesh) a few centimetres over it.
 
 import * as THREE from 'three';
+import { squareGroundSet } from './groundTexturePack.js';
 import polygonClipping from './polyClip.js';
 import { drapedMesh } from './sportsFields.js';
 import { fastHypot } from './fastMath.js';
@@ -256,10 +257,13 @@ export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], wa
   let triangles = 0;
   let count = 0;
   let waterCut = 0;
+  const variants = new Map(); let ownSquares = 0;
   const builder = {
     tri(mat, a, b, c) {
+      // (a square's own set from the texture pack: keyed 'pk:<material>', its tile's size beside it)
+      const own = variants.get(mat);
       const p = parts[mat] || (parts[mat] = { pos: [], uv: [] });
-      const { tileM } = SETS[mat];
+      const { tileM } = own || SETS[mat];
       for (const v of [a, b, c]) {
         p.pos.push(v[0], v[1], v[2] + PLAZA_LIFT_M);
         p.uv.push(v[0] / tileM, v[1] / tileM);
@@ -303,9 +307,13 @@ export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], wa
       continue;
     }
     const set = SETS[plaza.surface] ? plaza.surface : 'pavers';
-    let layers = [{ set, shape }];
+    // (with the texture pack: this square's own paving of that kind, by where it lies)
+    const own = squareGroundSet(set, `${Math.round(box[0])},${Math.round(box[1])}`);
+    const ground = own ? `pk:${own.material}` : set;
+    if (own) { variants.set(ground, own); ownSquares++; }
+    let layers = [{ set: ground, shape }];
     if (plaza.paths) {
-      try { layers = courtyardLayout(shape, plaza.paths, { ground: plaza.paved !== false, groundSet: set }); } catch (err) { console.warn('Plazas: could not lay out a courtyard\'s paths:', err?.message); }
+      try { layers = courtyardLayout(shape, plaza.paths, { ground: plaza.paved !== false, groundSet: ground }); } catch (err) { console.warn('Plazas: could not lay out a courtyard\'s paths:', err?.message); }
     }
     let laid = false;
     for (const layer of layers) {
@@ -325,9 +333,10 @@ export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], wa
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p.pos), 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(p.uv), 2));
     geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: PLAZA_MATERIAL(set) }));
-    mesh.name = `plazas_${set}`;
+    const own = variants.get(set);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: own ? own.material : PLAZA_MATERIAL(set) }));
+    mesh.name = `plazas_${own ? own.id : set}`;
     meshes.push(mesh);
   }
-  return { meshes, count, triangles, waterCut };
+  return { meshes, count, triangles, waterCut, ownSquares };
 }

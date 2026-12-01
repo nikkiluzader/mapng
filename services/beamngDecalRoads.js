@@ -45,7 +45,7 @@ import {
 } from './beamngExportBase.js';
 import { exportState, ROAD_NODE_SPACING_M } from './beamngExportState.js';
 import {
-  isReverseOneWayRoad, GLOBAL_DECAL_MATERIALS, PAVING_MATERIALS, shouldGenerateDecalRoads, HIGHWAY_STYLE,
+  isReverseOneWayRoad, GLOBAL_DECAL_MATERIALS, PAVING_MATERIALS, pavingLook, shouldGenerateDecalRoads, HIGHWAY_STYLE,
   DEFAULT_ROAD_STYLE, getDecalRoadNavMetadata, UNPAVED_ROAD_MATERIALS, ROAD_SKIP, getDecalMergeStyleKey,
   buildStableDecalHalfWidthMap, hasWidthTags, getDecalWidthCorridorKey, getMergedRoadRenderTags,
   getEndpointTrimProfile,
@@ -232,7 +232,10 @@ export function tunnelFootprints(tunnels) {
 
 /** The paving materials the decal groups use, by name (for main.materials.json). */
 export function usedPavingMaterials(groups) {
-  const byName = new Map(Object.values(PAVING_MATERIALS).map((p) => [p.material.name, p.material]));
+  // (as this export lays each paving: with the texture pack's ground sets, the level's own set)
+  // (asked only for the pavings the level has: asking takes the level's set, and a taken set is copied into the level)
+  const pavingKey = new Map(Object.keys(PAVING_MATERIALS).map((k) => [PAVING_MATERIALS[k].material.name, k]));
+  const byName = new Map();
   // (the railways' tram-rail decal: level crossings and trams in their streets)
   byName.set(TRAMLINE_MATERIAL.name, TRAMLINE_MATERIAL);
   // (the unpaved surfaces MapNG defines itself: sand, grass)
@@ -241,6 +244,7 @@ export function usedPavingMaterials(groups) {
   for (const group of groups) {
     for (const item of group.__items || []) {
       if (byName.has(item.material)) used[item.material] = byName.get(item.material);
+      else if (pavingKey.has(item.material) && !used[item.material]) used[item.material] = pavingLook(pavingKey.get(item.material)).material;
     }
   }
   return used;

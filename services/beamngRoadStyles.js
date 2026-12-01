@@ -3,6 +3,7 @@
 // navigation data.
 // Moved out of exportBeamNGLevel.js unchanged.
 import { getEffectiveRoadLayer } from './roadNetwork.js';
+import { levelGroundSet, groundStage } from './groundTexturePack.js';
 import {
   GIVE_WAY_DRIVABILITY_STEP, inferManualLaneData, inferRoadDrivability, parseMaxspeedMps,
 } from './beamngMapNavigation.js';
@@ -169,6 +170,18 @@ export const PAVING_MATERIALS = {
   },
 };
 
+/**
+ * A paving as this export lays it: { tileM, material }. With the texture pack's ground sets the level's streets of
+ * a paving take one set (services/groundTexturePack.js levelGroundSet): the same material name, its textures and
+ * its tile's size from the set. Without one, PAVING_MATERIALS as it is.
+ */
+export function pavingLook(paving) {
+  const base = PAVING_MATERIALS[paving]; if (!base) return base;
+  const set = levelGroundSet(paving); if (!set) return base;
+  const { specularPower: _sp, ...rest } = base.material;
+  return { tileM: set.tileM, material: { ...rest, Stages: [groundStage(set.id), {}, {}, {}], version: 1.5 } };
+}
+
 // More strips than this and the tiles grow instead (a wide plaza way).
 const PAVING_MAX_STRIPS = 10;
 
@@ -191,7 +204,7 @@ export function pavingOf(surface, { americas = false } = {}) {
  * textureLength }], offsets from the centre line (metres, + = left).
  */
 export function pavingStrips(paving, fullWidth) {
-  const { tileM } = PAVING_MATERIALS[paving];
+  const { tileM } = pavingLook(paving);
   const n = Math.max(1, Math.min(PAVING_MAX_STRIPS, Math.round(fullWidth / tileM)));
   const w = fullWidth / n;
   // a hair of overlap: no seam of ground between strips on curves

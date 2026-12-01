@@ -1,4 +1,5 @@
 import { frameUV } from './mapFrame.js';
+import { openTexturePack, textureQuality } from './buildingTexturePackStore.js';
 import JSZip from 'jszip';
 import { hasShape, footprintTest } from './batchShape.js';
 import { padTerrainToSquare } from './padToSquare.js';
@@ -131,6 +132,13 @@ async function exportChunkedFromOverview(overview, center, options) {
 
 async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
   // (what the stages share: each takes what it needs from it and leaves what later stages need)
+  // The optional building texture pack, from what the data step downloaded (services/buildingTexturePackStore.js:
+  // nothing is downloaded here). Asked for but not there: the game's own materials, and said.
+  if (!options.buildingTexturePack && textureQuality(options.buildingTextures)) {
+    const pack = await openTexturePack(options.buildingTextures);
+    if (pack) options = { ...options, buildingTexturePack: pack };
+    else console.warn(`${BEAMNG_EXPORT_SERVICE_LOG} Building textures (${options.buildingTextures}) were asked for but are not downloaded: this level uses the game's own building materials.`);
+  }
   const ex = { terrainData, center, options, jobLog };
   exportSetup(ex);
   await exportContentChoice(ex);

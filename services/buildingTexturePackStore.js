@@ -1,0 +1,108 @@
+// Where the optional building texture pack is kept once downloaded, and the download itself
+// (refs/output/buildings-plan.md, step 3; worker/buildingTextures.js serves it).
+//
+// A pack is a manifest per quality ('1k', '2k') and files addressed by their content's SHA-256, so a new pack
+// downloads only the files that changed. Kept for good, apart from the download cache (which drops its oldest):
+//   - the desktop app's runners: a folder (MAPNG_TEXTURE_PACK_DIR, in the app's data folder);
+//   - the website: the browser's Cache storage;
+//   - anywhere else (tests): memory.
+// ensureTexturePack downloads (the export's data step, never the export); openTexturePack only reads what is there
+// and gives the export its `{ quality, version, sets, getFile(name) }`.
+
+export const TEXTURE_QUALITIES = ['1k', '2k'];
+export const textureQuality = (v) => (TEXTURE_QUALITIES.includes(String(v)) ? String(v) : null);
+const CACHE_NAME = 'mapng-building-textures';
+const FILE_URL = (sha) => `/api/building-textures/file/${sha}`;
+const MANIFEST_URL = (quality) => `/api/building-textures/${quality}`;
+const PARALLEL = 4;   // (MapNG's own server: a few files at a time)
+
+const memory = new Map();
+async function backend() {
+  const dir = typeof process !== 'undefined' ? process.env?.MAPNG_TEXTURE_PACK_DIR : null;
+  if (dir) {
+    const fs = await import('node:fs'); const path = await import('node:path');
+    fs.mkdirSync(dir, { recursive: true });
+    return {
+      kind: 'folder',
+      has: async (key) => fs.existsSync(path.join(dir, key)),
+      get: async (key) => (fs.existsSync(path.join(dir, key)) ? new Uint8Array(fs.readFileSync(path.join(dir, key))) : null),
+      // (written beside and renamed: a stopped download leaves no half file under the real name)
+      put: async (key, bytes) => { const tmp = path.join(dir, `${key}.part`); fs.writeFileSync(tmp, bytes); fs.renameSync(tmp, path.join(dir, key)); },
+    };
+  }
+  if (typeof caches !== 'undefined' && typeof Response !== 'undefined' && typeof location !== 'undefined') {
+    const cache = await caches.open(CACHE_NAME); const url = (key) => `/__mapng_textures/${key}`;
+    return {
+      kind: 'browser',
+      has: async (key) => !!(await cache.match(url(key))),
+      get: async (key) => { const r = await cache.match(url(key)); return r ? new Uint8Array(await r.arrayBuffer()) : null; },
+      put: async (key, bytes) => { await cache.put(url(key), new Response(bytes, { headers: { 'Content-Length': String(bytes.byteLength) } })); },
+    };
+  }
+  return { kind: 'memory', has: async (key) => memory.has(key), get: async (key) => memory.get(key) || null, put: async (key, bytes) => { memory.set(key, bytes); } };
+}
+
+const manifestKey = (quality) => `manifest-${quality}.json`;
+const filesOf = (manifest) => Object.values(manifest?.sets || {}).flatMap((s) => s.files || []);
+const text = (bytes) => new TextDecoder().decode(bytes);
+
+async function sha256Hex(bytes) {
+  const d = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Download a quality's pack: its manifest, then every file not kept yet (checked against its hash). The manifest is
+ * kept last, so a stopped download leaves the pack as it was. onProgress(text, fraction).
+ * Resolves { quality, version, sets, files, downloaded, bytes } (bytes: downloaded now).
+ */
+export async function ensureTexturePack(quality, { onProgress, fetchImpl = globalThis.fetch, signal } = {}) {
+  const q = textureQuality(quality); if (!q) throw new Error(`no such texture quality: ${quality}`);
+  const store = await backend();
+  onProgress?.('Building textures: reading the list…', 0);
+  const res = await fetchImpl(MANIFEST_URL(q), { cache: 'no-store', signal });
+  if (!res.ok) throw new Error(`building textures: the list could not be read (HTTP ${res.status})`);
+  const manifest = await res.json();
+  const files = filesOf(manifest);
+  const want = []; const seen = new Set();
+  for (const f of files) { if (!seen.has(f.sha256)) { seen.add(f.sha256); if (!(await store.has(f.sha256))) want.push(f); } }
+  const total = want.reduce((n, f) => n + (f.size || 0), 0); let got = 0; let done = 0;
+  const mb = (n) => (n / 1048576).toFixed(0);
+  const say = () => onProgress?.(`Building textures (${q.toUpperCase()}): ${done} of ${want.length} files, ${mb(got)} of ${mb(total)} MB…`, total ? got / total : 1);
+  let next = 0;
+  const worker = async () => {
+    while (next < want.length) {
+      const f = want[next++];
+      const r = await fetchImpl(FILE_URL(f.sha256), { signal });
+      if (!r.ok) throw new Error(`building textures: ${f.name} could not be downloaded (HTTP ${r.status})`);
+      const bytes = new Uint8Array(await r.arrayBuffer());
+      if ((await sha256Hex(bytes)) !== f.sha256) throw new Error(`building textures: ${f.name} arrived damaged (its hash does not match)`);
+      await store.put(f.sha256, bytes);
+      got += bytes.byteLength; done++; say();
+    }
+  };
+  say();
+  await Promise.all(Array.from({ length: Math.min(PARALLEL, want.length) }, worker));
+  await store.put(manifestKey(q), new TextEncoder().encode(JSON.stringify(manifest)));
+  console.log(`[Building textures] ${q}: version ${manifest.version}, ${Object.keys(manifest.sets || {}).length} sets, ${seen.size} files; ${want.length} downloaded now (${mb(got)} MB), the rest were kept (${store.kind}).`);
+  return { quality: q, version: manifest.version || null, sets: Object.keys(manifest.sets || {}).length, files: seen.size, downloaded: want.length, bytes: got };
+}
+
+/**
+ * The pack as the export takes it, from what is kept: { quality, version, sets, getFile(name) }, or null when that
+ * quality was never downloaded. Downloads nothing.
+ */
+export async function openTexturePack(quality) {
+  const q = textureQuality(quality); if (!q) return null;
+  const store = await backend();
+  const raw = await store.get(manifestKey(q)); if (!raw) return null;
+  let manifest; try { manifest = JSON.parse(text(raw)); } catch { return null; }
+  const byName = new Map(filesOf(manifest).map((f) => [f.name, f.sha256]));
+  return { quality: q, version: manifest.version || null, sets: manifest.sets || {}, getFile: async (name) => { const sha = byName.get(name); return sha ? store.get(sha) : null; } };
+}
+
+/** Whether a quality's pack is kept, and its version: { version, sets } or null. */
+export async function texturePackState(quality) {
+  const pack = await openTexturePack(quality);
+  return pack ? { version: pack.version, sets: Object.keys(pack.sets).length } : null;
+}

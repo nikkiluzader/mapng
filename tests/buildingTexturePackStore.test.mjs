@@ -1,0 +1,51 @@
+// The texture pack's download and store (services/buildingTexturePackStore.js) and its worker route.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { ensureTexturePack, openTexturePack, texturePackState, textureQuality } from '../services/buildingTexturePackStore.js';
+import { buildingTextureKey, handleBuildingTextures } from '../worker/buildingTextures.js';
+
+const sha = (b) => createHash('sha256').update(b).digest('hex');
+const A = new Uint8Array([1, 2, 3]); const B = new Uint8Array([4, 5, 6, 7]);
+const manifest = (version, extra = {}) => ({ version, quality: '1k', sets: { S1: { kind: 'wall', family: 'brick', files: [{ name: 'S1_b.color.dds', material: 'S1_b.color.png', map: 'Color', size: 3, sha256: sha(A) }] }, ...extra } });
+const server = (m, files, log) => async (url) => {
+  log.push(String(url));
+  if (/\/api\/building-textures\/1k$/.test(url)) return new Response(JSON.stringify(m));
+  const h = /file\/([0-9a-f]{64})$/.exec(url)?.[1]; const b = files[h];
+  return b ? new Response(b) : new Response('no', { status: 404 });
+};
+
+test('the pack is downloaded once, opened without a download, and a new version fetches only what changed', async () => {
+  assert.equal(await openTexturePack('1k'), null, 'nothing kept yet');
+  const log = [];
+  const first = await ensureTexturePack('1k', { fetchImpl: server(manifest('v1'), { [sha(A)]: A }, log) });
+  assert.deepEqual([first.downloaded, first.files, first.version], [1, 1, 'v1']);
+  const pack = await openTexturePack('1k');
+  assert.equal(pack.version, 'v1'); assert.deepEqual([...(await pack.getFile('S1_b.color.dds'))], [1, 2, 3]); assert.equal(await pack.getFile('nope.dds'), null);
+  assert.deepEqual(await texturePackState('1k'), { version: 'v1', sets: 1 }); assert.equal(await texturePackState('2k'), null);
+  const log2 = [];
+  const m2 = manifest('v2', { S2: { kind: 'roof', family: 'slate', files: [{ name: 'S2_b.color.dds', material: 'S2_b.color.png', map: 'Color', size: 4, sha256: sha(B) }] } });
+  const second = await ensureTexturePack('1k', { fetchImpl: server(m2, { [sha(A)]: A, [sha(B)]: B }, log2) });
+  assert.equal(second.downloaded, 1); assert.equal(log2.filter((u) => u.includes('/file/')).length, 1, 'only the new file');
+  assert.equal((await openTexturePack('1k')).version, 'v2');
+});
+
+test('a damaged file fails the download and leaves the kept pack as it was', async () => {
+  const C = new Uint8Array([9, 9]);
+  const m3 = manifest('v3', { S3: { kind: 'wall', family: 'stone', files: [{ name: 'S3_b.color.dds', material: 'S3_b.color.png', map: 'Color', size: 2, sha256: sha(C) }] } });
+  await assert.rejects(ensureTexturePack('1k', { fetchImpl: server(m3, { [sha(A)]: A, [sha(C)]: new Uint8Array([0, 0]) }, []) }), /damaged/);
+  assert.equal((await openTexturePack('1k')).version, 'v2');
+  assert.equal(textureQuality('4k'), null); assert.equal(textureQuality('2k'), '2k');
+});
+
+test('the worker serves a quality\'s manifest and files by hash, and nothing else under the prefix', async () => {
+  const h = 'a'.repeat(64);
+  assert.equal(buildingTextureKey('/api/building-textures/1k'), 'building-textures/1k/manifest.json');
+  assert.equal(buildingTextureKey(`/api/building-textures/file/${h}`), `building-textures/files/${h}`);
+  for (const bad of ['/api/building-textures/4k', '/api/building-textures/file/../x', `/api/building-textures/file/${h}x`, '/api/building-textures/1k/manifest.json', '/api/building-textures/']) assert.equal(buildingTextureKey(bad), null, bad);
+  const env = { OSM_TILES: { get: async (k) => (k === `building-textures/files/${h}` ? { body: 'x', size: 1, httpEtag: '"e"' } : null) } };
+  const ok = await handleBuildingTextures(new Request(`https://x/api/building-textures/file/${h}`), new URL(`https://x/api/building-textures/file/${h}`), env);
+  assert.equal(ok.status, 200); assert.match(ok.headers.get('Cache-Control'), /immutable/);
+  assert.equal((await handleBuildingTextures(new Request('https://x/api/building-textures/2k'), new URL('https://x/api/building-textures/2k'), env)).status, 404);
+  assert.equal((await handleBuildingTextures(new Request(`https://x/api/building-textures/file/${h}`, { method: 'POST' }), new URL(`https://x/api/building-textures/file/${h}`), env)).status, 405);
+});
