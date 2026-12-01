@@ -305,7 +305,9 @@ const pickShare = (shares, r) => {
 
 // ── Regional habits (coarse boxes, after BeamNG.Earth's region_style) ────────
 
-const US_ROOFS = [['roofSlate', [0, 1, 2, 3]], ['roofShingle', [0, 1, 2, 3]], ['roofShingle', [4, 5, 6, 7]], ['roofSlateTiles', [1, 2]], ['roofWood', [0, 1]]];
+// (asphalt shingles on most American houses: five in eight; slate, slate tiles and wood shakes the rest)
+const US_SHINGLE = ['roofShingle', [0, 1, 1, 3, 6, 6, 7]]; const US_SHINGLE_WARM = ['roofShingle', [2, 4, 5, 5]];
+const US_ROOFS = [US_SHINGLE, US_SHINGLE, US_SHINGLE, US_SHINGLE_WARM, US_SHINGLE_WARM, ['roofSlate', [0, 1, 2, 3]], ['roofSlateTiles', [1, 2]], ['roofWood', [0, 1, 2]]];
 const CLAY = ['roofSlate', [4, 5, 6]];
 const CLAY_ROUND = ['roofRounded', [0, 1]];
 const CLAY_TILE = ['roofItaly', [0, 1]];
@@ -441,13 +443,15 @@ Object.assign(WALL_TINTS, {
 const ROOF_TINTS = {
   roofFlat: [[0.85, 0.85, 0.85], [0.62, 0.62, 0.64], [0.95, 0.93, 0.88], [0.45, 0.45, 0.46], [0.75, 0.7, 0.64]],
   roofSlate: [[1, 1, 1], [0.8, 0.66, 0.56], [0.76, 0.8, 0.9], [0.62, 0.62, 0.62], [0.95, 0.52, 0.36], [0.78, 0.4, 0.3], [1, 0.66, 0.46], [0.42, 0.43, 0.46], [0.3, 0.31, 0.33], [0.48, 0.38, 0.32]],
-  roofShingle: [[0.75, 0.72, 0.7], [0.55, 0.5, 0.48], [0.7, 0.56, 0.48], [0.62, 0.66, 0.72], [0.95, 0.52, 0.36], [0.78, 0.4, 0.3], [0.42, 0.43, 0.46], [0.36, 0.42, 0.52]],
+  // (asphalt shingles as they are sold: greys, charcoal, browns, a blue-grey and a green-grey. The texture is light,
+  // so the tints are dark: at 0.6 and up, and with the old salmon and brick red, roofs read pale and painted)
+  roofShingle: [[0.52, 0.52, 0.52], [0.36, 0.36, 0.38], [0.46, 0.38, 0.31], [0.42, 0.46, 0.5], [0.48, 0.33, 0.27], [0.34, 0.27, 0.23], [0.27, 0.28, 0.3], [0.36, 0.4, 0.36]],
   roofMetal: [[0.85, 0.86, 0.88], [0.55, 0.57, 0.6], [0.45, 0.58, 0.48], [0.62, 0.3, 0.26], [0.4, 0.42, 0.48]],
   roofRounded: [[1, 1, 1], [0.9, 0.8, 0.72]],
   roofItaly: [[1, 1, 1], [0.92, 0.85, 0.78]],
   roofOchre: [[1, 1, 1], [0.9, 0.85, 0.8]],
   roofSlateTiles: [[1, 1, 1], [0.8, 0.82, 0.86], [0.65, 0.66, 0.7]],
-  roofWood: [[1, 1, 1], [0.85, 0.8, 0.75]],
+  roofWood: [[0.62, 0.52, 0.42], [0.55, 0.5, 0.46], [0.48, 0.4, 0.33]],   // (weathered shakes: the texture is white boards)
   roofTin: [[1, 1, 1], [0.75, 0.78, 0.8], [0.62, 0.3, 0.26], [0.45, 0.58, 0.48]],
   glass: [[1, 1, 1]],
   concrete: [[0.6, 0.58, 0.54], [0.5, 0.48, 0.45]],
