@@ -720,14 +720,15 @@
       "groundModelsHint": "On: the ground is built as 3D models instead of BeamNG's terrain, so a level of several tiles or along a road can be any shape (a long strip of tiles). The level loads slower (its collision is built at load) and has no grass cover; the terrain editor does not work on it. Off: the usual terrain.",
       "buildingTextures": "Building textures",
       "buildingTexturesOff": "Native",
-      "buildingTextures_1k": "MapNG Custom 1k",
-      "buildingTextures_2k": "MapNG Custom 2k",
+      "buildingTextures_1k": "Open Source 1k",
+      "buildingTextures_2k": "Open Source 2k",
       "buildingTexturesShort": "More kinds of walls, roofs, windows and paving.",
       "buildingTexturesHint": "An extra set of textures that MapNG downloads once and keeps: bricks, renders, roofs, windows and paving. Each level carries a copy of the ones it uses, so the level is larger (a small town: about 300 MB more). Free textures from ambientCG (CC0) and patterns of MapNG's own.",
       "buildingTexturesGetting": "Downloading the textures… {pct} %",
       "buildingTexturesKept": "Textures downloaded and kept.",
       "buildingTexturesFailed": "The textures could not be downloaded. A level exported now uses the game's own.",
-      "buildingTexturesRetry": "Try again"
+      "buildingTexturesRetry": "Try again",
+      "buildingTexturesCredit": "Textures by {names}"
     },
     "weight": {
       "title": "How heavy is this level?",

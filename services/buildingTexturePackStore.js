@@ -10,6 +10,19 @@
 // and gives the export its `{ quality, version, sets, getFile(name) }`.
 
 export const TEXTURE_QUALITIES = ['1k', '2k'];
+// The texture packs the app offers, and whom each is by (shown as links under the choice when a pack is chosen).
+// One today, "Open Source": CC0 sets from ambientCG and patterns MapNG draws itself. Written as a list because packs
+// made by others are to come, each with its maker's name and link (the user, 2026-12-01: "later, we will have the
+// 'lominsa' pack with a link to credit lominsa"): a new pack is an entry here, its own folder on the server and its
+// own values in the choice.
+export const TEXTURE_PACKS = {
+  'open-source': {
+    label: 'Open Source', qualities: ['1k', '2k'],
+    credits: [{ name: 'ambientCG', url: 'https://ambientcg.com/', licence: 'CC0 1.0' }, { name: 'MapNG', url: 'https://github.com/nikkiluzader/mapng', licence: 'MIT' }],
+  },
+};
+/** The pack a choice's value belongs to ('1k' and '2k' are the Open Source pack's): its entry, or null for off. */
+export const texturePackOf = (value) => (textureQuality(value) ? TEXTURE_PACKS['open-source'] : null);
 export const textureQuality = (v) => (TEXTURE_QUALITIES.includes(String(v)) ? String(v) : null);
 const CACHE_NAME = 'mapng-building-textures';
 const FILE_URL = (sha) => `/api/building-textures/file/${sha}`;

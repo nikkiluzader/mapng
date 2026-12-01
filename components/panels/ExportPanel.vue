@@ -44,6 +44,14 @@
                 <option value="2k">{{ t('exportPanel.ui.buildingTextures_2k') }}</option>
               </select>
             </SettingRow>
+            <!-- whom the chosen pack is by -->
+            <p v-if="hasOsmData && texturePackCredits.length" class="pl-4 text-caption leading-snug text-gray-500 dark:text-gray-400" data-testid="building-textures-credit">
+              <i18n-t keypath="exportPanel.ui.buildingTexturesCredit" tag="span">
+                <template #names>
+                  <template v-for="(c, i) in texturePackCredits" :key="c.url"><span v-if="i">, </span><a :href="c.url" target="_blank" rel="noopener noreferrer" class="underline hover:text-brand">{{ c.name }}</a> ({{ c.licence }})</template>
+                </template>
+              </i18n-t>
+            </p>
             <!-- the pack's download, said here: a failed one would otherwise leave the level on the game's textures unsaid -->
             <p v-if="hasOsmData && beamNGBuildingTextures !== 'off' && texturePackLine" class="pl-4 text-caption leading-snug" :class="texturePackLine.failed ? 'text-amber-700 dark:text-amber-300' : 'text-gray-500 dark:text-gray-400'" data-testid="building-textures-status">
               {{ texturePackLine.text }}
@@ -738,7 +746,7 @@ import {
 } from 'lucide-vue-next';
 import { zipIndexOfBlob, levelZipProblems } from '../../services/zipIndex.js';
 import { VIEW_DISTANCES_M, AUTO_VIEW_DISTANCE, viewDistanceChoice, autoViewDistance } from '../../services/viewDistance.js';
-import { textureQuality } from '../../services/buildingTexturePackStore.js';
+import { textureQuality, texturePackOf } from '../../services/buildingTexturePackStore.js';
 import StageLoader from '../ui/StageLoader.vue';
 import { rasterizeMask, backgroundFraction } from '../../services/backgroundMask.js';
 import { summarizeExportSettings, translateExportSettings } from '../../services/exportSettingsSummary.js';
@@ -1191,6 +1199,7 @@ const refreshExportDataStatus = () => {
   const st = td ? exportDataState(td, exportDataOptions.value) : null;
   exportDataStatus.value = st ? { ...st } : null;
 };
+const texturePackCredits = computed(() => texturePackOf(beamNGBuildingTextures.value)?.credits || []);
 // (the texture pack's part of the data step, for the line under its choice)
 const texturePackLine = computed(() => {
   const st = exportDataStatus.value; if (!st || st.status === 'idle') return null;

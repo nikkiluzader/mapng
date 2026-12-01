@@ -715,14 +715,15 @@
       "groundModelsHint": "An: Der Boden wird als 3D-Modelle statt als BeamNG-Terrain gebaut, so kann ein Level aus mehreren Kacheln oder entlang einer Straße jede Form haben (ein langer Streifen aus Kacheln). Das Level lädt langsamer (seine Kollision wird beim Laden gebaut) und hat keinen Grasbewuchs; der Terrain-Editor funktioniert darauf nicht. Aus: das übliche Terrain.",
       "buildingTextures": "Gebäudetexturen",
       "buildingTexturesOff": "Nativ",
-      "buildingTextures_1k": "MapNG Custom 1k",
-      "buildingTextures_2k": "MapNG Custom 2k",
+      "buildingTextures_1k": "Open Source 1k",
+      "buildingTextures_2k": "Open Source 2k",
       "buildingTexturesShort": "Mehr Arten von Wänden, Dächern, Fenstern und Pflaster.",
       "buildingTexturesHint": "Ein zusätzlicher Satz Texturen, den MapNG einmal herunterlädt und behält: Ziegel, Putz, Dächer, Fenster und Pflaster. Jedes Level enthält eine Kopie der verwendeten Texturen und wird dadurch größer (eine Kleinstadt: etwa 300 MB mehr). Freie Texturen von ambientCG (CC0) und eigene Muster von MapNG.",
       "buildingTexturesGetting": "Texturen werden heruntergeladen… {pct} %",
       "buildingTexturesKept": "Texturen heruntergeladen und gespeichert.",
       "buildingTexturesFailed": "Die Texturen konnten nicht heruntergeladen werden. Ein jetzt exportiertes Level verwendet die des Spiels.",
-      "buildingTexturesRetry": "Erneut versuchen"
+      "buildingTexturesRetry": "Erneut versuchen",
+      "buildingTexturesCredit": "Texturen von {names}"
     },
     "weight": {
       "title": "Wie schwer ist dieses Level?",

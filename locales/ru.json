@@ -715,14 +715,15 @@
       "groundModelsHint": "Вкл.: земля строится из 3D-моделей вместо ландшафта BeamNG, поэтому уровень из нескольких тайлов или вдоль дороги может иметь любую форму (длинная полоса плиток). Уровень загружается дольше (его коллизия строится при загрузке) и не имеет травы; редактор ландшафта на нём не работает. Выкл.: обычный ландшафт.",
       "buildingTextures": "Текстуры зданий",
       "buildingTexturesOff": "Родные",
-      "buildingTextures_1k": "MapNG Custom 1k",
-      "buildingTextures_2k": "MapNG Custom 2k",
+      "buildingTextures_1k": "Open Source 1k",
+      "buildingTextures_2k": "Open Source 2k",
       "buildingTexturesShort": "Больше видов стен, крыш, окон и мощения.",
       "buildingTexturesHint": "Дополнительный набор текстур, который MapNG скачивает один раз и хранит: кирпич, штукатурка, крыши, окна и мощение. Каждый уровень содержит копию использованных текстур, поэтому он больше (небольшой город: примерно на 300 МБ). Свободные текстуры ambientCG (CC0) и собственные узоры MapNG.",
       "buildingTexturesGetting": "Загрузка текстур… {pct} %",
       "buildingTexturesKept": "Текстуры загружены и сохранены.",
       "buildingTexturesFailed": "Не удалось загрузить текстуры. Уровень, экспортированный сейчас, использует текстуры игры.",
-      "buildingTexturesRetry": "Повторить"
+      "buildingTexturesRetry": "Повторить",
+      "buildingTexturesCredit": "Текстуры: {names}"
     },
     "weight": {
       "title": "Насколько тяжёлый этот уровень?",

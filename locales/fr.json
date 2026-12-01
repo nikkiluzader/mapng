@@ -715,14 +715,15 @@
       "groundModelsHint": "Activé : le sol est construit en modèles 3D au lieu du terrain de BeamNG, ainsi un niveau de plusieurs tuiles ou le long d'une route peut avoir n'importe quelle forme (une longue bande de tuiles). Le niveau se charge plus lentement (sa collision est construite au chargement) et n'a pas d'herbe ; l'éditeur de terrain ne fonctionne pas dessus. Désactivé : le terrain habituel.",
       "buildingTextures": "Textures des bâtiments",
       "buildingTexturesOff": "Natives",
-      "buildingTextures_1k": "MapNG Custom 1k",
-      "buildingTextures_2k": "MapNG Custom 2k",
+      "buildingTextures_1k": "Open Source 1k",
+      "buildingTextures_2k": "Open Source 2k",
       "buildingTexturesShort": "Plus de sortes de murs, de toits, de fenêtres et de pavages.",
       "buildingTexturesHint": "Un jeu de textures supplémentaire que MapNG télécharge une fois et conserve : briques, enduits, toits, fenêtres et pavages. Chaque niveau embarque une copie de celles qu'il utilise, il est donc plus lourd (une petite ville : environ 300 Mo de plus). Textures libres d'ambientCG (CC0) et motifs propres à MapNG.",
       "buildingTexturesGetting": "Téléchargement des textures… {pct} %",
       "buildingTexturesKept": "Textures téléchargées et conservées.",
       "buildingTexturesFailed": "Les textures n'ont pas pu être téléchargées. Un niveau exporté maintenant utilise celles du jeu.",
-      "buildingTexturesRetry": "Réessayer"
+      "buildingTexturesRetry": "Réessayer",
+      "buildingTexturesCredit": "Textures de {names}"
     },
     "weight": {
       "title": "Quel est le poids de ce niveau ?",
