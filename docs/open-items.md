@@ -308,5 +308,6 @@ Each was open when its section moved. Detail in the H section named.
   - On dev after dev.2 (not in a build, not on main): the pack's download state under its choice with "Try again"
     (2aea8f6, checked in a browser with the route failing, then serving); the pack's textures once at the root of a
     level built in pieces (a83360f, checked by merging one export as two pieces; not loaded in the game).
-  - Waiting on the game being open: `scratch/buildings/pk/ref_leeds_pack.zip` and `ref_tychonas_pack.zip` (exported
-    2026-12-01, 77 and 51 sets) to look at and to measure frame rate; delete both after.
+  - Done 2026-12-01: Leeds and tychonas looked at with the pack; the choice renamed (Native / Open Source 1k / 2k)
+    with credit links; building parts (Simple 3D Buildings) read, first version. Owed on parts: a scene in the
+    test levels, the 2D and 3D previews, the canopies from the street.

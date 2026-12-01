@@ -516,6 +516,9 @@ export const parseOverpassResponse = (data, bounds) => {
     // (building=no says the outline is not a building: a water-sports base's grounds on Lac de Tignes, 5,400 m2 by the
     // beach, came out a building over the beach and the marina (Fizz_Mechanic 4.1))
     if ((!!tags.building && tags.building !== "no") || ["castle", "fort", "monastery", "tower", "ruins"].includes(tags.historic)) return "building";
+    // (a part of a building mapped in parts, Simple 3D Buildings: built in place of its outline where the parts
+    // cover it, services/buildingParts.js; they were dropped here before)
+    if (tags["building:part"] && tags["building:part"] !== "no") return "building";
     if (tags.natural === "coastline") return "coastline";
     if (
       tags.natural === "water" || tags.waterway ||

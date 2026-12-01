@@ -1,6 +1,7 @@
 // Building models: built on workers, written in tiles, with the collision model.
 // Moved out of exportBeamNGLevel.js unchanged.
 import * as THREE from 'three';
+import { resolveBuildingParts } from './buildingParts.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createOSMGroup, SCENE_SIZE } from './export3d.js';
 import { buildTexturedBuildings, buildingContext, screenBuilding, BUILDING_TILE_M } from './beamngBuildings.js';
@@ -147,9 +148,12 @@ export async function generateOSMObjectsDAE(terrainData, worldSize, reportStats 
   const squareSize = worldSize / terrainData.width;
   // (carports are open roofs on posts: native carport models, not walls)
   // (a filling station's canopy: the game's pump island brings its own)
-  const features = terrainData.osmFeatures.filter((f) => !isCarportFeature(f) && !fuelLayout(terrainData, squareSize).used.has(f.id))
+  const mapFeatures = terrainData.osmFeatures.filter((f) => !isCarportFeature(f) && !fuelLayout(terrainData, squareSize).used.has(f.id))
     // (copies with export-only tags: a bridge's tower houses on their decks)
     .map((f) => replace?.get(f) || f);
+  // Buildings mapped in parts (Simple 3D Buildings): the parts are built in place of an outline they cover
+  const { features, stats: partStats } = resolveBuildingParts(mapFeatures);
+  console.log(`[BeamNG Export Service] Building parts (building:part): ${partStats.parts ? `${partStats.parts} mapped; ${partStats.built} built in place of ${partStats.outlinesReplaced} outline(s) (${partStats.raised} start above the ground, ${partStats.orphanParts} with no outline round them); ${partStats.partsDropped} left out under an outline they cover less than half of (the outline is built)` : 'none mapped here'}.`);
   const project = (lat, lng) => geoToWorldPoint(lat, lng, terrainData, squareSize, 0);
   const buildOptions = { texturePack, onTile, onStatus, maxBuildings: exportState.caps.buildings, tileM: buildingTileSize(worldSize), squareSize, groundAt: terrainGroundAt(terrainData, squareSize), drape: terrainDrape(terrainData, squareSize), raceways, gateRoads, dams };
   const parallel = await buildBuildingsOnWorkers(terrainData, features, project, buildOptions);

@@ -619,6 +619,9 @@ export function planBuilding(tags = {}, { area, seed, lat, lon, rectFill, levels
   if (SHED_CLASSES.has(cls) || (cls === 'yes' && area < 40)) kind = 'shed';
   else if (INDUSTRIAL_CLASSES.has(cls) || (BIG_BOX_CLASSES.has(cls) && area > 2500)) kind = 'industrial';
   else if (HOUSE_CLASSES.has(cls) || (cls === 'yes' && area < 220)) kind = 'house';
+  // (a part of a building mapped in parts, services/buildingParts.js: its kind is its building's, whatever its own
+  // size: a 20 m2 glass bay on an apartment block is no shed, and glass is a block's curtain wall)
+  if (tags['mapng:part']) kind = material === 'glass' ? 'block' : (HOUSE_CLASSES.has(cls) ? 'house' : 'block');
   const hasShop = !!(tags.shop || (tags.amenity && ['restaurant', 'cafe', 'bank', 'pharmacy', 'fast_food', 'bar', 'pub'].includes(tags.amenity)));
   const isOffice = cls === 'office' || !!tags.office;
 
@@ -792,6 +795,11 @@ export function planBuilding(tags = {}, { area, seed, lat, lon, rectFill, levels
     windows: kind === 'house' && !fort,
     look: kind === 'house' ? houseLook(style, r) : null,
   };
+  // (a roof mapped as a part of a building, building:part=roof: a plain slab, no windows round its edge)
+  if (tags['mapng:part'] === 'roof') {
+    return { ...plan, bare: true, kind: 'shed', floors: 1, wall: 'concrete', wallFamily: 'concrete', band: null, office: false, shopFloor: false, windows: false, look: null,
+      roof: 'flat', roofMat: 'concrete', roofTint: shade(taggedRoof || [0.72, 0.72, 0.72]), wallTint: shade(tagged || [0.82, 0.82, 0.8]) };
+  }
   if (worship || fort) return plan;
   const special = specialClassLook(plan, tags, { cls, r, explicitH, levels, rectFill, tagged, taggedRoof, shade });
   if (special) return special;
@@ -1191,7 +1199,7 @@ function houseWindows(m, a, b, base, floors, floorH, zTop, winUv = WIN_UV, look 
 
 // ── Roofs ────────────────────────────────────────────────────────────────────
 
-function flatRoof(m, ring, holes, z, mat, col) {
+function flatRoof(m, ring, holes, z, mat, col, { down = false } = {}) {
   const contour = ring.map(([x, y]) => new THREE.Vector2(x, y));
   const holeVecs = holes.map((h) => h.map(([x, y]) => new THREE.Vector2(x, y)));
   const tris = THREE.ShapeUtils.triangulateShape(contour, holeVecs);
@@ -1200,6 +1208,7 @@ function flatRoof(m, ring, holes, z, mat, col) {
   for (const [i, j, k] of tris) {
     let a = all[i]; let b = all[j]; let c = all[k];
     if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0) [b, c] = [c, b];   // face up
+    if (down) [b, c] = [c, b];   // (the underside of a part that starts above the ground: seen from below)
     m.tri(mat, [a[0], a[1], z], [b[0], b[1], z], [c[0], c[1], z],
       [a[0] / uvM, a[1] / uvM], [b[0] / uvM, b[1] / uvM], [c[0] / uvM, c[1] / uvM], col);
   }
@@ -2055,10 +2064,14 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
     const churchGlass = isChurch && !plan.band && !plan.office && !!packSets?.[WINDOW_SHEET_ID]?.cells?.styles?.includes('lancet');
     const windowSheet = packSets?.[WINDOW_SHEET_ID]?.cells && (plan.windows || churchGlass) ? { mat: packKey(WINDOW_SHEET_ID), cells: packSets[WINDOW_SHEET_ID].cells } : null;
     if (windowSheet) { stats.packSets = stats.packSets || {}; stats.packSets[WINDOW_SHEET_ID] = (stats.packSets[WINDOW_SHEET_ID] || 0) + 1; }
-    const base = zMax;
+    // A part of a building mapped in parts (services/buildingParts.js) may start above the ground: its walls begin
+    // there, with a soffit under it, and it gets none of a whole building's details (doors, steps, chimneys, signs).
+    const isPart = !!tags['mapng:part']; const partBase = Math.max(0, Number.parseFloat(tags['mapng:part_base']) || 0);
+    const base = zMax + partBase;
     // the walls reach down past the lowest ground: on a slope a skirt, so no
     // corner floats over the falling street
-    const z0 = zMin - (zMax - zMin > SKIRT_SLOPE_M ? SKIRT_M : FOUNDATION_M);
+    const z0 = partBase > 0 ? base : zMin - (zMax - zMin > SKIRT_SLOPE_M ? SKIRT_M : FOUNDATION_M);
+    if (isPart) { stats.details.parts = (stats.details.parts || 0) + 1; if (partBase > 0) { flatRoof(builder, ring, holes, base, 'concrete', [0.7, 0.7, 0.7], { down: true }); stats.details.raisedParts = (stats.details.raisedParts || 0) + 1; } }
     const eave = base + plan.eaveH;
     // (no wooden plinth: concrete under wood)
     const plinthMat = plan.wall && plan.wallFamily !== 'siding' ? plan.wall : 'panel';
@@ -2173,6 +2186,7 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
     }
 
     // ── details (buildingDetails.js) ──
+    if (!isPart) {
     const worship = tags.amenity === 'place_of_worship' || WORSHIP_CLASSES.has(plan.cls);
     const religion = String(tags.religion || '').toLowerCase();
     const roofBox = parts ? parts.main : skel ? null : box;   // (the body the chimney stands on; none on a skeleton roof: it has no one ridge)
@@ -2305,6 +2319,7 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
       }
     }
 
+    }   // (details: not on a part)
     count++;
     bump(stats.kinds, plan.kind);
     bump(stats.classes, plan.cls);
