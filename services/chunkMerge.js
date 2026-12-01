@@ -10,6 +10,8 @@
 // - ground materials renamed per chunk (each shows its own base texture).
 // Heights along the seams are evened before this, in each chunk's export (plan: "seam heights").
 
+import { PACK_LEVEL_DIR } from './buildingTexturePack.js';
+
 const LEVEL_WIDE = new Set(['TerrainBlock', 'LevelInfo', 'ScatterSky', 'TimeOfDay', 'CloudLayer', 'SkyBox', 'Sun', 'WaterPlane', 'SpawnSphere', 'CameraBookmark', 'BeamNGWorldIconsRenderer', 'CubemapData', 'Precipitation', 'Forest', 'ForestWindEmitter', 'GroundCover', 'TerrainMaterialSet', 'SFXEmitter']);
 const LINES = new Set(['DecalRoad', 'River', 'MeshRoad']);
 // (single objects of other classes: the MapNG flag at the spawn)
@@ -206,11 +208,14 @@ function capSpots(spots, max = SITES_MAX_SPOTS) {
 export function rewritePaths(text, fromLevel, toLevel, key) {
   return text
     .split(`levels/${fromLevel}/map_assets/official_assets/`).join(`levels/${toLevel}/__OFFICIAL__/`)
+    // (the texture pack's files: the same in every chunk, kept once at the root)
+    .split(`levels/${fromLevel}/${PACK_LEVEL_DIR}/`).join(`levels/${toLevel}/__PACKTEX__/`)
     // (the anchor terrain's files are level-wide, kept at the root)
     .split(`levels/${fromLevel}/art/terrains/terrain.`).join(`levels/${toLevel}/__OFFICIAL__/../art/terrains/terrain.`)
     .split(`levels/${fromLevel}/`).join(`levels/${toLevel}/chunks/${key}/`)
     .split(`levels/${toLevel}/__OFFICIAL__/../art/terrains/terrain.`).join(`levels/${toLevel}/art/terrains/terrain.`)
     .split(`levels/${toLevel}/__OFFICIAL__/`).join(`levels/${toLevel}/map_assets/official_assets/`)
+    .split(`levels/${toLevel}/__PACKTEX__/`).join(`levels/${toLevel}/${PACK_LEVEL_DIR}/`)
     .split('mapng_ground_').join(`mapng_ground_c${key}_`);
 }
 
@@ -296,8 +301,9 @@ export function createChunkMerger(sink, levelName, { log = () => {}, bounds = nu
         const obj = JSON.parse(rewritePaths(await f.async('string'), c.levelName, levelName, c.key));
         materials.set(path, { ...(materials.get(path) || {}), ...obj }); continue;
       }
-      // the game's bundled models: once, at the level root
-      if (rel.startsWith('map_assets/official_assets/')) {
+      // the game's bundled models, and the texture pack's files (every chunk carries the sets it uses: the same
+      // files, and a level of many chunks held a copy in each): once, at the level root
+      if (rel.startsWith('map_assets/official_assets/') || rel.startsWith(`${PACK_LEVEL_DIR}/`)) {
         const path = `levels/${levelName}/${rel}`;
         if (!sink.has(path)) { await put(path, await f.async('uint8array')); assets++; }
         continue;

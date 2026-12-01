@@ -150,3 +150,8 @@ test('the ground-as-models anchor terrain: small, under the spawn (the map scree
   const p = groundAnchorPosition([100, -2500, 22]);
   assert.deepEqual(p.map((v) => Math.round(v * 10) / 10), [100 - side / 2, -2500 - side / 2, 22 - GROUND_ANCHOR_DEPTH_M].map((v) => Math.round(v * 10) / 10));
 });
+
+test('the texture pack\'s files are named at the level root, not under a chunk', () => {
+  const t = rewritePaths('/levels/a_c0/map_assets/custom_assets/osm_objects/textures/Bricks051_b.color.png /levels/a_c0/map_assets/custom_assets/osm_objects/beamng_facade_e.png', 'a_c0', 'a', '0_0');
+  assert.equal(t, '/levels/a/map_assets/custom_assets/osm_objects/textures/Bricks051_b.color.png /levels/a/chunks/0_0/map_assets/custom_assets/osm_objects/beamng_facade_e.png');
+});
