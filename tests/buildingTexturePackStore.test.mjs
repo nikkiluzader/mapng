@@ -49,3 +49,14 @@ test('the worker serves a quality\'s manifest and files by hash, and nothing els
   assert.equal((await handleBuildingTextures(new Request('https://x/api/building-textures/2k'), new URL('https://x/api/building-textures/2k'), env)).status, 404);
   assert.equal((await handleBuildingTextures(new Request(`https://x/api/building-textures/file/${h}`, { method: 'POST' }), new URL(`https://x/api/building-textures/file/${h}`), env)).status, 405);
 });
+
+test('the data step is wanted for the texture pack alone, and not when buildings are off or the choice is off', async () => {
+  const { exportDataNeeds } = await import('../services/exportData.js');
+  const td = { bounds: { north: 1, south: 0, east: 1, west: 0 }, width: 512, height: 512, osmFeatures: [] };
+  const base = { includeBackdrop: false, roadType: 'none' };
+  assert.equal(exportDataNeeds(td, { ...base, buildingTextures: 'off' }), null);
+  assert.equal(exportDataNeeds(td, { ...base, buildingTextures: '1k', includeBuildings: false }), null);
+  const n = exportDataNeeds(td, { ...base, buildingTextures: '1k', includeBuildings: true });
+  assert.equal(n.textures, '1k'); assert.ok(n.key.includes('|1k|'));
+  assert.notEqual(exportDataNeeds(td, { ...base, buildingTextures: '2k' }).key, n.key, 'another quality is another data step');
+});

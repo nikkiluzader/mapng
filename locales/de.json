@@ -712,7 +712,13 @@
       "bundleOsm": "Kartendaten für Fehlerberichte beilegen",
       "bundleOsmHint": "An: Die OpenStreetMap-Daten, aus denen das Level gebaut wurde, kommen mit ins Level (levels/<name>/mapng_source/, höchstens ein paar MB, vom Spiel nie gelesen), damit ein Fehlerbericht auf genau denselben Daten nachgebaut werden kann. Aus: weggelassen.",
       "groundModels": "Boden als Modelle (experimentell)",
-      "groundModelsHint": "An: Der Boden wird als 3D-Modelle statt als BeamNG-Terrain gebaut, so kann ein Level aus mehreren Kacheln oder entlang einer Straße jede Form haben (ein langer Streifen aus Kacheln). Das Level lädt langsamer (seine Kollision wird beim Laden gebaut) und hat keinen Grasbewuchs; der Terrain-Editor funktioniert darauf nicht. Aus: das übliche Terrain."
+      "groundModelsHint": "An: Der Boden wird als 3D-Modelle statt als BeamNG-Terrain gebaut, so kann ein Level aus mehreren Kacheln oder entlang einer Straße jede Form haben (ein langer Streifen aus Kacheln). Das Level lädt langsamer (seine Kollision wird beim Laden gebaut) und hat keinen Grasbewuchs; der Terrain-Editor funktioniert darauf nicht. Aus: das übliche Terrain.",
+      "buildingTextures": "Gebäudetexturen",
+      "buildingTexturesOff": "Die des Spiels",
+      "buildingTextures_1k": "MapNG-Paket (etwa {mb} MB)",
+      "buildingTextures_2k": "MapNG-Paket, feiner (etwa {gb} GB)",
+      "buildingTexturesShort": "Mehr Arten von Wänden, Dächern, Fenstern und Pflaster.",
+      "buildingTexturesHint": "Ein zusätzlicher Satz Texturen, den MapNG einmal herunterlädt und behält: Ziegel, Putz, Dächer, Fenster und Pflaster. Jedes Level enthält eine Kopie der verwendeten Texturen und wird dadurch größer (eine Kleinstadt: etwa 300 MB mehr). Freie Texturen von ambientCG (CC0) und eigene Muster von MapNG."
     },
     "weight": {
       "title": "Wie schwer ist dieses Level?",

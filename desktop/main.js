@@ -327,6 +327,8 @@ function spawnRunner(script, dir) {
     // (UV_THREADPOOL_SIZE: native zlib compresses on that many threads, 4 by default)
     env: {
       ...process.env, MAPNG_ASSETS: DIST, MAPNG_API_ORIGIN: API_ORIGIN, MAPNG_VERSION: app.getVersion(),
+      // (the optional building texture pack: downloaded once and kept here, services/buildingTexturePackStore.js)
+      MAPNG_TEXTURE_PACK_DIR: path.join(app.getPath('userData'), 'building-textures'),
       // (the runner refuses addresses that are not on MapNG's list, as the window does: runner/browserShims.mjs)
       MAPNG_NET_GUARD: guardOn() ? '1' : '0',
       ELECTRON_RUN_AS_NODE: undefined, UV_THREADPOOL_SIZE: String(Math.min(64, os.cpus().length)),

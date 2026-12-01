@@ -63,6 +63,7 @@ export const EXPORT_FIELDS = [
   ['water', 'mapng_beamNGIncludeWater', 'bool', true],
   ['trees', 'mapng_beamNGIncludeTrees', 'bool', true],
   ['forestDensity', 'mapng_beamNGForestDensity', ['light', 'normal', 'dense', 'veryDense'], 'normal'],
+  ['buildingTextures', 'mapng_beamNGBuildingTextures', ['off', '1k', '2k'], 'off'],   // the optional texture pack: services/buildingTexturePackStore.js
   ['viewDistance', 'mapng_beamNGViewDistance', ['auto', '2000', '4000', '8000', '12000', '16000'], 'auto'],   // metres: services/viewDistance.js
   ['rocks', 'mapng_beamNGIncludeRocks', 'bool', true],
   ['safeCaps', 'mapng_beamNGSafeCaps', 'bool', true],
@@ -99,7 +100,7 @@ const LIST_KINDS = { contentList: sanitizeContentOff, tagList: sanitizeExcludeTa
 /** Whether a field holds a list (stored as JSON; not counted in the settings stats). */
 export const isListField = ([, , kind]) => Object.hasOwn(LIST_KINDS, kind);
 // (not counted in the settings stats: public/data.html lists every counted setting)
-const NOT_COUNTED = new Set(['fallbackSource', 'contentOff', 'excludeTags', 'basicPreset', 'viewDistance', 'assumeParking', 'followSurvey', 'bundleOsm', 'groundModels', 'decalSidewalks', 'curbHeight']);
+const NOT_COUNTED = new Set(['buildingTextures', 'fallbackSource', 'contentOff', 'excludeTags', 'basicPreset', 'viewDistance', 'assumeParking', 'followSurvey', 'bundleOsm', 'groundModels', 'decalSidewalks', 'curbHeight']);
 export const isCountedField = (field) => !NOT_COUNTED.has(field[0]) && !isListField(field);
 
 /** Data-part settings kept outside the run configuration: [name, key, kind, default]. */

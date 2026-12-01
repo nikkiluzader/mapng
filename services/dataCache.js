@@ -27,7 +27,8 @@ const OSM_TTL_MS = 7 * 24 * 3600 * 1000;
 const TOUCH_MS = 3600 * 1000;   // a hit refreshes its last-used time at most this often
 
 // (the app's services that aren't map data, and requests that must stay live)
-const NOT_DATA = /\/api\/(usage|share|crash|hotspots|report|version|feedback|nominatim[\w-]*)\b|api\.github\.com|\/releases\b|\/gpxz\/v1\/account|\/api\/gpxz\/status/i;
+// (and the texture pack: kept in its own store for good, services/buildingTexturePackStore.js)
+const NOT_DATA = /\/api\/(building-textures|usage|share|crash|hotspots|report|version|feedback|nominatim[\w-]*)\b|api\.github\.com|\/releases\b|\/gpxz\/v1\/account|\/api\/gpxz\/status/i;
 
 /** Whether a request is map data the cache keeps: a GET (or an Overpass POST) to another origin, or the app's data proxies. */
 export function isDataRequest(url, method = 'GET', origin = (typeof location !== 'undefined' ? location.origin : '')) {

@@ -717,7 +717,13 @@
       "bundleOsm": "Include the map data for bug reports",
       "bundleOsmHint": "On: the OpenStreetMap data the level was built from goes into the level (levels/<name>/mapng_source/, a few MB at most, which the game never reads), so a report about the level can be rebuilt on exactly the same data. Off: left out.",
       "groundModels": "Ground as models (experimental)",
-      "groundModelsHint": "On: the ground is built as 3D models instead of BeamNG's terrain, so a level of several tiles or along a road can be any shape (a long strip of tiles). The level loads slower (its collision is built at load) and has no grass cover; the terrain editor does not work on it. Off: the usual terrain."
+      "groundModelsHint": "On: the ground is built as 3D models instead of BeamNG's terrain, so a level of several tiles or along a road can be any shape (a long strip of tiles). The level loads slower (its collision is built at load) and has no grass cover; the terrain editor does not work on it. Off: the usual terrain.",
+      "buildingTextures": "Building textures",
+      "buildingTexturesOff": "The game's own",
+      "buildingTextures_1k": "MapNG pack (about {mb} MB)",
+      "buildingTextures_2k": "MapNG pack, finer (about {gb} GB)",
+      "buildingTexturesShort": "More kinds of walls, roofs, windows and paving.",
+      "buildingTexturesHint": "An extra set of textures that MapNG downloads once and keeps: bricks, renders, roofs, windows and paving. Each level carries a copy of the ones it uses, so the level is larger (a small town: about 300 MB more). Free textures from ambientCG (CC0) and patterns of MapNG's own."
     },
     "weight": {
       "title": "How heavy is this level?",

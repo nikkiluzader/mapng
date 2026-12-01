@@ -712,7 +712,13 @@
       "bundleOsm": "Includi i dati della mappa per le segnalazioni",
       "bundleOsmHint": "Attivo: i dati OpenStreetMap con cui è stato costruito il livello vengono inclusi (levels/<name>/mapng_source/, al massimo pochi MB, mai letti dal gioco), così una segnalazione sul livello può essere ricostruita esattamente sugli stessi dati. Disattivo: esclusi.",
       "groundModels": "Terreno come modelli (sperimentale)",
-      "groundModelsHint": "Attivo: il terreno è costruito come modelli 3D invece del terreno di BeamNG, così un livello di più tessere o lungo una strada può avere qualsiasi forma (una lunga striscia di riquadri). Il livello si carica più lentamente (la sua collisione è costruita al caricamento) e non ha erba; l'editor del terreno non funziona su di esso. Disattivo: il terreno solito."
+      "groundModelsHint": "Attivo: il terreno è costruito come modelli 3D invece del terreno di BeamNG, così un livello di più tessere o lungo una strada può avere qualsiasi forma (una lunga striscia di riquadri). Il livello si carica più lentamente (la sua collisione è costruita al caricamento) e non ha erba; l'editor del terreno non funziona su di esso. Disattivo: il terreno solito.",
+      "buildingTextures": "Texture degli edifici",
+      "buildingTexturesOff": "Quelle del gioco",
+      "buildingTextures_1k": "Pacchetto MapNG (circa {mb} MB)",
+      "buildingTextures_2k": "Pacchetto MapNG, più fine (circa {gb} GB)",
+      "buildingTexturesShort": "Più tipi di muri, tetti, finestre e pavimentazioni.",
+      "buildingTexturesHint": "Un insieme aggiuntivo di texture che MapNG scarica una volta e conserva: mattoni, intonaci, tetti, finestre e pavimentazioni. Ogni livello porta con sé una copia di quelle che usa, quindi è più grande (una cittadina: circa 300 MB in più). Texture libere di ambientCG (CC0) e motivi propri di MapNG."
     },
     "weight": {
       "title": "Quanto è pesante questo livello?",

@@ -279,7 +279,8 @@ function bitmapOf(drawable) {
 
 // ---- the terrain's sources, recorded and replayed --------------------------
 
-const PASS_THROUGH = /^(blob:|data:|\/(?!api\/))/;
+// (and the texture pack's own requests: kept in its own folder, services/buildingTexturePackStore.js, not twice)
+const PASS_THROUGH = /^(blob:|data:|\/(?!api\/)|\/api\/building-textures\/)/;
 
 /** The request a recorded response answers (the same whichever mirror served it). */
 /**

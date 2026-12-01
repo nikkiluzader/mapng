@@ -36,6 +36,14 @@
                 <option v-for="m in VIEW_DISTANCES_M" :key="m" :value="m">{{ m / 1000 }} km</option>
               </select>
             </SettingRow>
+            <!-- the optional texture pack (services/buildingTexturePackStore.js): downloaded once by the data step, kept -->
+            <SettingRow v-if="hasOsmData" :label="t('exportPanel.ui.buildingTextures')" :hint="t('exportPanel.ui.buildingTexturesShort')" :more="t('exportPanel.ui.buildingTexturesHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')">
+              <select v-model="beamNGBuildingTextures" :class="SELECT_XS" data-testid="building-textures">
+                <option value="off">{{ t('exportPanel.ui.buildingTexturesOff') }}</option>
+                <option value="1k">{{ t('exportPanel.ui.buildingTextures_1k', { mb: TEXTURE_PACK_MB['1k'] }) }}</option>
+                <option value="2k">{{ t('exportPanel.ui.buildingTextures_2k', { gb: (TEXTURE_PACK_MB['2k'] / 1000).toFixed(1) }) }}</option>
+              </select>
+            </SettingRow>
             <SettingRow :label="t('exportPanel.baseTexture')">
               <select v-model="beamNGBaseTexture" :class="SELECT_XS" @change="handleBeamNGBaseTextureChange">
                 <option value="none">{{ t('exportPanel.none') }}</option>
@@ -725,6 +733,7 @@ import {
 } from 'lucide-vue-next';
 import { zipIndexOfBlob, levelZipProblems } from '../../services/zipIndex.js';
 import { VIEW_DISTANCES_M, AUTO_VIEW_DISTANCE, viewDistanceChoice, autoViewDistance } from '../../services/viewDistance.js';
+import { textureQuality, TEXTURE_PACK_MB } from '../../services/buildingTexturePackStore.js';
 import StageLoader from '../ui/StageLoader.vue';
 import { rasterizeMask, backgroundFraction } from '../../services/backgroundMask.js';
 import { summarizeExportSettings, translateExportSettings } from '../../services/exportSettingsSummary.js';
@@ -1034,6 +1043,9 @@ const beamNGIncludeTrees = legacyOn.trees;
 const FOREST_DENSITY_KEYS = ['light', 'normal', 'dense', 'veryDense'];
 const storedForestDensity = localStorage.getItem('mapng_beamNGForestDensity');
 const beamNGForestDensity = ref(FOREST_DENSITY_KEYS.includes(storedForestDensity) ? storedForestDensity : 'normal');
+// (the optional texture pack: off, 1k or 2k; services/buildingTexturePackStore.js)
+const beamNGBuildingTextures = ref(textureQuality(localStorage.getItem('mapng_beamNGBuildingTextures')) || 'off');
+watch(beamNGBuildingTextures, (v) => localStorage.setItem('mapng_beamNGBuildingTextures', v));
 // (how far the game draws: services/viewDistance.js)
 const beamNGViewDistance = ref(viewDistanceChoice(localStorage.getItem('mapng_beamNGViewDistance')));
 // (what Auto comes to for this map: its width, 4 km at least, 16 km at most)
@@ -1156,6 +1168,8 @@ const exportDataOptions = computed(() => {
     backdropGpxzApiKey: source === 'gpxz' ? String(props.gpxzApiKey || '') : '',
     backdropImagery: source === 'global30m' ? beamNGBackdropImagery.value : 'standard',
     backdropStitchLimit,
+    includeBuildings: hasOsmData.value && built('buildings'),
+    buildingTextures: beamNGBuildingTextures.value,
     roadType: hasOsmData.value && built('roadSurfaces') ? 'decal' : 'none',
     includeBridges: built('bridges'),
     lidarDecks: !advancedMode.value || beamNGLidarDecks.value,
@@ -2502,6 +2516,7 @@ const handleBeamNGLevelExport = async ({ keepCheck = false } = {}) => {
       backdropImagery: effectiveBackdropSource === 'global30m' ? beamNGBackdropImagery.value : 'standard',
       backdropStitchLimit,
       includeBuildings: effectiveIncludeBuildings,
+      buildingTextures: effectiveIncludeBuildings ? beamNGBuildingTextures.value : 'off',
       includeWater: effectiveIncludeWater,
       seaLevelOffset: effectiveSeaLevelOffset,
       includeTrees: effectiveIncludeTrees,
@@ -2538,6 +2553,7 @@ const handleBeamNGLevelExport = async ({ keepCheck = false } = {}) => {
       backdropImagery: effectiveBackdropSource === 'global30m' ? beamNGBackdropImagery.value : 'standard',
       backdropStitchLimit,
       includeBuildings: effectiveIncludeBuildings,
+      buildingTextures: effectiveIncludeBuildings ? beamNGBuildingTextures.value : 'off',
       pbrSource: effectivePbrSource,
       includeWater: effectiveIncludeWater,
       seaLevelOffset: effectiveSeaLevelOffset,
