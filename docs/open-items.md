@@ -294,3 +294,12 @@ Each was open when its section moved. Detail in the H section named.
 6. Security pass: the Windows build with fuses not started on Windows; on mapng.com, `/admin` carries the content
    policy and Cloudflare's injected script takes its nonce. H > Now: security pass 2026-11-23. (Check if still
    open.)
+
+- **Buildings and the texture pack (2026-11-30 to 12-01, on dev, not on main).** Status and open points:
+  `refs/output/buildings-plan.md` (status log). Draft notes: `refs/output/release-notes-0.3.10.md`.
+  - Pack on R2 (`building-textures/`): files uploaded 2026-12-01; manifests go up last. Served by
+    `/api/building-textures/…` once the worker with the route is deployed (dev is behind Access; main needs the
+    user's go-ahead and the sweep).
+  - Checks owed: Leeds and tychonas with the pack; frame rate on a dense tile; the desktop app end to end (download
+    into the app's data folder, export) on a test build; the pack's 2K quality in game; sizes of the paving sets.
+  - Left in the user's mods folder for looking: `cadiz_street_new_roofs.zip`, `cadiz_street_textures.zip`.
