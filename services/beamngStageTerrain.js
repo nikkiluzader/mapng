@@ -45,6 +45,7 @@ import { generateOSMObjectsDAE } from './beamngBuildingModels.js';
 import { STEP_CACHE_VERSION, BACKDROP_CODE, generateTerrainBackdropDAE } from './beamngBackdrop.js';
 import { byteSizeOf } from './beamngExportReport.js';
 import { zipEntryDate } from './beamngLevelZip.js';
+import { packForBuilding } from './buildingTexturePack.js';
 
 // (the build, in the step cache keys of steps whose code spans many modules:
 // a new build makes them again; no build constant (Node tests): those steps
@@ -732,6 +733,8 @@ export async function exportThumbnail(ex) {
       // (the dams the roads were pinned to: one crest for the road and the concrete)
       dams: decalRoads.structureGraph?.dams || null,
       replace: liftedBuildings,
+      // (the optional texture pack, as the building step reads it: which sets there are and their sizes)
+      texturePack: packForBuilding(options.buildingTexturePack),
     };
     // (kept in the step cache by the shaped terrain and these: a re-export
     // that changed only trees or a name reuses the buildings)
@@ -779,6 +782,11 @@ export async function exportThumbnail(ex) {
     });
     const osm = built;
     Object.assign(buildingReport, built?.report || {});
+    {
+      // (for the report, written before the level's files: the sets used and what their files weigh)
+      const pack = options.buildingTexturePack; const used = Object.keys(built?.report?.stats?.packSets || {}).filter((id) => pack?.sets?.[id]);
+      buildingReport.texturePack = pack ? { quality: pack.quality || null, version: pack.version || null, sets: used.length, bytes: used.reduce((n, id) => n + pack.sets[id].files.reduce((m, f) => m + (f.size || 0), 0), 0) } : null;
+    }
     if (buildingsReused) { reusedSteps.push('buildings'); console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Buildings reused from the last export (step cache).`); }
     osmDaeBlob = osm?.data || null;
     buildingTileDaes = [];

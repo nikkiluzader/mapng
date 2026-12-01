@@ -5,6 +5,7 @@
 import JSZip from 'jszip';
 import { precompressZipEntries } from './zipCompress.js';
 import { getBuildingMaterialDefs, FACADE_EMISSIVE_FILE } from './beamngBuildings.js';
+import { packMaterialDefs, PACK_LEVEL_DIR } from './buildingTexturePack.js';
 import { TREE_MIX_CREDIT } from './treeSpecies.js';
 import { planSpawnPoints, spawnReportLines } from './spawnPoints.js';
 import { renderSpawnPreviews } from './spawnPreview.js';
@@ -849,6 +850,22 @@ export async function exportLevelAssets(ex) {
       } catch (_) {
         // (no app server: the official emissive map stays)
       }
+      // The optional texture pack: the sets this level's buildings use, copied into the level (it never depends on
+      // another mod), and their materials. The files come from where Generate put them: nothing is downloaded here.
+      const pack = ex.options.buildingTexturePack || null;
+      const packUsed = Object.keys(ex.buildingReport?.stats?.packSets || {}).filter((id) => pack?.sets?.[id]).sort();
+      let packBytes = 0; const packMissing = [];
+      if (pack && packUsed.length) {
+        for (const id of packUsed) {
+          for (const f of pack.sets[id].files) {
+            const bytes = await pack.getFile(f.name);
+            if (!bytes) { packMissing.push(f.name); continue; }
+            zip.file(`${base}/${PACK_LEVEL_DIR}/${f.name}`, bytes); packBytes += bytes.byteLength ?? bytes.length ?? 0;
+          }
+        }
+        console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Building texture pack (${pack.quality || '?'}, version ${pack.version || '?'}): ${packUsed.length} of ${Object.keys(pack.sets).length} set(s) used by this level's buildings (${packUsed.map((id) => `${id} x${ex.buildingReport.stats.packSets[id]}`).join(', ')}); ${(packBytes / 1048576).toFixed(1)} MB of textures copied into the level.`);
+        if (packMissing.length) console.error(`${BEAMNG_EXPORT_SERVICE_LOG} Building texture pack: ${packMissing.length} file(s) were not in the downloaded pack and are missing from the level (the game shows "NO TEXTURE" on them): ${packMissing.join(', ')}.`);
+      } else console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Building texture pack: ${pack ? 'on, but no building of this level takes a set from it' : 'off (the game\'s own building materials only)'}.`);
       zip.file(`${base}/map_assets/custom_assets/osm_objects/main.materials.json`, JSON.stringify({
         osm_object: {
           class: 'Material',
@@ -858,6 +875,7 @@ export async function exportLevelAssets(ex) {
           Stages: [{ diffuseColor: [1, 1, 1, 1], vertColor: true }],
           translucentBlendOp: 'None',
         },
+        ...(pack ? packMaterialDefs(`/levels/${levelName}/${PACK_LEVEL_DIR}`, packUsed, pack.sets) : {}),
         ...getBuildingMaterialDefs({
           facadeEmissiveMap: facadeEmissive ? `/levels/${levelName}/map_assets/custom_assets/osm_objects/${FACADE_EMISSIVE_FILE}` : null,
         }),

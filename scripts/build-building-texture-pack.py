@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
 """Builds MapNG's optional building texture pack (refs/output/buildings-plan.md, step 3).
 
-  python scripts/build-building-texture-pack.py <out dir> [--only ID,ID] [--size 512]
+  python scripts/build-building-texture-pack.py <out dir> --texconv <folder holding texconv.exe> [--quality 1k,2k] [--only ID,ID] [--redo ID,ID]
 
-For each set in SETS: downloads the 1K JPG archive from ambientCG (all of its assets are CC0 1.0:
-https://docs.ambientcg.com/license/), and writes the maps BeamNG's materials read as PNG, named with the game's
-texture cooker suffixes: <id>_b.color.png (base colour), <id>_nm.normal.png (OpenGL normal), <id>_r.data.png
-(roughness), <id>_ao.data.png (ambient occlusion, where the set has one). Then manifest.json: the pack's version and,
-per set, its kind, source page, licence, the day the licence was checked, the metres one repeat stands for, and each
-file's size and SHA-256.
+Writes <out>/<quality>/ for each quality: the pack's textures cooked to DDS the way BeamNG's own are (read from the
+game's archives: base colour BC7 sRGB, normal BC5, roughness and ambient occlusion BC4 at half the colour's size, full
+mip chains), named as the game's texture cooker names them (<id>_b.color.dds, <id>_nm.normal.dds, <id>_r.data.dds,
+<id>_ao.data.dds: a material names the .png and the game takes the .dds beside it), and manifest.json: the pack's
+version and quality and, per set, its kind, source page, licence, the day the licence was checked, the metres one
+repeat stands for, its mean colour, and each file's size and SHA-256.
 
-One request at a time, a pause between them (their server, their rate). The archives are deleted once read.
-Then the patterns MapNG draws itself (GENERATED: lap siding, board and batten, asphalt shingles, standing-seam metal).
-Needs Pillow and numpy.
+1k: colour and normal 1,024 px (BeamNG's own tiling wall textures are 512 and 1,024 px, a few 2,048); 2k: 2,048 px.
+
+The sets in SETS come from ambientCG, whose assets are all CC0 1.0 (https://docs.ambientcg.com/license/): each set's
+2K JPG archive is downloaded once (kept in <out>/_src), one request at a time with a pause between (their server,
+their rate). GENERATED are patterns MapNG draws itself (lap siding, board and batten, asphalt shingles, standing-seam
+metal).
+
+Cooking is done by Microsoft's texconv (DirectXTex, MIT: https://github.com/microsoft/DirectXTex/releases), a Windows
+program: --texconv names a folder on a Windows drive that holds texconv.exe (from WSL, under /mnt/c); it is also the
+work folder. Needs Pillow and numpy.
 """
-import hashlib, io, json, os, sys, time, urllib.request, zipfile, datetime
+import hashlib, io, json, os, subprocess, sys, time, urllib.request, zipfile, datetime
 from PIL import Image
 
 UA = 'mapng-texture-pack-builder/1.0'
@@ -119,9 +126,10 @@ def gen_shingles(n, seed, architectural=False):
         else:
             w = n // 8; off = (w // 2) * (k % 2); cuts = sorted({(off + i * w) % n for i in range(8)} | {0, n})
         for a, b in zip(cuts, cuts[1:]):
-            tone = 0.62 + (r.random() - 0.5) * (0.16 if architectural else 0.07)
+            # (tabs near one tone: at 0.16 a roof read as camouflage from across the street, in game 2026-11-30)
+            tone = 0.62 + (r.random() - 0.5) * (0.06 if architectural else 0.07)
             lam = architectural and r.random() < 0.5
-            col[y0:y1, a:b] = tone - (0.06 if lam else 0)
+            col[y0:y1, a:b] = tone - (0.025 if lam else 0)
             h[y0:y1, a:b] = 0.35 + 0.45 * yy + (0.12 if lam else 0)     # thicker toward the exposed lower edge
             if b < n: col[y0:y1, max(a, b - 1):b] -= 0.18 if not architectural else 0.1; h[y0:y1, max(a, b - 1):b] = 0.2
         col[y0:y0 + max(1, rh // 10), :] -= 0.16      # the shadow under the course above
@@ -148,28 +156,19 @@ GENERATED = {
 }
 
 
-def write_generated(out, manifest, size, today, only):
+def generated_images(sid, size):
+    """The maps of one of MapNG's own patterns, as PIL images by map name."""
     import numpy as np
-    for sid, (kind, family, metres, note, make) in GENERATED.items():
-        if only and sid not in only: continue
-        h, col, rough = make(size)
-        # the normal from the height (OpenGL: green up the image, i.e. toward smaller row numbers)
-        dx = (np.roll(h, -1, axis=1) - np.roll(h, 1, axis=1)) * 2.2; dy = (np.roll(h, 1, axis=0) - np.roll(h, -1, axis=0)) * 2.2
-        nz = 1 / np.sqrt(dx * dx + dy * dy + 1)
-        normal = np.stack([(-dx * nz) * 0.5 + 0.5, (-dy * nz) * 0.5 + 0.5, nz * 0.5 + 0.5], axis=2)
-        images = [('Color', 'b.color', Image.fromarray((np.clip(np.stack([col] * 3, axis=2), 0, 1) * 255).astype('uint8'), 'RGB')),
-                  ('NormalGL', 'nm.normal', Image.fromarray((np.clip(normal, 0, 1) * 255).astype('uint8'), 'RGB')),
-                  ('Roughness', 'r.data', Image.fromarray((np.clip(rough, 0, 1) * 255).astype('uint8'), 'L'))]
-        files = []
-        for src, suffix, im in images:
-            name = f'{sid}_{suffix}.png'; buf = io.BytesIO(); im.save(buf, 'PNG', optimize=True); b = buf.getvalue()
-            open(os.path.join(out, name), 'wb').write(b)
-            files.append({'name': name, 'map': src, 'size': len(b), 'sha256': hashlib.sha256(b).hexdigest()})
-        g = round(float(col.mean()), 3)
-        manifest['sets'][sid] = {'kind': kind, 'family': family, 'note': note, 'metresPerRepeat': metres, 'meanColour': [g, g, g],
-                                 'source': 'https://github.com/nikkiluzader/mapng/blob/main/scripts/build-building-texture-pack.py', 'author': 'MapNG (drawn by this script)',
-                                 'licence': 'MIT', 'licenceUrl': 'https://github.com/nikkiluzader/mapng/blob/main/LICENSE', 'licenceChecked': today, 'files': files}
-        print(f'{sid}: drawn, {sum(f["size"] for f in files) / 1e6:.2f} MB')
+    h, col, rough = GENERATED[sid][4](size)
+    # the normal from the height (OpenGL: green up the image, i.e. toward smaller row numbers); the height's step is
+    # scaled with the size so the bevels keep their steepness
+    k = 2.2 * size / 512
+    dx = (np.roll(h, -1, axis=1) - np.roll(h, 1, axis=1)) * k; dy = (np.roll(h, 1, axis=0) - np.roll(h, -1, axis=0)) * k
+    nz = 1 / np.sqrt(dx * dx + dy * dy + 1)
+    normal = np.stack([(-dx * nz) * 0.5 + 0.5, (-dy * nz) * 0.5 + 0.5, nz * 0.5 + 0.5], axis=2)
+    to8 = lambda a: (np.clip(a, 0, 1) * 255).astype('uint8')
+    return {'Color': Image.fromarray(to8(np.stack([col] * 3, axis=2)), 'RGB'), 'NormalGL': Image.fromarray(to8(normal), 'RGB'),
+            'Roughness': Image.fromarray(to8(rough), 'L')}, round(float(col.mean()), 3)
 
 
 def fetch(url):
@@ -178,47 +177,74 @@ def fetch(url):
         return r.read()
 
 
+QUALITIES = {'1k': 1024, '2k': 2048}
+FORMATS = {'Color': ('b.color', 'BC7_UNORM_SRGB', ['-srgb']), 'NormalGL': ('nm.normal', 'BC5_UNORM', []),
+           'Roughness': ('r.data', 'BC4_UNORM', []), 'AmbientOcclusion': ('ao.data', 'BC4_UNORM', [])}
+
+
+def cook(texconv_dir, png_names, fmt, extra):
+    """texconv on PNGs lying in <texconv_dir>/in, DDS into <texconv_dir>/out (relative paths: the program is Windows')."""
+    r = subprocess.run(['./texconv.exe', '-nologo', '-f', fmt, *extra, '-m', '0', '-y', '-o', 'out', *[f'in/{n}' for n in png_names]],
+                       cwd=texconv_dir, capture_output=True, text=True)
+    if r.returncode != 0: raise SystemExit(f'texconv failed: {r.stdout[-400:]} {r.stderr[-400:]}')
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
-    if not args: sys.exit(__doc__)
-    out = args[0]; os.makedirs(out, exist_ok=True)
-    # (512 px: on a wall that repeats every 1 to 3 m that is 2 to 6 mm a pixel; at 1,024 a set is 2.6 to 4.3 MB of PNG and a
-    # level using ten of them grows by 30 MB)
-    only = None; size = 512
-    for i, a in enumerate(sys.argv):
-        if a == '--only': only = set(sys.argv[i + 1].split(','))
-        if a == '--size': size = int(sys.argv[i + 1])
+    opt = {a: sys.argv[i + 1] for i, a in enumerate(sys.argv) if a.startswith('--') and i + 1 < len(sys.argv)}
+    if not args or '--texconv' not in opt: sys.exit(__doc__)
+    args = [a for a in args if a not in opt.values()]
+    out = args[0]; tc = opt['--texconv']; only = set(opt['--only'].split(',')) if '--only' in opt else None
+    qualities = opt.get('--quality', '1k,2k').split(',')
+    redo = set(opt['--redo'].split(',')) if '--redo' in opt else set()   # sets built again though they are there
+    src_dir = os.path.join(out, '_src'); os.makedirs(src_dir, exist_ok=True)
+    for d in ('in', 'out'): os.makedirs(os.path.join(tc, d), exist_ok=True)
     today = datetime.date.today().isoformat()
-    manifest_path = os.path.join(out, 'manifest.json')
-    manifest = json.load(open(manifest_path)) if os.path.exists(manifest_path) else {'sets': {}}
-    for sid, (kind, family, metres, note) in SETS.items():
-        if only and sid not in only: continue
-        if sid in manifest['sets'] and all(os.path.exists(os.path.join(out, f['name'])) for f in manifest['sets'][sid]['files']):
-            print(f'{sid}: kept'); continue
-        data = fetch(f'https://ambientcg.com/get?file={sid}_1K-JPG.zip')
-        z = zipfile.ZipFile(io.BytesIO(data)); names = z.namelist(); files = []; mean = None
-        for src, suffix, mode in MAPS:
-            n = next((x for x in names if x.endswith(f'_{src}.jpg')), None)
-            if not n:
-                if src in ('Color', 'NormalGL'): raise SystemExit(f'{sid}: no {src} map in {names}')
+    ids = [i for i in list(SETS) + list(GENERATED) if not only or i in only]
+    for q in qualities:
+        size = QUALITIES[q]; qdir = os.path.join(out, q); os.makedirs(qdir, exist_ok=True)
+        mpath = os.path.join(qdir, 'manifest.json')
+        manifest = json.load(open(mpath)) if os.path.exists(mpath) else {'sets': {}}
+        for sid in ids:
+            if sid not in redo and sid in manifest['sets'] and all(os.path.exists(os.path.join(qdir, f['name'])) for f in manifest['sets'][sid]['files']):
                 continue
-            im = Image.open(io.BytesIO(z.read(n))).convert(mode)
-            if im.size != (size, size): im = im.resize((size, size), Image.LANCZOS)
-            if src == 'Color': mean = [round(v / 255, 3) for v in im.resize((1, 1), Image.BOX).getpixel((0, 0))]
-            name = f'{sid}_{suffix}.png'; buf = io.BytesIO(); im.save(buf, 'PNG', optimize=True); b = buf.getvalue()
-            open(os.path.join(out, name), 'wb').write(b)
-            files.append({'name': name, 'map': src, 'size': len(b), 'sha256': hashlib.sha256(b).hexdigest()})
-        manifest['sets'][sid] = {'kind': kind, 'family': family, 'note': note, 'metresPerRepeat': metres, 'meanColour': mean,
-                                 'source': f'https://ambientcg.com/a/{sid}', 'author': 'ambientCG', 'licence': LICENCE, 'licenceUrl': LICENCE_URL, 'licenceChecked': today,
-                                 'files': files}
-        json.dump(manifest, open(manifest_path, 'w'), indent=1)
-        print(f'{sid}: {len(files)} maps, {sum(f["size"] for f in files) / 1e6:.1f} MB (archive {len(data) / 1e6:.1f} MB)')
-        time.sleep(1.5)
-    write_generated(out, manifest, size, today, only)
-    manifest['version'] = today
-    json.dump(manifest, open(manifest_path, 'w'), indent=1)
-    total = sum(f['size'] for s in manifest['sets'].values() for f in s['files'])
-    print(f'{len(manifest["sets"])} sets, {total / 1e6:.0f} MB in {out}')
+            if sid in SETS:
+                kind, family, metres, note = SETS[sid]
+                zpath = os.path.join(src_dir, f'{sid}_2K-JPG.zip')
+                if not os.path.exists(zpath):
+                    open(zpath, 'wb').write(fetch(f'https://ambientcg.com/get?file={sid}_2K-JPG.zip')); time.sleep(1.5)
+                z = zipfile.ZipFile(zpath); names = z.namelist(); images = {}
+                for src, _s, mode in MAPS:
+                    n = next((x for x in names if x.endswith(f'_{src}.jpg')), None)
+                    if not n:
+                        if src in ('Color', 'NormalGL'): raise SystemExit(f'{sid}: no {src} map in {names}')
+                        continue
+                    images[src] = Image.open(io.BytesIO(z.read(n))).convert(mode)
+                mean = [round(v / 255, 3) for v in images['Color'].resize((1, 1), Image.BOX).getpixel((0, 0))]
+                meta = {'source': f'https://ambientcg.com/a/{sid}', 'author': 'ambientCG', 'licence': LICENCE, 'licenceUrl': LICENCE_URL}
+            else:
+                kind, family, metres, note, _make = GENERATED[sid]
+                images, g = generated_images(sid, size); mean = [g, g, g]
+                meta = {'source': 'https://github.com/nikkiluzader/mapng/blob/main/scripts/build-building-texture-pack.py', 'author': 'MapNG (drawn by this script)',
+                        'licence': 'MIT', 'licenceUrl': 'https://github.com/nikkiluzader/mapng/blob/main/LICENSE'}
+            files = []
+            for src, im in images.items():
+                suffix, fmt, extra = FORMATS[src]
+                # (as the game ships its own: roughness and ambient occlusion at half the colour's size)
+                n = size if src in ('Color', 'NormalGL') else size // 2
+                if im.size != (n, n): im = im.resize((n, n), Image.LANCZOS)
+                png = f'{sid}_{suffix}.png'; im.save(os.path.join(tc, 'in', png), 'PNG')
+                cook(tc, [png], fmt, extra)
+                dds = f'{sid}_{suffix}.dds'; b = open(os.path.join(tc, 'out', dds), 'rb').read()
+                open(os.path.join(qdir, dds), 'wb').write(b)
+                os.remove(os.path.join(tc, 'in', png)); os.remove(os.path.join(tc, 'out', dds))
+                files.append({'name': dds, 'material': png, 'map': src, 'px': n, 'size': len(b), 'sha256': hashlib.sha256(b).hexdigest()})
+            manifest['sets'][sid] = {'kind': kind, 'family': family, 'note': note, 'metresPerRepeat': metres, 'meanColour': mean, **meta, 'licenceChecked': today, 'files': files}
+            manifest['version'] = today; manifest['quality'] = q; manifest['px'] = size
+            json.dump(manifest, open(mpath, 'w'), indent=1)
+            print(f'{q} {sid}: {len(files)} maps, {sum(f["size"] for f in files) / 1e6:.1f} MB', flush=True)
+        total = sum(f['size'] for st in manifest['sets'].values() for f in st['files'])
+        print(f'{q}: {len(manifest["sets"])} sets, {total / 1e6:.0f} MB in {qdir}', flush=True)
 
 
 if __name__ == '__main__':

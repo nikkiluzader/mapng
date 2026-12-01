@@ -67,6 +67,8 @@ const legacy = (dir, base, roughness) => ({
   roughnessFactor: roughness,
 });
 
+import { applyTexturePack, isPackKey, packIdOf, packMaterialName } from './buildingTexturePack.js';
+
 export const BUILDING_MATERIALS = {
   facade: 'mapng_bld_facade',
   shop: 'mapng_bld_shop',
@@ -241,7 +243,12 @@ const ROOF_UV_BY_MAT = {
   roofTin: 3.0,          // 7 standing seams at about 43 cm
   roofMetal: 3.0,
 };
-const roofUvM = (mat) => ROOF_UV_BY_MAT[mat] || ROOF_UV_M;
+// The optional texture pack's sets of this build (services/buildingTexturePack.js; set by buildTexturedBuildings: each
+// thread builds one level at a time) and a pack material's own size.
+let packSets = null;
+const packUvM = (mat) => (packSets && isPackKey(mat) ? packSets[packIdOf(mat)]?.metresPerRepeat : null);
+const roofUvM = (mat) => packUvM(mat) || ROOF_UV_BY_MAT[mat] || ROOF_UV_M;
+const wallUvM = (mat) => packUvM(mat) || SIDING_UV_M;
 const BANDS = 4;
 // [band index (0 = image top), bays per sheet width, allowed bay indices or null for continuous]
 const BAND_TALL = [0, 3, null];
@@ -385,6 +392,7 @@ function houseLook(style, r) {
   };
 }
 
+const REGION_NAMES = new Map(Object.entries(REGIONS).map(([name, style]) => [style, name]));   // style -> its name
 export function regionStyle(lat, lon) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return REGIONS.us_east;
   if (lat >= 24 && lat <= 72 && lon >= -170 && lon <= -52) {
@@ -612,7 +620,7 @@ export function planBuilding(tags = {}, { area, seed, lat, lon, rectFill, levels
   const hasShop = !!(tags.shop || (tags.amenity && ['restaurant', 'cafe', 'bank', 'pharmacy', 'fast_food', 'bar', 'pub'].includes(tags.amenity)));
   const isOffice = cls === 'office' || !!tags.office;
 
-  const floorH = kind === 'industrial' ? 4.5 : (SHOP_CLASSES.has(cls) || isOffice ? 3.6 : 3.0);
+  let floorH = kind === 'industrial' ? 4.5 : (SHOP_CLASSES.has(cls) || isOffice ? 3.6 : 3.0);
   const explicitH = parseMeters(tags.height);
   const roofH = parseMeters(tags['roof:height']);
   const levels = Number.parseFloat(tags['building:levels'] ?? tags.levels);
@@ -643,6 +651,16 @@ export function planBuilding(tags = {}, { area, seed, lat, lon, rectFill, levels
   const hallH = kind === 'industrial' ? 6 + 4 * r('hall') : null;
   let eaveH = hallH && floors === 1 && !Number.isFinite(explicitH) ? hallH : floors * floorH;
   if (Number.isFinite(explicitH)) eaveH = Math.max(2.4, explicitH - (Number.isFinite(roofH) ? roofH : 0));
+  // A mapped height and the storeys must agree, or the top storey is drawn from the last floor line to the eaves: a
+  // building mapped with 7 levels and 39.6 m had six storeys of 3 m and one of 21.6 m, its windows pulled out
+  // several floors tall (the user, Cadiz Street, 2026-11-30). Storeys of a believable height (2.4 to 4.6 m) are drawn
+  // at their true height; taller or lower ones mean the level count is not the window rows (a tower, a hall, a
+  // mezzanine), and the rows are counted from the height.
+  if (Number.isFinite(explicitH) && kind !== 'industrial' && kind !== 'shed') {
+    const per = eaveH / floors;
+    if (per < STOREY_MIN_M || per > STOREY_MAX_M) floors = Math.max(1, Math.round(eaveH / floorH));
+    floorH = eaveH / floors;
+  }
 
   // Roof: tagged, else pitched for houses/sheds that are box-shaped enough.
   let roof = String(tags['roof:shape'] || '').toLowerCase();
@@ -777,6 +795,7 @@ export function planBuilding(tags = {}, { area, seed, lat, lon, rectFill, levels
 }
 
 const WORSHIP_SQUARE_ASPECT = 1.3;
+const STOREY_MIN_M = 2.4; const STOREY_MAX_M = 4.6;   // a storey's height that is believable as mapped
 // Shipping containers' usual colours (rust red, blue, green, orange, grey, white)
 const CONTAINER_TINTS = [[0.62, 0.18, 0.12], [0.12, 0.3, 0.55], [0.2, 0.42, 0.25], [0.8, 0.45, 0.1], [0.55, 0.56, 0.58], [0.85, 0.85, 0.82]];
 const CONTAINER_H_M = 2.6;
@@ -1015,7 +1034,7 @@ class MeshBuilder {
       col.set(p.col, start * 3);
       for (let k = 0; k < p.idx.length; k++) index[istart + k] = p.idx[k] + start;
       geo.addGroup(istart, p.idx.length, materials.length);
-      materials.push(new THREE.MeshStandardMaterial({ name: BUILDING_MATERIALS[mat], vertexColors: true }));
+      materials.push(new THREE.MeshStandardMaterial({ name: isPackKey(mat) ? packMaterialName(packIdOf(mat)) : BUILDING_MATERIALS[mat], vertexColors: true }));
       start += count;
       istart += p.idx.length;
     }
@@ -1032,7 +1051,7 @@ class MeshBuilder {
 
 // ── Walls ────────────────────────────────────────────────────────────────────
 
-function wallStrip(m, mat, a, b, z0, z1, col, uvScale = SIDING_UV_M) {
+function wallStrip(m, mat, a, b, z0, z1, col, uvScale = wallUvM(mat)) {
   const L = fastHypot(b[0] - a[0], b[1] - a[1]);
   m.quad(mat, [a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1],
     [0, z0 / uvScale], [L / uvScale, z0 / uvScale], [L / uvScale, z1 / uvScale], [0, z1 / uvScale], col);
@@ -1803,7 +1822,8 @@ export function buildingContext(features, project, raceways = []) {
  * tiles apart.
  */
 const DWELLING_CLASSES = new Set(['house', 'residential', 'apartments', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'cabin', 'hotel', 'dormitory', 'farm', 'hut', 'static_caravan']);
-export function buildTexturedBuildings(features, project, { maxBuildings = 20000, tileM = BUILDING_TILE_M, squareSize = 1, groundAt = null, drape = null, raceways = [], gateRoads = [], dams: damPlan = null, part = 'all', context = null, tileKeyPrefix = '' } = {}) {
+export function buildTexturedBuildings(features, project, { maxBuildings = 20000, tileM = BUILDING_TILE_M, squareSize = 1, groundAt = null, drape = null, raceways = [], gateRoads = [], dams: damPlan = null, part = 'all', context = null, tileKeyPrefix = '', texturePack = null } = {}) {
+  packSets = texturePack?.sets || null;
   const ctx = context || buildingContext(features, project, raceways);
   features = ctx.features;
   const meshes = [];
@@ -1940,6 +1960,17 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
         }
       }
     }
+    // (the optional texture pack: its sets on the walls and roof, where the building's kind has some; a building on
+    // a dam keeps the dam's own stone)
+    if (packSets && !onDam) {
+      const jit = 1 + JITTER * (2 * hash01(seed, 'jit') - 1);
+      plan = applyTexturePack(plan, tags, {
+        pack: texturePack, r: (k) => hash01(seed, k), region: REGION_NAMES.get(regionStyle(c.lat, c.lng)),
+        shade: (col) => col.map((v) => Math.max(0, Math.min(1, v * jit))),
+        taggedWall: parseColour(tags['building:colour'] || tags['building:color'] || tags.colour), taggedRoof: parseColour(tags['roof:colour'] || tags['roof:color']),
+      });
+      if (plan.packSets) { stats.packSets = stats.packSets || {}; for (const id of plan.packSets) stats.packSets[id] = (stats.packSets[id] || 0) + 1; }
+    }
     if (onDam) stats.onDams = (stats.onDams || 0) + 1;
     bump(stats.heightSource, plan.heightSource);
 
@@ -2045,16 +2076,16 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
       if (parts) {
         // (a lid at the eaves under them all: what no part covers, a bay or a porch slab, is closed)
         flatRoof(builder, ring, holes, eave, plan.roofMat, plan.roofTint);
-        pitchedRoof(builder, parts.main, eave, plan, wallMat, SIDING_UV_M, detailB);
+        pitchedRoof(builder, parts.main, eave, plan, wallMat, wallUvM(wallMat), detailB);
         // (a wing's roof is gabled at its outer end whatever the main roof is, its inner end under the main roof; a
         // wing that does not run in is hipped: its inner gable would stand as a bare wall over the main eaves)
-        for (const w of parts.wings) pitchedRoof(builder, w, eave, { ...plan, roof: w.joined ? 'gabled' : 'hipped', pitch: w.pitch }, wallMat, SIDING_UV_M, detailB);
+        for (const w of parts.wings) pitchedRoof(builder, w, eave, { ...plan, roof: w.joined ? 'gabled' : 'hipped', pitch: w.pitch }, wallMat, wallUvM(wallMat), detailB);
         stats.details.crossGables = (stats.details.crossGables || 0) + parts.wings.length;
         stats.details.multiRoofs = (stats.details.multiRoofs || 0) + 1;
       } else if (skel) {
         skeletonRoofMesh(builder, skel, eave, plan.pitch, plan.roofMat, plan.roofTint);
         stats.details.skeletonRoofs = (stats.details.skeletonRoofs || 0) + 1;
-      } else pitchedRoof(builder, box, eave, plan, wallMat, SIDING_UV_M, detailB);
+      } else pitchedRoof(builder, box, eave, plan, wallMat, wallUvM(wallMat), detailB);
     }
 
     // ── details (buildingDetails.js) ──

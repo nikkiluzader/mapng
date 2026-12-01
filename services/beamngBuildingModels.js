@@ -99,6 +99,7 @@ async function buildBuildingsOnWorkers(terrainData, features, project, options) 
     squareSize: options.squareSize, tileM: options.tileM,
     roads: ctx.features.filter((f) => f?.type === 'road'),
     passages: ctx.streets.passages,
+    texturePack: options.texturePack || null,
   };
   // (options.onTile: each finished tile handed over as its share comes back, and only what it returns kept:
   // collected whole, a downtown's tiles were all in memory at once at the end of this step)
@@ -137,7 +138,7 @@ async function buildBuildingsOnWorkers(terrainData, features, project, options) 
   return { count, stats, tileDaes, meshes, triangles };
 }
 
-export async function generateOSMObjectsDAE(terrainData, worldSize, reportStats = null, { raceways = [], gateRoads = [], dams = null, replace = null, onTile = null, onStatus = null } = {}) {
+export async function generateOSMObjectsDAE(terrainData, worldSize, reportStats = null, { raceways = [], gateRoads = [], dams = null, replace = null, onTile = null, onStatus = null, texturePack = null } = {}) {
   onStatus?.('choose');
   if (!terrainData.osmFeatures?.length) return null;
 
@@ -150,7 +151,7 @@ export async function generateOSMObjectsDAE(terrainData, worldSize, reportStats 
     // (copies with export-only tags: a bridge's tower houses on their decks)
     .map((f) => replace?.get(f) || f);
   const project = (lat, lng) => geoToWorldPoint(lat, lng, terrainData, squareSize, 0);
-  const buildOptions = { onTile, onStatus, maxBuildings: exportState.caps.buildings, tileM: buildingTileSize(worldSize), squareSize, groundAt: terrainGroundAt(terrainData, squareSize), drape: terrainDrape(terrainData, squareSize), raceways, gateRoads, dams };
+  const buildOptions = { texturePack, onTile, onStatus, maxBuildings: exportState.caps.buildings, tileM: buildingTileSize(worldSize), squareSize, groundAt: terrainGroundAt(terrainData, squareSize), drape: terrainDrape(terrainData, squareSize), raceways, gateRoads, dams };
   const parallel = await buildBuildingsOnWorkers(terrainData, features, project, buildOptions);
   let buildingCount; let buildingStats; let tileDaes; let meshCount; let triangles;
   if (parallel) {

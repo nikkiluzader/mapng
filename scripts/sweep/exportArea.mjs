@@ -186,6 +186,10 @@ const { blob, structureChecks, steps: stepTimes } = await exportBeamNGLevel(terr
     const index = JSON.parse(fs.readFileSync(path.join(REPO, 'public/ept-index.json'))).datasets;
     return { index, lp: await createLazPerf(), fetchImpl };
   } } : {}),
+  // the optional building texture pack from a local folder (PACK=<dir with manifest.json and its files>, as
+  // scripts/build-building-texture-pack.py writes one quality)
+  ...(process.env.PACK ? { buildingTexturePack: { ...JSON.parse(fs.readFileSync(path.join(process.env.PACK, 'manifest.json'), 'utf8')),
+    getFile: async (name) => { const p = path.join(process.env.PACK, name); return fs.existsSync(p) ? new Uint8Array(fs.readFileSync(p)) : null; } } } : {}),
   // extra export options as JSON, e.g. EXPORT_OPTS='{"shapeTerrain":false}'
   // (or EXPORT_OPTS=@file.json: the options in a file)
   ...(process.env.EXPORT_OPTS ? JSON.parse(process.env.EXPORT_OPTS.startsWith('@') ? fs.readFileSync(process.env.EXPORT_OPTS.slice(1), 'utf8') : process.env.EXPORT_OPTS) : {}),

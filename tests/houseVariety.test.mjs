@@ -54,3 +54,20 @@ test('only houses get a house look; a block keeps its region\'s roof angle', () 
   const block = planBuilding({ building: 'apartments' }, { area: 900, seed: 'way/5', rectFill: 0.95, ...US });
   assert.equal(block.look, null);
 });
+
+test('a mapped height and level count agree on the storeys: no top storey stretched to the eaves', () => {
+  const at = { area: 900, seed: 'way/364783907', rectFill: 0.95, lat: 29.89, lon: -81.31 };
+  // 7 levels in 39.6 m: 5.7 m a storey is no storey; the rows come from the height, each the same
+  const tall = planBuilding({ building: 'yes', 'building:levels': '7', height: '39.624' }, at);
+  assert.ok(tall.floors >= 11 && tall.floors <= 14, `${tall.floors} rows`);
+  assert.ok(Math.abs(tall.floors * tall.floorH - tall.eaveH) < 1e-9 && Math.abs(tall.eaveH - 39.624) < 1e-9);
+  // 4 levels in 14 m: 3.5 m storeys, drawn at that height, the count kept
+  const fine = planBuilding({ building: 'yes', 'building:levels': '4', height: '14' }, at);
+  assert.equal(fine.floors, 4); assert.ok(Math.abs(fine.floorH - 3.5) < 1e-9);
+  // a height alone: whole storeys that fill it
+  const only = planBuilding({ building: 'yes', height: '10' }, at);
+  assert.ok(Math.abs(only.floors * only.floorH - 10) < 1e-9);
+  // no height: as before
+  const none = planBuilding({ building: 'yes', 'building:levels': '5' }, at);
+  assert.equal(none.floors, 5); assert.equal(none.floorH, 3); assert.equal(none.eaveH, 15);
+});
