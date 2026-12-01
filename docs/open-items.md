@@ -20,6 +20,8 @@ is where each item's full text, numbers and file names now live.
    (shared code fixed); the turned 2D preview's zoom fix and the Game Texture default not seen on Windows.
 2. **Official test levels re-uploaded 2026-11-30** (manifest 2026-11-30a, from 76c9785; all five checked through
    mapng.com by checksum; lint clean; the sidewalk level's offline check still names the stairs model, backlog 10).
+   **Now: the buildings plan** (`refs/output/buildings-plan.md`, agreed 2026-11-30): step 1 (choices, no downloads)
+   in work. Reference streets kingst, leeds, tychonas.
 3. **The user's list of 2026-11-30, not started, in the order proposed to them** (they have not confirmed the order):
    - a turned backdrop (backlog area 6: the files and what "done" means), then turned tile groups, uploads and levels
      in pieces (`refs/output/rotation-plan.md`);

@@ -226,6 +226,20 @@ export function getBuildingMaterialDefs({ facadeEmissiveMap = null } = {}) {
 const TILE_PX_M = 12.0;     // m of wall per 1024 px of a window sheet
 const SIDING_UV_M = 3.0;    // m per repeat of plain wall tileables
 const ROOF_UV_M = 6.0;      // m per repeat of roof tileables
+// Each roof texture at the size of what it shows (the rows in one image times a real course: scratch/buildings/
+// rooftex.py and its sheet). At 6 m for all, a square slate was 0.75 m tall and a clay barrel tile 1.5 m long: roofs
+// read as oversized. Shingles (about 45 fine rows an image) and the plain flat roof keep 6 m.
+const ROOF_UV_BY_MAT = {
+  roofSlate: 1.8,        // 8 rows of slates at about 22 cm
+  roofSlateTiles: 2.6,   // 12 rows
+  roofRounded: 1.4,      // 6 rows of fish-scale tiles
+  roofItaly: 1.6,        // 4 rows of barrel tiles at about 40 cm
+  roofOchre: 1.4,        // 4 rows of flat interlocking tiles
+  roofWood: 1.4,         // 6 rows of wood shingles
+  roofTin: 3.0,          // 7 standing seams at about 43 cm
+  roofMetal: 3.0,
+};
+const roofUvM = (mat) => ROOF_UV_BY_MAT[mat] || ROOF_UV_M;
 const BANDS = 4;
 // [band index (0 = image top), bays per sheet width, allowed bay indices or null for continuous]
 const BAND_TALL = [0, 3, null];
@@ -314,6 +328,58 @@ const REGIONS = {
   cool: { brick: 0.3, walls: [['siding', 0.5], ['brick', 0.3], ['stucco', 0.2]], hipped: 0.3, roofs: [DARK, DARK_TILE, ['roofMetal', [0, 1]], TIN], pitch: 35, entrance: 'hood', chimney: 0.55 },
   warm: { brick: 0.15, walls: [['stucco', 0.8], ['brick', 0.2]], hipped: 0.4, roofs: [CLAY, CLAY_ROUND, OCHRE, ['roofMetal', [0, 1, 3]], TIN], pitch: 22, entrance: 'steps', chimney: 0.12 },
 };
+
+// ── Houses that differ (refs/output/buildings-plan.md, step 1) ─────────────────
+// A street of houses in one pale colour, one window and one roof angle read as copies. Per region: the colours
+// houses are painted there ([tint, share]; the tint multiplies a pale siding texture), how many houses have
+// shutters and in which colours, and the trim's colours (fascia boards, soffits). Each house picks from its own
+// seed, so an export of the same map gives the same street; a mapped colour, shape or angle always wins.
+const US_HOUSE_COLOURS = [
+  [[0.97, 0.97, 0.95], 0.24], [[0.95, 0.92, 0.82], 0.12], [[0.86, 0.84, 0.78], 0.09], [[0.72, 0.75, 0.78], 0.08],   // white, cream, greige, light grey
+  [[0.52, 0.6, 0.7], 0.07], [[0.3, 0.38, 0.5], 0.06], [[0.62, 0.7, 0.6], 0.07], [[0.42, 0.5, 0.42], 0.04],          // blue, navy, sage, green
+  [[0.6, 0.24, 0.2], 0.06], [[0.93, 0.86, 0.6], 0.07], [[0.72, 0.6, 0.46], 0.05], [[0.38, 0.4, 0.44], 0.05],        // barn red, yellow, tan, charcoal
+];
+const NORDIC_HOUSE_COLOURS = [
+  [[0.56, 0.2, 0.16], 0.32], [[0.92, 0.8, 0.46], 0.18], [[0.96, 0.96, 0.94], 0.22], [[0.62, 0.66, 0.7], 0.1],      // Falu red, ochre yellow, white, grey
+  [[0.36, 0.44, 0.52], 0.08], [[0.3, 0.3, 0.3], 0.06], [[0.5, 0.58, 0.48], 0.04],
+];
+const ALPINE_HOUSE_COLOURS = [[[0.62, 0.46, 0.32], 0.4], [[0.48, 0.34, 0.24], 0.3], [[0.8, 0.66, 0.48], 0.2], [[0.36, 0.28, 0.22], 0.1]];   // timber
+const DARK_SHUTTERS = [[0.12, 0.13, 0.14], [0.14, 0.26, 0.18], [0.14, 0.2, 0.34], [0.45, 0.14, 0.12], [0.3, 0.31, 0.33], [0.95, 0.95, 0.93]];
+const WOOD_SHUTTERS = [[0.2, 0.36, 0.24], [0.42, 0.28, 0.18], [0.3, 0.4, 0.5], [0.5, 0.18, 0.14], [0.55, 0.44, 0.3], [0.78, 0.8, 0.76]];
+const TRIM_COLOURS = [[[0.96, 0.96, 0.94], 0.56], [[0.95, 0.92, 0.84], 0.16], [[0.8, 0.8, 0.8], 0.09], [[0.32, 0.33, 0.35], 0.08], [[0.4, 0.3, 0.22], 0.07], [[0.2, 0.3, 0.24], 0.04]];
+const HOUSE_HABITS = {
+  us_east: { colours: US_HOUSE_COLOURS, shutters: 0.4, shutterColours: DARK_SHUTTERS },
+  us_south: { colours: US_HOUSE_COLOURS, shutters: 0.4, shutterColours: DARK_SHUTTERS },
+  us_plains: { colours: US_HOUSE_COLOURS, shutters: 0.25, shutterColours: DARK_SHUTTERS },
+  us_west: { colours: US_HOUSE_COLOURS, shutters: 0.15, shutterColours: DARK_SHUTTERS },
+  oceania: { colours: US_HOUSE_COLOURS, shutters: 0.05, shutterColours: DARK_SHUTTERS },
+  cool: { colours: US_HOUSE_COLOURS, shutters: 0.1, shutterColours: DARK_SHUTTERS },
+  nordic: { colours: NORDIC_HOUSE_COLOURS, shutters: 0.03, shutterColours: WOOD_SHUTTERS },
+  alpine: { colours: ALPINE_HOUSE_COLOURS, shutters: 0.5, shutterColours: WOOD_SHUTTERS },
+  europe_north: { shutters: 0.12, shutterColours: WOOD_SHUTTERS },
+  mediterranean: { shutters: 0.55, shutterColours: WOOD_SHUTTERS },
+  latin_america: { shutters: 0.1, shutterColours: WOOD_SHUTTERS },
+  warm: { shutters: 0.1, shutterColours: WOOD_SHUTTERS },
+  east_asia: { shutters: 0.02, shutterColours: WOOD_SHUTTERS },
+};
+for (const [name, habits] of Object.entries(HOUSE_HABITS)) REGIONS[name].house = habits;
+const PITCH_VARY_DEG = 7;       // a house's roof angle, either side of its region's
+const HOUSE_BAY_RANGE_M = [2.9, 4.0];
+const HOUSE_WINDOW_SIZES = [[0.9, 1.5], [1.05, 1.75], [1.05, 1.6], [1.2, 1.75], [0.85, 1.75]];   // width, height
+const PAIRED_WINDOWS_SHARE = 0.22;
+const SHUTTER_W_SHARE = 0.42;   // a shutter's width, of its window's
+/** How one house's windows, shutters and trim are, from its seed. */
+function houseLook(style, r) {
+  const habits = style.house || {};
+  const [w, h] = pick(HOUSE_WINDOW_SIZES, r('winSize'));
+  return {
+    bay: HOUSE_BAY_RANGE_M[0] + (HOUSE_BAY_RANGE_M[1] - HOUSE_BAY_RANGE_M[0]) * r('winBay'),
+    winW: w, winH: h,
+    paired: r('winPair') < PAIRED_WINDOWS_SHARE,
+    shutterTint: r('shutters') < (habits.shutters ?? 0.1) ? pick(habits.shutterColours || DARK_SHUTTERS, r('shutterTint')) : null,
+    trimTint: pickShare(TRIM_COLOURS, r('trim')),
+  };
+}
 
 export function regionStyle(lat, lon) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return REGIONS.us_east;
@@ -554,7 +620,9 @@ export function planBuilding(tags = {}, { area, seed, lat, lon, rectFill, levels
   // alike), a floor either way now and then
   else if (Number.isFinite(levelsHint) && levelsHint >= 1) {
     const j = r('hintJitter');
-    floors = Math.max(1, levelsHint + (j < 0.2 ? -1 : j > 0.8 ? 1 : 0));
+    // (houses spread more: a street of them all at its median height read as one box repeated)
+    const [lo, hi] = kind === 'house' ? [0.3, 0.75] : [0.2, 0.8];
+    floors = Math.max(1, levelsHint + (j < lo ? -1 : j > hi ? 1 : 0));
     heightSource = 'neighbours';
   }
   else if (kind === 'house') floors = r('floors') < (area < 90 ? 0.75 : 0.35) ? 1 : 2;
@@ -586,7 +654,9 @@ export function planBuilding(tags = {}, { area, seed, lat, lon, rectFill, levels
   if (roof !== 'flat' && rectFill < (taggedPitch ? RECT_FILL_TAGGED : RECT_FILL)) roof = 'flat';
   if (roof === 'skillion') roof = 'gabled';
   if (roof === 'pyramidal') roof = 'hipped';
-  const pitch = Number.parseFloat(tags['roof:angle']) || style.pitch;
+  // (a mapped angle as it is; else the region's, a few degrees either way per house)
+  const pitch = Number.parseFloat(tags['roof:angle'])
+    || (kind === 'house' ? Math.max(14, Math.min(52, style.pitch + (2 * r('pitch') - 1) * PITCH_VARY_DEG)) : style.pitch);
 
   // Walls.
   let wall = null;      // a plain tileable (with laid-over windows for houses)
@@ -622,6 +692,8 @@ export function planBuilding(tags = {}, { area, seed, lat, lon, rectFill, levels
   const wallKey = office ? 'office' : (band ? 'facade' : wall);
   const tagged = parseColour(tags['building:colour'] || tags['building:color'] || tags.colour);
   let wallTint = tagged || pick(WALL_TINTS[wallKey] || [[1, 1, 1]], r('tint'));
+  // (a sided house in one of its region's house colours)
+  if (!tagged && kind === 'house' && wallFamily === 'siding' && style.house?.colours) wallTint = pickShare(style.house.colours, r('houseColour'));
   // (part of a dam: the dam's own stone or concrete, in the dam's tone, not a lighter variant of it)
   if (partOfDam && !material) { wall = partOfDam === 'concrete' ? 'concrete' : 'stone'; if (!tagged) wallTint = DAM_WALL_TINT[wall]; }
 
@@ -689,6 +761,7 @@ export function planBuilding(tags = {}, { area, seed, lat, lon, rectFill, levels
     entrance: style.entrance || 'steps', chimneyShare: style.chimney ?? 0.3, tanks: !!style.tanks,
     wallTint: shade(fortTint || worshipTint || wallTint), roofMat, roofTint: shade(roofTint),
     windows: kind === 'house' && !fort,
+    look: kind === 'house' ? houseLook(style, r) : null,
   };
   if (worship || fort) return plan;
   const special = specialClassLook(plan, tags, { cls, r, explicitH, levels, rectFill, tagged, taggedRoof, shade });
@@ -987,25 +1060,43 @@ function bandFloor(m, mat, band, a, b, z0, z1, col, seed, edge, floor) {
   }
 }
 
-function houseWindows(m, a, b, base, floors, floorH, zTop, winUv = WIN_UV) {
+function houseWindows(m, a, b, base, floors, floorH, zTop, winUv = WIN_UV, look = null) {
   const L = fastHypot(b[0] - a[0], b[1] - a[1]);
-  const nb = Math.floor(L / HOUSE_BAY_M);
+  const bay = look?.bay || HOUSE_BAY_M; const W = look?.winW || WIN_W; const H = look?.winH || WIN_H;
+  const nb = Math.floor(L / bay);
   if (nb < 1 || L < 2) return;
   const dx = (b[0] - a[0]) / L; const dy = (b[1] - a[1]) / L;
   const ox = dy * WIN_OUT_M; const oy = -dx * WIN_OUT_M;      // outward (ring is counter-clockwise)
   const [u0, u1, v0, v1] = winUv;
   const white = [1, 1, 1];
+  // (two windows side by side where the bay has room for them; shutters only on single windows with room either side)
+  const paired = !!look?.paired && L / nb >= 2 * W + 0.9;
+  const shutterW = W * SHUTTER_W_SHARE;
+  const shutters = look?.shutterTint && !paired && L / nb >= W + 2 * shutterW + 0.5 ? look.shutterTint : null;
+  const pane = (cx, cy, zf, w) => {
+    const p = [cx - dx * w / 2, cy - dy * w / 2]; const q = [cx + dx * w / 2, cy + dy * w / 2];
+    m.quad('facade', [p[0], p[1], zf], [q[0], q[1], zf], [q[0], q[1], zf + H], [p[0], p[1], zf + H], [u0, v0], [u1, v0], [u1, v1], [u0, v1], white);
+  };
+  // a shutter: a painted board beside the window, its top and foot inside the window's frame
+  const board = (cx, cy, zf) => {
+    const p = [cx - dx * shutterW / 2, cy - dy * shutterW / 2]; const q = [cx + dx * shutterW / 2, cy + dy * shutterW / 2];
+    const z0 = zf + 0.1; const z1 = zf + H - 0.04;
+    m.quad('stucco', [p[0], p[1], z0], [q[0], q[1], z0], [q[0], q[1], z1], [p[0], p[1], z1], [0, 0], [shutterW / SIDING_UV_M, 0], [shutterW / SIDING_UV_M, (z1 - z0) / SIDING_UV_M], [0, (z1 - z0) / SIDING_UV_M], shutters);
+  };
   for (let f = 0; f < floors; f++) {
     const zf = base + f * floorH + WIN_SILL;
-    if (zf + WIN_H > zTop - 0.2) continue;
+    if (zf + H > zTop - 0.2) continue;
     for (let k = 0; k < nb; k++) {
       if (f === 0 && nb % 2 === 1 && k === (nb - 1) / 2) continue;   // where a front door would be
       const t = (k + 0.5) / nb;
       const cx = a[0] + (b[0] - a[0]) * t + ox; const cy = a[1] + (b[1] - a[1]) * t + oy;
-      const p = [cx - dx * WIN_W / 2, cy - dy * WIN_W / 2];
-      const q = [cx + dx * WIN_W / 2, cy + dy * WIN_W / 2];
-      m.quad('facade', [p[0], p[1], zf], [q[0], q[1], zf], [q[0], q[1], zf + WIN_H], [p[0], p[1], zf + WIN_H],
-        [u0, v0], [u1, v0], [u1, v1], [u0, v1], white);
+      if (paired) {
+        const off = (W + 0.12) / 2;
+        pane(cx - dx * off, cy - dy * off, zf, W); pane(cx + dx * off, cy + dy * off, zf, W);
+      } else {
+        pane(cx, cy, zf, W);
+        if (shutters) { const off = (W + shutterW) / 2 + 0.02; board(cx - dx * off, cy - dy * off, zf); board(cx + dx * off, cy + dy * off, zf); }
+      }
     }
   }
 }
@@ -1017,11 +1108,12 @@ function flatRoof(m, ring, holes, z, mat, col) {
   const holeVecs = holes.map((h) => h.map(([x, y]) => new THREE.Vector2(x, y)));
   const tris = THREE.ShapeUtils.triangulateShape(contour, holeVecs);
   const all = [...ring, ...holes.flat()];
+  const uvM = roofUvM(mat);
   for (const [i, j, k] of tris) {
     let a = all[i]; let b = all[j]; let c = all[k];
     if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0) [b, c] = [c, b];   // face up
     m.tri(mat, [a[0], a[1], z], [b[0], b[1], z], [c[0], c[1], z],
-      [a[0] / ROOF_UV_M, a[1] / ROOF_UV_M], [b[0] / ROOF_UV_M, b[1] / ROOF_UV_M], [c[0] / ROOF_UV_M, c[1] / ROOF_UV_M], col);
+      [a[0] / uvM, a[1] / uvM], [b[0] / uvM, b[1] / uvM], [c[0] / uvM, c[1] / uvM], col);
   }
 }
 
@@ -1038,7 +1130,8 @@ function pitchedRoof(m, box, z, plan, wallMat, wallUv, detail = m) {
   const hip = plan.roof === 'hipped' ? Math.min(box.width / 2, hl * 0.95) : 0;
   const rl = hl - hip;                         // ridge half-length
   const eaveDrop = -ROOF_OVERHANG_M * Math.tan((plan.pitch * Math.PI) / 180);
-  const uvR = (u, s) => [u / ROOF_UV_M, s / ROOF_UV_M];
+  const uvM = roofUvM(mat);
+  const uvR = (u, s) => [u / uvM, s / uvM];
   // two long slopes (trapezoids for hipped, rectangles for gabled)
   for (const side of [1, -1]) {
     const e0 = P(-hl, side * hw, eaveDrop); const e1 = P(hl, side * hw, eaveDrop);
@@ -1056,7 +1149,7 @@ function pitchedRoof(m, box, z, plan, wallMat, wallUv, detail = m) {
     }
   }
   // (the painted underside: near detail only)
-  roofUnderside(detail, P, { hl, hw, rl, rise, eaveDrop, hipped: plan.roof === 'hipped' });
+  roofUnderside(detail, P, { hl, hw, rl, rise, eaveDrop, hipped: plan.roof === 'hipped', tint: plan.look?.trimTint || SOFFIT_TINT });
   if (plan.roof !== 'hipped') {
     // gable ends in the wall material, flush with the walls' oriented box
     const gw = box.width / 2;
@@ -1071,13 +1164,13 @@ function pitchedRoof(m, box, z, plan, wallMat, wallUv, detail = m) {
 
 // A quad in the soffit material, turned to face `want` (the slab's faces
 // are built in whatever order, then turned outwards).
-function facingQuad(m, a, b, c, d, want, uvs) {
+function facingQuad(m, a, b, c, d, want, uvs, tint = SOFFIT_TINT) {
   const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
   const e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
   const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
   const [ua, ub, uc, ud] = uvs;
-  if (n[0] * want[0] + n[1] * want[1] + n[2] * want[2] >= 0) m.quad('stucco', a, b, c, d, ua, ub, uc, ud, SOFFIT_TINT);
-  else m.quad('stucco', a, d, c, b, ua, ud, uc, ub, SOFFIT_TINT);
+  if (n[0] * want[0] + n[1] * want[1] + n[2] * want[2] >= 0) m.quad('stucco', a, b, c, d, ua, ub, uc, ud, tint);
+  else m.quad('stucco', a, d, c, b, ua, ud, uc, ub, tint);
 }
 
 /**
@@ -1085,7 +1178,7 @@ function facingQuad(m, a, b, c, d, want, uvs) {
  * the ridge, v across it): every slope again ROOF_THICK_M under the tiles,
  * facing down, and fascia boards along the eaves and up the gable edges.
  */
-function roofUnderside(m, P, { hl, hw, rl, rise, eaveDrop, hipped }) {
+function roofUnderside(m, P, { hl, hw, rl, rise, eaveDrop, hipped, tint = SOFFIT_TINT }) {
   const t = -ROOF_THICK_M;
   const D = (u, v, h) => P(u, v, h + t);
   const uv = (a, b) => [[0, 0], [a / SIDING_UV_M, 0], [a / SIDING_UV_M, b / SIDING_UV_M], [0, b / SIDING_UV_M]];
@@ -1095,10 +1188,10 @@ function roofUnderside(m, P, { hl, hw, rl, rise, eaveDrop, hipped }) {
   const slope = fastHypot(hw, rise - eaveDrop);
   for (const side of [1, -1]) {
     // under the long slope
-    facingQuad(m, D(-hl, side * hw, eaveDrop), D(hl, side * hw, eaveDrop), D(rl, 0, rise), D(-rl, 0, rise), down, uv(2 * hl, slope));
+    facingQuad(m, D(-hl, side * hw, eaveDrop), D(hl, side * hw, eaveDrop), D(rl, 0, rise), D(-rl, 0, rise), down, uv(2 * hl, slope), tint);
     // the eave's fascia
     const a = P(-hl, side * hw, eaveDrop); const b = P(hl, side * hw, eaveDrop);
-    facingQuad(m, a, b, D(hl, side * hw, eaveDrop), D(-hl, side * hw, eaveDrop), out(P(0, side * hw, 0)), uv(2 * hl, ROOF_THICK_M));
+    facingQuad(m, a, b, D(hl, side * hw, eaveDrop), D(-hl, side * hw, eaveDrop), out(P(0, side * hw, 0)), uv(2 * hl, ROOF_THICK_M), tint);
   }
   for (const end of [1, -1]) {
     if (hipped) {
@@ -1107,15 +1200,15 @@ function roofUnderside(m, P, { hl, hw, rl, rise, eaveDrop, hipped }) {
       const n = [e1[0] - e0[0], e1[1] - e0[1], e1[2] - e0[2]];
       const v = [r[0] - e0[0], r[1] - e0[1], r[2] - e0[2]];
       const nrm = [n[1] * v[2] - n[2] * v[1], n[2] * v[0] - n[0] * v[2], n[0] * v[1] - n[1] * v[0]];
-      if (nrm[2] > 0) m.tri('stucco', e0, r, e1, [0, 0], [0.5, 1], [1, 0], SOFFIT_TINT);
-      else m.tri('stucco', e0, e1, r, [0, 0], [1, 0], [0.5, 1], SOFFIT_TINT);
+      if (nrm[2] > 0) m.tri('stucco', e0, r, e1, [0, 0], [0.5, 1], [1, 0], tint);
+      else m.tri('stucco', e0, e1, r, [0, 0], [1, 0], [0.5, 1], tint);
       const a = P(end * hl, -end * hw, eaveDrop); const b = P(end * hl, end * hw, eaveDrop);
-      facingQuad(m, a, b, e1, e0, out(P(end * hl, 0, 0)), uv(2 * hw, ROOF_THICK_M));
+      facingQuad(m, a, b, e1, e0, out(P(end * hl, 0, 0)), uv(2 * hw, ROOF_THICK_M), tint);
     } else {
       // the gable's two rake fascias, eave to ridge
       for (const side of [1, -1]) {
         const a = P(end * hl, side * hw, eaveDrop); const b = P(end * hl, 0, rise);
-        facingQuad(m, a, b, D(end * hl, 0, rise), D(end * hl, side * hw, eaveDrop), out(P(end * hl, 0, 0)), uv(slope, ROOF_THICK_M));
+        facingQuad(m, a, b, D(end * hl, 0, rise), D(end * hl, side * hw, eaveDrop), out(P(end * hl, 0, 0)), uv(slope, ROOF_THICK_M), tint);
       }
     }
   }
@@ -1848,7 +1941,7 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
         const wallFrom = open ? zOpen : shop ? base + plan.floorH : base;
         wallStrip(builder, plan.wall, a, b, wallFrom, eave, plan.wallTint);
         const lit = hash01(seed, 'lit') < (plan.use === 'hotel' || plan.use === 'motel' ? HOTEL_LIT_SHARE : HOUSE_LIT_SHARE);
-        if (plan.windows && !open) houseWindows(detailB, a, b, shop ? base + plan.floorH : base, shop ? plan.floors - 1 : plan.floors, plan.floorH, eave, lit ? WIN_UV : WIN_UV_DARK);
+        if (plan.windows && !open) houseWindows(detailB, a, b, shop ? base + plan.floorH : base, shop ? plan.floors - 1 : plan.floors, plan.floorH, eave, lit ? WIN_UV : WIN_UV_DARK, plan.look);
       }
     };
     for (let i = 0; i < ring.length; i++) {
