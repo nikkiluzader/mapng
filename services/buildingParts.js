@@ -1,4 +1,4 @@
-// Simple 3D Buildings (https://wiki.openstreetmap.org/wiki/Simple_3D_Buildings): a building mapped in parts.
+// Simple 3D Buildings (the OSM wiki's page of that name): a building mapped in parts.
 //
 // A mapper draws the building's outline (building=*) and, inside it, its parts (building:part=*), each with its own
 // height, the height it starts at (min_height, building:min_level), levels, roof and materials: a tower on a podium,
@@ -59,8 +59,9 @@ export function partTags(tags, outlineTags = null) {
  * (copies with partTags); parts under an outline they do not cover enough are left out (the outline is built as
  * before); parts with no outline round them are built on their own.
  * stats: { parts, built, outlinesReplaced, partsDropped, orphanParts, raised }.
+ * rewrite false: the parts as mapped (their own tags), for a reader that knows min_height itself (the 3D preview).
  */
-export function resolveBuildingParts(features) {
+export function resolveBuildingParts(features, { rewrite = true } = {}) {
   const stats = { parts: 0, built: 0, outlinesReplaced: 0, partsDropped: 0, orphanParts: 0, raised: 0 };
   const parts = []; const outlines = []; const rest = [];
   for (const f of features) {
@@ -87,8 +88,8 @@ export function resolveBuildingParts(features) {
     const cover = c.parts.reduce((s, x) => s + areaOf(x.r, k), 0) / (areaOf(c.r, k) || 1);
     if (cover < PART_COVER_MIN) { out.push(c.f); stats.partsDropped += c.parts.length; continue; }
     stats.outlinesReplaced++;
-    for (const { p } of c.parts) { const tags = partTags(p.tags, c.f.tags); if (tags['mapng:part_base']) stats.raised++; out.push({ ...p, tags }); stats.built++; }
+    for (const { p } of c.parts) { const tags = partTags(p.tags, c.f.tags); if (tags['mapng:part_base']) stats.raised++; out.push(rewrite ? { ...p, tags } : p); stats.built++; }
   }
-  for (const p of orphans) { const tags = partTags(p.tags, null); if (tags['mapng:part_base']) stats.raised++; out.push({ ...p, tags }); stats.built++; stats.orphanParts++; }
+  for (const p of orphans) { const tags = partTags(p.tags, null); if (tags['mapng:part_base']) stats.raised++; out.push(rewrite ? { ...p, tags } : p); stats.built++; stats.orphanParts++; }
   return { features: out, stats };
 }

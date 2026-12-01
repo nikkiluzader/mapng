@@ -309,5 +309,5 @@ Each was open when its section moved. Detail in the H section named.
     (2aea8f6, checked in a browser with the route failing, then serving); the pack's textures once at the root of a
     level built in pieces (a83360f, checked by merging one export as two pieces; not loaded in the game).
   - Done 2026-12-01: Leeds and tychonas looked at with the pack; the choice renamed (Native / Open Source 1k / 2k)
-    with credit links; building parts (Simple 3D Buildings) read, first version. Owed on parts: a scene in the
-    test levels, the 2D and 3D previews, the canopies from the street.
+    with credit links; building parts (Simple 3D Buildings) read and checked (thecoachtoma's file, Potsdamer
+    Platz, the previews, a scene in the coverage test level). Owed: re-upload the official test levels (ask).

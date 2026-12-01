@@ -797,7 +797,8 @@ export function planBuilding(tags = {}, { area, seed, lat, lon, rectFill, levels
   };
   // (a roof mapped as a part of a building, building:part=roof: a plain slab, no windows round its edge)
   if (tags['mapng:part'] === 'roof') {
-    return { ...plan, bare: true, kind: 'shed', floors: 1, wall: 'concrete', wallFamily: 'concrete', band: null, office: false, shopFloor: false, windows: false, look: null,
+    // (as thick as mapped: a building's walls are never under 2.4 m, and a canopy came out a 2.4 m block in the air)
+    return { ...plan, bare: true, kind: 'shed', floors: 1, eaveH: Math.max(0.15, Number.isFinite(explicitH) ? explicitH : 0.4), floorH: Math.max(0.15, Number.isFinite(explicitH) ? explicitH : 0.4), wall: 'concrete', wallFamily: 'concrete', band: null, office: false, shopFloor: false, windows: false, look: null,
       roof: 'flat', roofMat: 'concrete', roofTint: shade(taggedRoof || [0.72, 0.72, 0.72]), wallTint: shade(tagged || [0.82, 0.82, 0.8]) };
   }
   if (worship || fort) return plan;

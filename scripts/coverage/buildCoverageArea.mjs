@@ -326,6 +326,22 @@ export function buildCoverage(regionKey) {
     else { node(cx, cy, tags); kind = 'node'; }
     placed.push({ what: w.tag + (w.extra && Object.keys(w.extra).length ? ` ${JSON.stringify(w.extra)}` : ''), kind, at: at.map(Math.round), plot: [Math.round(cx), Math.round(cy)], also: w.also, rule: w.rule });
   });
+  // A building mapped in parts (Simple 3D Buildings, services/buildingParts.js; added 2026-12-01: no source handed
+  // parts over and none were built, thecoachtoma's report). In the plot after the last: an outline and, inside it, a
+  // three-storey part, a part that starts 4 m up (a passage under it), a glass tower part; and a canopy mapped as a
+  // roof part in front, outside the outline.
+  {
+    const i = wanted.length;
+    if (i < cols * rows) {
+      const cx = PLOT_X0 + (i % cols) * PW + PW / 2; const cy = PLOT_Y0 + Math.floor(i / cols) * PLOT + PLOT / 2 + 4;
+      area(cx, cy, 30, 16, { building: 'apartments', name: 'cov building in parts' });
+      area(cx - 9, cy, 12, 16, { 'building:part': 'yes', 'building:levels': '3' });
+      area(cx + 1, cy, 8, 16, { 'building:part': 'yes', min_height: '4', height: '9' });
+      area(cx + 10, cy, 10, 16, { 'building:part': 'yes', height: '21', 'building:material': 'glass' });
+      area(cx - 9, cy - 9.5, 4, 3, { 'building:part': 'roof', 'building:levels': '1' });
+      placed.push({ what: 'building in parts (building:part: low part, raised part, glass tower, roof part)', kind: 'scene', at: [Math.round(cx), Math.round(cy)], plot: [Math.round(cx), Math.round(cy)], rule: 'buildingParts' });
+    } else console.warn('coverage: no plot left for the building in parts');
+  }
   return { region: regionKey, label: R.label, center: { lat: R.lat, lng: R.lng }, bounds, elements, placed };
 }
 

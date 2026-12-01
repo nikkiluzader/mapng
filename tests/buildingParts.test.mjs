@@ -31,3 +31,18 @@ test('an outline covered by its parts gives way to them; one hardly covered is b
   // no parts at all: the list comes back as it is
   const same = [outline, other]; assert.equal(resolveBuildingParts(same).features, same);
 });
+
+test('rewrite false: the same choice of what is built, the parts with their own tags', () => {
+  const outline = b(1, { building: 'yes' }, sq(0, 0, 20, 20)); const p = b(2, { 'building:part': 'yes', height: '30', min_height: '12' }, sq(0, 0, 20, 20));
+  const r = resolveBuildingParts([outline, p], { rewrite: false });
+  assert.deepEqual(r.features.map((f) => f.id), [2]); assert.equal(r.features[0], p); assert.equal(r.stats.raised, 1);
+});
+
+test('a roof part is planned as a thin plain slab, a glass part as a curtain wall whatever its size', async () => {
+  const { planBuilding } = await import('../services/beamngBuildings.js');
+  const at = { area: 20, seed: 'p', rectFill: 1, lat: 54.9, lon: 23.9 };
+  const roof = planBuilding(partTags({ 'building:part': 'roof', 'building:levels': '1' }, { building: 'yes' }), at);
+  assert.ok(roof.eaveH < 0.6 && roof.band === null && roof.windows === false && roof.roof === 'flat', JSON.stringify([roof.eaveH, roof.band, roof.windows]));
+  const bay = planBuilding(partTags({ 'building:part': 'yes', height: '12', min_height: '0.7', 'building:material': 'glass', 'building:levels': '5' }, { building: 'yes' }), at);
+  assert.equal(bay.kind, 'block'); assert.equal(bay.office, true); assert.ok(Math.abs(bay.eaveH - 11.3) < 1e-9);
+});

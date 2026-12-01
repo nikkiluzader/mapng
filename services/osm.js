@@ -212,7 +212,8 @@ const isAreaLikeWay = (tags, nodes) => {
     return ["riverbank", "dock", "boatyard", "dam"].includes(tags.waterway);
   }
   return !!(
-    tags.building || tags.landuse || tags.landcover || tags.water ||
+    // (building:part: a part of a building mapped in parts is an area like its outline)
+    tags.building || tags["building:part"] || tags.landuse || tags.landcover || tags.water ||
     tags.leisure || tags.golf || tags.recreation || tags.natural ||
     tags.amenity || tags.aeroway || tags.tourism || tags.man_made ||
     tags.public_transport || tags.power || tags.military ||

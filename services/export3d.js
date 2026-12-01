@@ -1,4 +1,5 @@
 import { plantAllowed } from './worldCover.js';
+import { resolveBuildingParts } from './buildingParts.js';
 import * as THREE from "three";
 import { heightAtFraction, frameUV, isTurned, mapWidthMetres } from "./mapFrame.js";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -983,7 +984,9 @@ export const createOSMGroup = (data, options = {}) => {
     };
   };
 
-  data.osmFeatures.forEach((f) => {
+  // (buildings mapped in parts: the parts in place of an outline they cover, as the level export builds them;
+  // drawn together they overlapped, an outline's box through its own parts)
+  resolveBuildingParts(data.osmFeatures, { rewrite: false }).features.forEach((f) => {
     if (!f.geometry[0]) return;
 
     // Collect road/path segments for furniture orientation

@@ -84,12 +84,15 @@ export const OSM_FILTER = {
     'water', 'wetland', 'surface', 'landcover', 'golf',
     // (a road's surface or a traffic island mapped as an area: kerbWidths.js measures the street between its edges)
     'area:highway',
+    // (the parts of a building mapped in parts, Simple 3D Buildings: they carry no building=*; services/buildingParts.js.
+    // Without this key no source handed them over: a square with hundreds of parts arrived with six)
+    'building:part',
   ],
   wayTags: [['area', 'yes'], ['natural', 'tree_row'], ['railway', 'platform'], ['area:highway', 'pedestrian'], ...[...RAILWAY_WAYS, ...RAILWAY_LIFECYCLE_WAYS].map((v) => ['railway', v])],
   // (points kept for any value of their key: a mapped traffic sign's value is a country's code, DE:274[50], US:R1-1)
   nodeKeys: ['traffic_sign'],
   relationKeys: [
-    'building', 'waterway', 'aeroway', 'man_made', 'military', 'historic', 'tourism', 'amenity',
+    'building', 'building:part', 'waterway', 'aeroway', 'man_made', 'military', 'historic', 'tourism', 'amenity',
     'landuse', 'natural', 'leisure', 'water', 'wetland', 'landcover',
   ],
   nodeTags: [
