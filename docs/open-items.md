@@ -313,8 +313,10 @@ Each was open when its section moved. Detail in the H section named.
     loaded in the app, or once uploaded. (2) From his file, MapNG left 6 of the 7 parts out: the large L-shaped part's
     vertex middle lies outside the outline, so it matched no outline, and the rest covered under half. Fixed on dev:
     relation membership ties parts to their outline (osm.js tags `mapng:building_rel`), and a part is matched by a
-    point surely inside it. His building now: 7 parts in place of the outline (`parts_plan.png`). Not seen in game
-    (the game was closed); gabled roofs on his L-shaped parts not checked.
+    point surely inside it. His building now: 7 parts in place of the outline (`parts_plan.png`). The user says he
+    had loaded his own file when he reported it. Seen in game from his file: the parts built, the outline not; they
+    first took a wall and roof each, now one look for the building (`ingame_parts_mixed.jpg`,
+    `ingame_parts_one_look.jpg`); the commercial part still differs from the residential ones (its own class).
  the sweep matrix first (147 cells, no regression,
     `scratch/sweep/matrix_2026-12-01b.log`). Adds to dev.2: thecoachtoma's two road fixes, building parts, the
     Open Source rename and credits, the failed-download notice, one copy of the pack in levels built in pieces.

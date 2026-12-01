@@ -106,7 +106,11 @@ export function resolveBuildingParts(features, { rewrite = true } = {}) {
     // (a relation says outright that the parts are the building: no cover test)
     if (cover < PART_COVER_MIN && !c.byRelation) { out.push(c.f); stats.partsDropped += c.parts.length; continue; }
     stats.outlinesReplaced++;
-    for (const { p } of c.parts) { const tags = partTags(p.tags, c.f.tags); if (tags['mapng:part_base']) stats.raised++; out.push(rewrite ? { ...p, tags } : p); stats.built++; }
+    // (the parts of one building share its look: walls, colours and roof cladding chosen once for the building, by
+    // its outline. Each chose its own and one block came out in brick, render and cream side by side, thecoachtoma's
+    // building 206; a part's own tags, building:material, colour, roof:material, still win)
+    const lookSeed = c.f.tags?.['mapng:look_seed'] || `parts:${c.f.id}`;
+    for (const { p } of c.parts) { const tags = { ...partTags(p.tags, c.f.tags), 'mapng:look_seed': lookSeed }; if (tags['mapng:part_base']) stats.raised++; out.push(rewrite ? { ...p, tags } : p); stats.built++; }
   }
   for (const p of orphans) { const tags = partTags(p.tags, null); if (tags['mapng:part_base']) stats.raised++; out.push(rewrite ? { ...p, tags } : p); stats.built++; stats.orphanParts++; }
   return { features: out, stats };
