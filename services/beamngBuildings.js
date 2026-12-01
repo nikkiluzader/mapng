@@ -30,6 +30,7 @@
  */
 import { box as detailBox, streetIndex, passageOpenings, passageCrossings, passageInside, parapet, stringCourse, shopfronts, entrance, garageDoors, hotelCanopy, hangingSign, CANOPY_COLOURS, PUB_SIGN_COLOURS, PUB_FASCIAS, chimney, roofPlant, churchTower, mosque, silo, naveRect, PARAPET, BATTLEMENTS, battlements, salientCorners, sentryBox, cornerTower, fortGate, castleCorners, mappedTower } from './buildingDetails.js';
 import { roofParts } from './roofParts.js';
+import { skeletonRoof } from './roofSkeleton.js';
 import * as THREE from 'three';
 import { buildingUse, businessTagsByBuilding, isHistoricBuilding } from './buildingUses.js';
 import { planFountains, buildFountain, FOUNTAIN_MATERIAL_STAGES } from './fountains.js';
@@ -1123,6 +1124,28 @@ function flatRoof(m, ring, holes, z, mat, col) {
   }
 }
 
+const SKELETON_MAX_AREA_M2 = 1200;   // (a skeleton roof for houses and halls; a larger odd footprint stays flat)
+/**
+ * A hipped roof from a footprint's straight skeleton (services/roofSkeleton.js): each wall's face rises from the
+ * eaves at the roof's angle. No overhang: the faces start on the walls.
+ */
+function skeletonRoofMesh(m, skel, z, pitchDeg, mat, col) {
+  const t = Math.tan((pitchDeg * Math.PI) / 180); const along = 1 / Math.cos((pitchDeg * Math.PI) / 180);
+  const uvM = roofUvM(mat);
+  for (const face of skel.faces) {
+    const [e0, e1] = face.edge; const len = fastHypot(e1[0] - e0[0], e1[1] - e0[1]) || 1;
+    const ex = (e1[0] - e0[0]) / len; const ey = (e1[1] - e0[1]) / len;
+    // (the texture's rows run along the wall, its courses up the slope)
+    const uv = (p) => [((p[0] - e0[0]) * ex + (p[1] - e0[1]) * ey) / uvM, (p[2] * along) / uvM];
+    const tris = THREE.ShapeUtils.triangulateShape(face.pts.map((p) => new THREE.Vector2(p[0], p[1])), []);
+    for (const [i, j, k] of tris) {
+      let a = face.pts[i]; let b = face.pts[j]; let c = face.pts[k];
+      if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0) [b, c] = [c, b];   // face up
+      m.tri(mat, [a[0], a[1], z + a[2] * t], [b[0], b[1], z + b[2] * t], [c[0], c[1], z + c[2] * t], uv(a), uv(b), uv(c), col);
+    }
+  }
+}
+
 function pitchedRoof(m, box, z, plan, wallMat, wallUv, detail = m) {
   const { cx, cy, ux, uy } = box;
   const vx = -uy; const vy = ux;
@@ -1898,13 +1921,25 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
     // (on or against a dam; never a home or a hotel that happens to stand beside one)
     const onDam = damsPlanned.length && !DWELLING_CLASSES.has(String(tags.building || '').toLowerCase()) ? damBeside(damsPlanned, ring) : null;
     const aspect = box && box.length > 0 && box.width > 0 ? Math.max(box.length, box.width) / Math.min(box.length, box.width) : 2;
-    // An L-, T- or U-shaped footprint: a main roof and a cross gable over each wing (services/roofParts.js), where
-    // one roof over the whole box would not fit. Only without a courtyard.
-    const multiRoof = !!(box && !holes.length && rectFill < RECT_FILL && roofParts(ring, box, 30));
-    const plan = planBuilding(tags, { area, seed, lat: c.lat, lon: c.lng, rectFill, levelsHint: levelsHints.get(f) ?? null, partOfDam: onDam ? damKind(onDam) : null, aspect, multiRoof });
-    const parts = multiRoof && plan.roof !== 'flat' && plan.kind !== 'block' ? roofParts(ring, box, plan.pitch) : null;
-    // (a pitched roof planned for the parts, and none found at this angle, or a block: flat as before)
-    if (multiRoof && !parts && rectFill < (['hipped', 'pyramidal', 'gabled'].includes(String(tags['roof:shape'] || '').toLowerCase()) ? RECT_FILL_TAGGED : RECT_FILL)) { plan.roof = 'flat'; plan.roofMat = 'roofFlat'; plan.roofTint = pick(ROOF_TINTS.roofFlat, hash01(seed, 'rooftint')); }
+    // A footprint that is not one rectangle. As a few rectangles along its own walls (an L, a T, a U): a main roof
+    // and a cross gable over each wing (services/roofParts.js). Any other shape, courtyards too: a hipped roof from
+    // its straight skeleton (services/roofSkeleton.js). What had a pitched roof before keeps it exactly: the plan is
+    // first made as it always was, and only a roof that would be flat is planned again with these.
+    const planArgs = { area, seed, lat: c.lat, lon: c.lng, rectFill, levelsHint: levelsHints.get(f) ?? null, partOfDam: onDam ? damKind(onDam) : null, aspect };
+    let plan = planBuilding(tags, planArgs);
+    let parts = null; let skel = null;
+    if (plan.roof === 'flat' && box && rectFill < RECT_FILL) {
+      const probe = !holes.length ? roofParts(ring, box, 30) : null;
+      const sk = !probe && area <= SKELETON_MAX_AREA_M2 ? skeletonRoof(ring, holes) : null;
+      if (probe || sk) {
+        const again = planBuilding(tags, { ...planArgs, multiRoof: true });
+        if (again.roof !== 'flat') {
+          parts = probe && again.kind !== 'block' ? roofParts(ring, box, again.pitch) : null;
+          skel = parts ? null : (sk || (area <= SKELETON_MAX_AREA_M2 ? skeletonRoof(ring, holes) : null));
+          if (parts || skel) plan = again;
+        }
+      }
+    }
     if (onDam) stats.onDams = (stats.onDams || 0) + 1;
     bump(stats.heightSource, plan.heightSource);
 
@@ -2016,13 +2051,16 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
         for (const w of parts.wings) pitchedRoof(builder, w, eave, { ...plan, roof: w.joined ? 'gabled' : 'hipped', pitch: w.pitch }, wallMat, SIDING_UV_M, detailB);
         stats.details.crossGables = (stats.details.crossGables || 0) + parts.wings.length;
         stats.details.multiRoofs = (stats.details.multiRoofs || 0) + 1;
+      } else if (skel) {
+        skeletonRoofMesh(builder, skel, eave, plan.pitch, plan.roofMat, plan.roofTint);
+        stats.details.skeletonRoofs = (stats.details.skeletonRoofs || 0) + 1;
       } else pitchedRoof(builder, box, eave, plan, wallMat, SIDING_UV_M, detailB);
     }
 
     // ── details (buildingDetails.js) ──
     const worship = tags.amenity === 'place_of_worship' || WORSHIP_CLASSES.has(plan.cls);
     const religion = String(tags.religion || '').toLowerCase();
-    const roofBox = parts ? parts.main : box;   // (the body the chimney stands on)
+    const roofBox = parts ? parts.main : skel ? null : box;   // (the body the chimney stands on; none on a skeleton roof: it has no one ridge)
     const rise = roofBox && !flat ? Math.tan((plan.pitch * Math.PI) / 180) * (roofBox.width / 2) : 0;
     const crownMat = plan.band === BAND_BRICK ? 'brick' : (plan.wall || 'rendered');
     // a parapet with its coping on flat-roofed blocks (the facade carried up),
@@ -2088,7 +2126,7 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
         if (built) stats.details[built] = (stats.details[built] || 0) + 1;
         if (built && globalThis.__MAPNG_BLD_DEBUG) globalThis.__MAPNG_BLD_DEBUG({ kind: built, at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], out: [(b[1] - a[1]) / fastHypot(b[0] - a[0], b[1] - a[1]), -(b[0] - a[0]) / fastHypot(b[0] - a[0], b[1] - a[1])], id: f.id });
       }
-      if (!flat && rnd('chimney') < plan.chimneyShare) {
+      if (!flat && roofBox && rnd('chimney') < plan.chimneyShare) {
         chimney(detailB, roofBox, eave, rise, plan.wall || 'stucco', plan.wallTint, (...k) => rnd('chim', ...k));
         stats.details.chimneys = (stats.details.chimneys || 0) + 1;
       }
