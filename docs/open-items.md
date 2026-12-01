@@ -323,6 +323,13 @@ Each was open when its section moved. Detail in the H section named.
     ends were blended. Now read; and a joint with mapped lane widths on both sides gets no taper of MapNG's own.
     Drawings `out/before_after.jpg` (top view), `out/ingame_after.jpg`; roads test level scene J3. Not run: the
     sweep (needed before main: road output changed).
+    **His answer the same day** (to the user's posting of the drawing): "save for the broken lines in that one bit
+    it's good", the bit being where the two carriageways part; and, of the lanes, "if mapng just did a straight
+    lane width at start -> lane width at end instead of trying to guess work it would be fine" (which the fix
+    does). The broken lines: a split's two carriageways cut each other's lane lines along the gore beyond the
+    first piece of each. Fixed on dev (the pieces a branch carries on into count as its partners, up to four):
+    `out/gore_before_after.jpg`. Left: tiny line stubs (about 0.3 m) at some joints; not seen in game after this
+    second fix.
   - **thecoachtoma, wanted most: `change=*`** (the whole key, for solid / double solid / dashed and their mixes on
     the lines; `change:lanes` is read since 0.3.8). And **red cycle paths** by a `colour=red` tag on the way (the
     user answered that colour might be detected from the satellite picture; he wants the tag too, for paths under

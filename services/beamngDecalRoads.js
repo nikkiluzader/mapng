@@ -1625,10 +1625,32 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
     };
   })();
   const splitPartners = new Map();
+  // (a branch and the pieces it simply carries on into, a few of them: the mapper cuts a branch into pieces where its
+  // lanes change, and the two carriageways still run side by side there. Only the piece at the split counted, so the
+  // lines of one carriageway were cut along the gore wherever they came within the line margin of the other's next
+  // piece: broken lines where the carriageways part (thecoachtoma, Savanoriu pr., Discord 2026-12-01))
+  const SPLIT_CHAIN_PIECES = 4;
+  const chainOf = (k) => {
+    const out = [k]; const seen = new Set([k]); let cur = k;
+    for (let step = 0; step < SPLIT_CHAIN_PIECES; step++) {
+      const sf = drivableRoads[cur]; let next = null;
+      for (const key of [sf?.startKey, sf?.endKey]) {
+        const owners = key ? ownersAtNode.get(key) : null;
+        if (owners?.size === 2) for (const o of owners) if (!seen.has(o)) next = o;
+      }
+      if (next === null) break;
+      seen.add(next); out.push(next); cur = next;
+    }
+    return out;
+  };
+  let splitChainPieces = 0;
   for (const sp of splits.points) {
-    const all = [sp.trunk, ...sp.branches.map((b) => b.k)];
+    const chains = sp.branches.map((b) => chainOf(b.k));
+    splitChainPieces += chains.reduce((n, c) => n + c.length - 1, 0);
+    const all = [sp.trunk, ...chains.flat()];
     for (const k of all) { if (!splitPartners.has(k)) splitPartners.set(k, new Set()); for (const o of all) splitPartners.get(k).add(o); }
   }
+  if (splits.points.length) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Carriageway splits and paint: the lane lines of ${splits.points.length} split(s) are not cut by their own two carriageways, the ${splitChainPieces} piece(s) the branches carry on into included (up to ${SPLIT_CHAIN_PIECES} a branch).`);
   cutPaintAtOtherRoads(paintDecals, carriagewayIndex, drivableRoads, ownersAtNode, junctionMarkings.zones || [], solvedHeightOf, mergingLinks(carriageways), splitPartners);
   const mouths = cutSurfaceAtOtherSurfaces(surfaceDecals, carriageways, carriagewayIndex, { americas: markingStyle === 'americas' });
   // Slip roads merging into a wider road (services/mergingLinks.js): OSM maps each to a node on that road's centre
