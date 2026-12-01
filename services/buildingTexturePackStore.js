@@ -51,6 +51,28 @@ async function sha256Hex(bytes) {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// One file, tried up to three times with a pause between: a dropped connection or a file cut short on the way is
+// common enough over a download of hundreds of files (a 2K download ended at its 54th file on one
+// ERR_NETWORK_CHANGED, 2026-12-01). What was kept before stays kept, so a later try goes on from there.
+const RETRY_PAUSE_MS = [1500, 5000];
+async function fetchFile(f, fetchImpl, signal) {
+  let last = null;
+  for (let attempt = 0; attempt <= RETRY_PAUSE_MS.length; attempt++) {
+    if (signal?.aborted) break;
+    try {
+      const r = await fetchImpl(FILE_URL(f.sha256), { signal });
+      if (!r.ok) throw new Error(`building textures: ${f.name} could not be downloaded (HTTP ${r.status})`);
+      const bytes = new Uint8Array(await r.arrayBuffer());
+      if ((await sha256Hex(bytes)) !== f.sha256) throw new Error(`building textures: ${f.name} arrived damaged (its hash does not match)`);
+      return bytes;
+    } catch (err) {
+      last = err;
+      if (attempt < RETRY_PAUSE_MS.length) { console.warn(`[Building textures] ${f.name}: ${err?.message || err}; trying again (${attempt + 2} of ${RETRY_PAUSE_MS.length + 1})`); await new Promise((res) => setTimeout(res, globalThis.__MAPNG_NO_RETRY_PAUSE ? 0 : RETRY_PAUSE_MS[attempt])); }
+    }
+  }
+  throw last || new Error(`building textures: ${f.name} was not downloaded`);
+}
+
 /**
  * Download a quality's pack: its manifest, then every file not kept yet (checked against its hash). The manifest is
  * kept last, so a stopped download leaves the pack as it was. onProgress(text, fraction).
@@ -73,10 +95,7 @@ export async function ensureTexturePack(quality, { onProgress, fetchImpl = globa
   const worker = async () => {
     while (next < want.length) {
       const f = want[next++];
-      const r = await fetchImpl(FILE_URL(f.sha256), { signal });
-      if (!r.ok) throw new Error(`building textures: ${f.name} could not be downloaded (HTTP ${r.status})`);
-      const bytes = new Uint8Array(await r.arrayBuffer());
-      if ((await sha256Hex(bytes)) !== f.sha256) throw new Error(`building textures: ${f.name} arrived damaged (its hash does not match)`);
+      const bytes = await fetchFile(f, fetchImpl, signal);
       await store.put(f.sha256, bytes);
       got += bytes.byteLength; done++; say();
     }

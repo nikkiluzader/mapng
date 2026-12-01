@@ -60,3 +60,23 @@ test('the data step is wanted for the texture pack alone, and not when buildings
   assert.equal(n.textures, '1k'); assert.ok(n.key.includes('|1k|'));
   assert.notEqual(exportDataNeeds(td, { ...base, buildingTextures: '2k' }).key, n.key, 'another quality is another data step');
 });
+
+test('a file that fails once is tried again; what was kept before a failed download stays for the next', async () => {
+  globalThis.__MAPNG_NO_RETRY_PAUSE = true;
+  const D = new Uint8Array([7, 7, 7]); const E = new Uint8Array([8, 8]);
+  const m = { version: 'v9', quality: '2k', sets: { A: { kind: 'wall', family: 'brick', files: [{ name: 'A.dds', material: 'A.png', map: 'Color', size: 3, sha256: sha(D) }, { name: 'B.dds', material: 'B.png', map: 'NormalGL', size: 2, sha256: sha(E) }] } } };
+  let fails = 1; let calls = 0;
+  const flaky = async (url) => {
+    if (/\/2k$/.test(url)) return new Response(JSON.stringify(m));
+    calls++; if (url.endsWith(sha(E)) && fails-- > 0) throw new Error('net::ERR_NETWORK_CHANGED');
+    return new Response(url.endsWith(sha(D)) ? D : E);
+  };
+  const r = await ensureTexturePack('2k', { fetchImpl: flaky });
+  assert.equal(r.downloaded, 2); assert.equal(calls, 3, 'the failed file once more');
+  assert.deepEqual([...(await (await openTexturePack('2k')).getFile('B.dds'))], [8, 8]);
+  // always failing: the download fails, and the next one asks only for what is missing
+  const F = new Uint8Array([5]); const m2 = { ...m, version: 'v10', sets: { ...m.sets, C: { kind: 'roof', family: 'slate', files: [{ name: 'C.dds', material: 'C.png', map: 'Color', size: 1, sha256: sha(F) }] } } };
+  await assert.rejects(ensureTexturePack('2k', { fetchImpl: async (url) => (/\/2k$/.test(url) ? new Response(JSON.stringify(m2)) : Promise.reject(new Error('offline'))) }), /offline/);
+  assert.equal((await openTexturePack('2k')).version, 'v9');
+  delete globalThis.__MAPNG_NO_RETRY_PAUSE;
+});
