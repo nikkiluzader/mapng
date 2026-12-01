@@ -335,7 +335,11 @@ export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], wa
     geo.computeVertexNormals();
     const own = variants.get(set);
     const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: own ? own.material : PLAZA_MATERIAL(set) }));
-    mesh.name = `plazas_${own ? own.id : set}`;
+    // (never a name that ends in digits: the game reads a trailing number in a mesh's name as its detail level's
+    // size, so a square named after its set, "plazas_PavingStones037", made itself a second detail level of its
+    // tile and the tile's sidewalks were drawn only from far away: sidewalks missing round every such square,
+    // the user's Spanish Street level, 2026-12-01)
+    mesh.name = `plazas_${own ? `pack_${own.id}_set` : set}`;
     meshes.push(mesh);
   }
   return { meshes, count, triangles, waterCut, ownSquares };

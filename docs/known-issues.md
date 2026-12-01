@@ -223,3 +223,10 @@ the terrain mesh took its height scale from the box. Test `tests/export3dTurned.
 affected: checked by exporting the same place north-up and turned and fitting one onto the other
 (`scratch/rel038/turnfit.py`: objects within 1 cm, ground heights within 10 cm over 81 m of relief). Grep for
 `bounds.east - ` when adding anything that reads the map's size.
+
+## Sidewalks (or any tile's meshes) missing up close near one object, there from far away
+
+- **Seen:** 2026-12-01, the user's "Spanish Street" level with the texture pack: no sidewalks or curbs along some streets, though the level's sidewalk tiles were all there (16 objects, thousands of vertices in view) and a ray from above still hit the curb's collision.
+- **Recognise it:** the missing stretch is one whole tile; that tile's `.dae` has a node whose name ends in digits beside nodes that do not (`plazas_PavingStones037` beside `sidewalks_a`).
+- **Cause:** the game reads a number at the end of a mesh's name as its detail level (the size on screen from which that mesh is drawn). A mesh named after a texture set's id made itself a second detail level of the tile's shape, and the other meshes were then drawn only at the other level.
+- **Fix:** mesh names never end in a digit: `services/plazas.js` names a pack-paved square `plazas_pack_<id>_set`, and `shapeMeshName` in `services/beamngModelFiles.js` guards every mesh the tile writer names. Test in `tests/groundTexturePack.test.mjs`. When naming a mesh after data (an id, a count), end the name with a letter.

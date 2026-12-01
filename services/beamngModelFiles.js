@@ -96,6 +96,14 @@ export async function writeDaes(roots) {
 }
 
 /**
+ * A mesh's name inside a shape file, safe for the game: it reads a number at the end of a mesh's name as that mesh's
+ * detail level (the size on screen from which it is drawn), so a mesh named "plazas_PavingStones037" became a second
+ * detail level of its tile, and the tile's other meshes were no longer drawn up close (sidewalks missing round a
+ * square, 2026-12-01). A name that ends in a digit gets a letter after it.
+ */
+export const shapeMeshName = (name) => (/\d$/.test(String(name)) ? `${name}_m` : String(name));
+
+/**
  * The sidewalks cut into square tiles, each its own shape with its own
  * collision mesh: [{ key, data }]. One map-wide shape came apart in the game
  * on a dense 8 km map (10 M vertices in its walk tops, 22 M in its
@@ -176,7 +184,7 @@ export async function generateSidewalkTileDAEs(meshes, tileM) {
       geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
       const mesh = new THREE.Mesh(geo, used);
-      mesh.name = src.name;
+      mesh.name = shapeMeshName(src.name);
       start01.add(mesh);
       collisionParts.push(pos);
     }

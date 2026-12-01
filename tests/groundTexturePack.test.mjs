@@ -40,3 +40,12 @@ test('squares take a set each by their own key; only ground sets of their paving
   const defs = groundMeshMaterialDefs(); assert.ok(defs.mapng_bldpk_setta && defs.mapng_bldpk_setta.groundType === 'COBBLESTONE');
   setGroundPack(null);
 });
+
+test('a mesh in a shape file never has a name ending in a digit (the game would read a detail level from it)', async () => {
+  const { shapeMeshName } = await import('../services/beamngModelFiles.js');
+  assert.equal(shapeMeshName('plazas_PavingStones037'), 'plazas_PavingStones037_m');
+  assert.equal(shapeMeshName('sidewalks_a'), 'sidewalks_a'); assert.equal(shapeMeshName('plazas_pack_PavingStones037_set'), 'plazas_pack_PavingStones037_set');
+  // and the squares' own names, as services/plazas.js gives them
+  const src = (await import('node:fs')).readFileSync(new URL('../services/plazas.js', import.meta.url), 'utf8');
+  assert.match(src, /mesh\.name = `plazas_\$\{own \? `pack_\$\{own\.id\}_set` : set\}`/);
+});
