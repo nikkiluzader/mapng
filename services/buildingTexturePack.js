@@ -50,6 +50,11 @@ const ROOF_BY_TAG = {
   metal: METAL, metal_sheet: METAL, zinc: METAL, copper: METAL, wood: WOOD_ROOF, asphalt_shingle: SHINGLE, tar_paper: SHINGLE,
 };
 
+const MASONRY_BLOCK_SHARE = 0.65; const MASONRY_BLOCK_MAX_FLOORS = 9;
+const MASONRY_BLOCK_WALLS = [['brick', 4], ['stucco', 4], ['stone', 1]];
+const MASONRY_BLOCK_WINDOWS = [['sash1', 2], ['sash2', 3], ['sash6', 1.5], ['casement', 2], ['transom', 2], ['apt3', 2.5], ['apt2', 2.5]];
+const pickWeighted = (shares, r) => { const total = shares.reduce((n, [, w]) => n + w, 0); let at = r * total; for (const [v, w] of shares) { at -= w; if (at < 0) return v; } return shares[shares.length - 1][0]; };
+
 // The sets of a pack by kind and family, in a fixed order (the same building takes the same set on every thread).
 const indexes = new WeakMap();
 function familyIndex(sets) {
@@ -82,14 +87,33 @@ function pickSet(sets, families, keep, r, tintedOnly) {
  * the plan's own small shade. A mapped colour keeps a tintable set under it; a mapped roof material picks its sets.
  * Returns the plan changed, and plan.packSets (the ids it uses) for the level's copy.
  */
-export function applyTexturePack(plan, tags, { pack, r, region, shade, taggedWall, taggedRoof }) {
+export function applyTexturePack(plan, tags, { pack, r, region, shade, taggedWall, taggedRoof, brickBand = false, hasWindowSheet = false, trimColours = null }) {
   const sets = pack?.sets; if (!sets || plan.bare || plan.fort) return plan;
   const used = [];
   let p = plan;
+  // A block whose walls were one of the game's window strips (every such block alike) becomes masonry with windows of
+  // its own on a share of them: a brick, rendered or stone wall from the pack, and windows from MapNG's window sheet
+  // in one style per building. Glass towers and tall blocks keep their strips; so does a shop floor.
+  if (hasWindowSheet && plan.kind === 'block' && plan.band && !plan.office && plan.floors <= MASONRY_BLOCK_MAX_FLOORS && r('packBlock') < MASONRY_BLOCK_SHARE) {
+    const fam = brickBand ? 'brick' : pickWeighted(MASONRY_BLOCK_WALLS, r('packBlockWall'));
+    const id = pickSet(sets, WALLS[fam], 0, r('packBlockSet'), !!taggedWall);
+    if (id) {
+      const trim = trimColours?.length ? trimColours[Math.floor(r('packBlockTrim') * trimColours.length) % trimColours.length] : [[0.95, 0.95, 0.93], 1];
+      p = {
+        ...p, band: null, wall: packKey(id), wallFamily: fam, windows: true, masonryBlock: true,
+        wallTint: sets[id].tint ? plan.wallTint : shade([1, 1, 1]),
+        look: {
+          bay: 2.9 + 0.9 * r('packBlockBay'), winW: 1.15, winH: 1.7, paired: r('packBlockPair') < 0.2, shutterTint: null,
+          trimTint: Array.isArray(trim[0]) ? trim[0] : trim, winStyle: pickWeighted(MASONRY_BLOCK_WINDOWS, r('packBlockWin')), picture: false, smallUpper: false,
+        },
+      };
+      used.push(id);
+    }
+  }
   // walls: a plain wall of a family the pack has (blocks with a window sheet keep it)
   const wallFamilies = !plan.band && !plan.office && plan.wallFamily ? (WALLS_BY_REGION[region]?.[plan.wallFamily] || WALLS[plan.wallFamily]) : null;
   if (wallFamilies) {
-    const id = pickSet(sets, wallFamilies, KEEP[plan.wallFamily] ?? 0.2, r('packWall'), !!taggedWall);
+    const id = p.masonryBlock ? null : pickSet(sets, wallFamilies, KEEP[plan.wallFamily] ?? 0.2, r('packWall'), !!taggedWall);
     if (id) {
       // (a set in its own colour is drawn as it is; a pale one keeps the building's colour)
       p = { ...p, wall: packKey(id), wallTint: sets[id].tint ? plan.wallTint : shade([1, 1, 1]) };

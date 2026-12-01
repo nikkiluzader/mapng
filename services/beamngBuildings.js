@@ -1090,9 +1090,31 @@ function bandFloor(m, mat, band, a, b, z0, z1, col, seed, edge, floor) {
   }
 }
 
+// A church's windows along one wall (with the texture pack's window sheet): tall lancets in dressed stone, evenly
+// spaced, their sills above head height, on walls long and high enough; a round window high on a short high wall (a
+// gable end). Returns how many were set. Churches had bare walls (the user, 2026-12-01).
+const CHURCH_BAY_M = 4.2; const CHURCH_LIT_SHARE = 0.3;
+function churchWindows(m, a, b, base, eave, sheet) {
+  const L = fastHypot(b[0] - a[0], b[1] - a[1]); const wallH = eave - base;
+  if (L < 3.2 || wallH < 4.2) return 0;
+  const dx = (b[0] - a[0]) / L; const dy = (b[1] - a[1]) / L; const ox = dy * WIN_OUT_M; const oy = -dx * WIN_OUT_M;
+  const { cols, rows, styles } = sheet.cells;
+  const cell = (name) => { const k = styles.indexOf(name); const c = k % cols; const r = Math.floor(k / cols) + (sheet.lit ? rows / 2 : 0); const e = 0.002; return [c / cols + e, (c + 1) / cols - e, 1 - (r + 1) / rows + e, 1 - r / rows - e]; };
+  const quad = (t, z0, w, h, uv) => {
+    const cx = a[0] + (b[0] - a[0]) * t + ox; const cy = a[1] + (b[1] - a[1]) * t + oy; const [u0, u1, v0, v1] = uv;
+    const p = [cx - dx * w / 2, cy - dy * w / 2]; const q = [cx + dx * w / 2, cy + dy * w / 2];
+    m.quad(sheet.mat, [p[0], p[1], z0], [q[0], q[1], z0], [q[0], q[1], z0 + h], [p[0], p[1], z0 + h], [u0, v0], [u1, v0], [u1, v1], [u0, v1], [1, 1, 1]);
+  };
+  const sill = Math.min(2.0, wallH * 0.3); const h = Math.min(4.2, wallH - sill - 0.9); if (h < 1.8) return 0;
+  const w = Math.min(1.5, Math.max(1.0, h * 0.36));
+  const n = Math.max(1, Math.floor(L / CHURCH_BAY_M));
+  for (let k = 0; k < n; k++) quad((k + 0.5) / n, base + sill, w, h, cell('lancet'));
+  return n;
+}
+
 // The texture pack's window sheet (services/buildingTexturePack.js; scripts/build-building-texture-pack.py gen_windows):
 // a window's own size by style [width, height] where it differs from the house's, and how often a house takes a style.
-const SHEET_STYLE_SIZES = { casement: [1.2, 1.3], cottage: [1.0, 1.2], transom: [1.15, 1.75], picture: [1.9, 1.4] };
+const SHEET_STYLE_SIZES = { casement: [1.2, 1.3], cottage: [1.0, 1.2], transom: [1.15, 1.75], picture: [1.9, 1.4], apt3: [1.9, 1.5], apt2: [1.5, 1.5] };
 const SHEET_STYLE_SHARES = [['sash1', 3], ['sash2', 2.5], ['sash6', 2.5], ['casement', 2], ['transom', 1], ['cottage', 1.5]];
 const LIT_ROOMS_SHARE = 0.55;         // in a house with its lights on, the rooms that are lit (the rest dark)
 const PICTURE_WINDOW_SHARE = 0.3;    // houses with one wide picture window on the ground floor of each long wall
@@ -2020,14 +2042,18 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
         pack: texturePack, r: (k) => hash01(seed, k), region: REGION_NAMES.get(regionStyle(c.lat, c.lng)),
         shade: (col) => col.map((v) => Math.max(0, Math.min(1, v * jit))),
         taggedWall: parseColour(tags['building:colour'] || tags['building:color'] || tags.colour), taggedRoof: parseColour(tags['roof:colour'] || tags['roof:color']),
+        brickBand: plan.band === BAND_BRICK, hasWindowSheet: !!packSets[WINDOW_SHEET_ID]?.cells, trimColours: TRIM_COLOURS,
       });
+      if (plan.masonryBlock) stats.details.masonryBlocks = (stats.details.masonryBlocks || 0) + 1;
       if (plan.packSets) { stats.packSets = stats.packSets || {}; for (const id of plan.packSets) stats.packSets[id] = (stats.packSets[id] || 0) + 1; }
     }
     if (onDam) stats.onDams = (stats.onDams || 0) + 1;
     bump(stats.heightSource, plan.heightSource);
 
     // (the pack's window sheet, counted among the sets this level uses once a house has windows)
-    const windowSheet = packSets?.[WINDOW_SHEET_ID]?.cells && plan.windows ? { mat: packKey(WINDOW_SHEET_ID), cells: packSets[WINDOW_SHEET_ID].cells } : null;
+    const isChurch = (tags.amenity === 'place_of_worship' || WORSHIP_CLASSES.has(plan.cls)) && plan.cls !== 'mosque' && String(tags.religion || 'christian').toLowerCase() === 'christian' && !plan.fort;
+    const churchGlass = isChurch && !plan.band && !plan.office && !!packSets?.[WINDOW_SHEET_ID]?.cells?.styles?.includes('lancet');
+    const windowSheet = packSets?.[WINDOW_SHEET_ID]?.cells && (plan.windows || churchGlass) ? { mat: packKey(WINDOW_SHEET_ID), cells: packSets[WINDOW_SHEET_ID].cells } : null;
     if (windowSheet) { stats.packSets = stats.packSets || {}; stats.packSets[WINDOW_SHEET_ID] = (stats.packSets[WINDOW_SHEET_ID] || 0) + 1; }
     const base = zMax;
     // the walls reach down past the lowest ground: on a slope a skirt, so no
@@ -2074,6 +2100,7 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
         const wallFrom = open ? zOpen : shop ? base + plan.floorH : base;
         wallStrip(builder, plan.wall, a, b, wallFrom, eave, plan.wallTint);
         const lit = hash01(seed, 'lit') < (plan.use === 'hotel' || plan.use === 'motel' ? HOTEL_LIT_SHARE : HOUSE_LIT_SHARE);
+        if (churchGlass && !open && !inner) stats.details.churchWindows = (stats.details.churchWindows || 0) + churchWindows(detailB, a, b, base, eave, { ...windowSheet, lit: hash01(seed, 'lit') < CHURCH_LIT_SHARE });
         if (plan.windows && !open) houseWindows(detailB, a, b, shop ? base + plan.floorH : base, shop ? plan.floors - 1 : plan.floors, plan.floorH, eave, lit ? WIN_UV : WIN_UV_DARK, plan.look, windowSheet ? { ...windowSheet, lit, litAt: (f, k) => hash01(seed, 'winLit', i, f, k) < LIT_ROOMS_SHARE } : null);
       }
     };
@@ -2149,7 +2176,8 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
     const worship = tags.amenity === 'place_of_worship' || WORSHIP_CLASSES.has(plan.cls);
     const religion = String(tags.religion || '').toLowerCase();
     const roofBox = parts ? parts.main : skel ? null : box;   // (the body the chimney stands on; none on a skeleton roof: it has no one ridge)
-    const rise = roofBox && !flat ? Math.tan((plan.pitch * Math.PI) / 180) * (roofBox.width / 2) : 0;
+    // (a skeleton roof has no one ridge: its highest point, for what stands over it, a church's tower)
+    const rise = roofBox && !flat ? Math.tan((plan.pitch * Math.PI) / 180) * (roofBox.width / 2) : skel && !flat ? Math.tan((Math.min(plan.pitch, SKELETON_MAX_PITCH_DEG) * Math.PI) / 180) * skel.maxD : 0;
     const crownMat = plan.band === BAND_BRICK ? 'brick' : (plan.wall || 'rendered');
     // a parapet with its coping on flat-roofed blocks (the facade carried up),
     // a string course under it near the camera

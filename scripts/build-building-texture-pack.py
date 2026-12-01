@@ -128,7 +128,7 @@ SETS = {
 }
 # How often a set is taken among its family's (1 where not named): MapNG's own pale patterns carry most houses, the
 # odd ones are rare.
-WEIGHT = {'Bricks083': 0.5, 'Bricks084': 0.5, 'Bricks091': 0.6, 'MapngClapboard': 8, 'MapngBoardBatten': 2, 'MapngShingle3Tab': 5, 'MapngShingleArch': 5, 'MapngStandingSeam': 4, 'RoofingTiles001': 0,
+WEIGHT = {'Bricks083': 0.25, 'Bricks084': 0.25, 'Bricks091': 0.5, 'MapngClapboard': 8, 'MapngBoardBatten': 2, 'MapngShingle3Tab': 5, 'MapngShingleArch': 5, 'MapngStandingSeam': 4, 'RoofingTiles001': 0,
           'RoofingTiles002': 0.4, 'RoofingTiles015A': 0.5, 'RoofingTiles015B': 0.5, 'RoofingTiles009': 0.6, 'RoofingTiles010': 0.6, 'Bricks061': 0.4, 'Bricks033': 0.5, 'Bricks104': 0.5,
           'ThatchedRoof001B': 0.5, 'ThatchedRoof002B': 0.3}
 # A real row's height by family, for sets whose metres are counted from the picture.
@@ -236,15 +236,17 @@ def gen_standing_seam(n, seed):
 # every single building looks almost exactly the same"). One sheet of 4 x 4 cells: the top two rows are the styles by
 # day, the bottom two the same styles lit from inside (the emissive map glows only there). A cell is one whole window
 # with its frame, stretched over the window's quad; the last style is a louvred shutter, pale, to take a tint.
-WINDOW_STYLES = ['sash1', 'sash2', 'sash6', 'casement', 'picture', 'transom', 'cottage', 'louvre']
-WINDOW_GRID = (4, 4)
+# (2026-12-01: four more for larger buildings and churches: a three-light and a wide two-light apartment window, a
+# pointed lancet in a dressed stone surround, a round window in a stone panel)
+WINDOW_STYLES = ['sash1', 'sash2', 'sash6', 'casement', 'picture', 'transom', 'cottage', 'louvre', 'apt3', 'apt2', 'lancet', 'rose']
+WINDOW_GRID = (4, 6)
 
 
 def gen_windows(n):
     """The window sheet at n x n: {'Color', 'NormalGL', 'Roughness', 'Emissive'} as PIL images."""
     import numpy as np
     from PIL import ImageDraw, ImageFilter
-    S = 2; N = n * S; c = N // 4                       # drawn at twice the size, then reduced
+    S = 2; N = n * S; c = N // 4; ch = N // WINDOW_GRID[1]   # drawn at twice the size, then reduced; a cell is c wide, ch high
     col = Image.new('RGB', (N, N), (236, 234, 228)); hgt = Image.new('L', (N, N), 255); rough = Image.new('L', (N, N), 150); emi = Image.new('RGB', (N, N), (0, 0, 0))
     dc, dh, dr, de = ImageDraw.Draw(col), ImageDraw.Draw(hgt), ImageDraw.Draw(rough), ImageDraw.Draw(emi)
     rng = np.random.default_rng(31)
@@ -277,21 +279,60 @@ def gen_windows(n):
         for j in range(1, ny):
             y = y0 + (y1 - y0) * j // ny; dc.rectangle([x0, y - w // 2, x1, y + w // 2], fill=FRAME); dh.rectangle([x0, y - w // 2, x1, y + w // 2], fill=200); dr.rectangle([x0, y - w // 2, x1, y + w // 2], fill=150); de.rectangle([x0, y - w // 2, x1, y + w // 2], fill=(0, 0, 0))
 
+    STONE = (196, 190, 176)
+
+    def stone_window(cx, cy, style, lit):
+        """A church window in dressed stone: the cell is the stone surround, the glass a pointed arch or a circle with
+        its tracery; leaded glass, dark by day with a little colour, glowing in colours when lit."""
+        import math
+        dc.rectangle([cx, cy, cx + c, cy + ch], fill=STONE); dh.rectangle([cx, cy, cx + c, cy + ch], fill=230); dr.rectangle([cx, cy, cx + c, cy + ch], fill=190)
+        m = int(c * 0.14); gx0, gx1 = cx + m, cx + c - m; w = gx1 - gx0
+        if style == 'lancet':
+            spring = cy + int(ch * 0.36); foot = cy + ch - int(ch * 0.07); top = cy + int(ch * 0.05)
+            pts = [(gx0, foot), (gx0, spring)] + [(gx0 + w * (0.5 - 0.5 * math.cos(a)), spring - (spring - top) * math.sin(a) ** 0.8) for a in [math.pi * i / 24 for i in range(1, 24)]] + [(gx1, spring), (gx1, foot)]
+        else:
+            r = min(w, ch - 2 * int(ch * 0.1)) / 2; mx = cx + c / 2; my = cy + ch / 2
+            pts = [(mx + r * math.cos(2 * math.pi * i / 48), my + r * math.sin(2 * math.pi * i / 48)) for i in range(48)]
+        mask = Image.new('L', (N, N), 0); ImageDraw.Draw(mask).polygon(pts, fill=255)
+        box = (cx, cy, cx + c, cy + ch); mk = mask.crop(box)
+        pane = Image.new('RGB', (c, ch)); pd = ImageDraw.Draw(pane); glow = Image.new('RGB', (c, ch)); gw = ImageDraw.Draw(glow)
+        tints = [(70, 84, 120), (96, 70, 78), (64, 92, 84), (104, 92, 62)]; warm = [(255, 196, 96), (236, 120, 96), (150, 200, 150), (255, 226, 150)]
+        cols = 4; rws = 9
+        for iy in range(rws):
+            for ix in range(cols):
+                q = int(rng.integers(0, 4)); bx = [ix * c // cols, iy * ch // rws, (ix + 1) * c // cols, (iy + 1) * ch // rws]
+                pd.rectangle(bx, fill=tints[q]); gw.rectangle(bx, fill=warm[q])
+        lead = max(2, c // 110)
+        for ix in range(1, cols): pd.line([(ix * c // cols, 0), (ix * c // cols, ch)], fill=(30, 30, 34), width=lead); gw.line([(ix * c // cols, 0), (ix * c // cols, ch)], fill=(0, 0, 0), width=lead)
+        for iy in range(1, rws): pd.line([(0, iy * ch // rws), (c, iy * ch // rws)], fill=(30, 30, 34), width=lead); gw.line([(0, iy * ch // rws), (c, iy * ch // rws)], fill=(0, 0, 0), width=lead)
+        col.paste(pane, (cx, cy), mk); hgt.paste(Image.new('L', (c, ch), 70), (cx, cy), mk); rough.paste(Image.new('L', (c, ch), 40), (cx, cy), mk)
+        if lit: emi.paste(glow, (cx, cy), mk)
+        # the stone mullion up the middle (a lancet) or the spokes (a rose), and the moulding round the opening
+        mw = max(4, c // 40)
+        if style == 'lancet': dc.line([(cx + c // 2, cy + int(ch * 0.2)), (cx + c // 2, cy + ch - int(ch * 0.07))], fill=STONE, width=mw); de.line([(cx + c // 2, cy + int(ch * 0.2)), (cx + c // 2, cy + ch - int(ch * 0.07))], fill=(0, 0, 0), width=mw)
+        else:
+            for i in range(4):
+                a = math.pi * i / 4; ex, ey = r * math.cos(a), r * math.sin(a)
+                dc.line([(mx - ex, my - ey), (mx + ex, my + ey)], fill=STONE, width=mw); de.line([(mx - ex, my - ey), (mx + ex, my + ey)], fill=(0, 0, 0), width=mw)
+        dc.line(pts + [pts[0]], fill=(150, 146, 136), width=max(3, c // 60)); de.line(pts + [pts[0]], fill=(0, 0, 0), width=max(3, c // 60))
+
     for k, style in enumerate(WINDOW_STYLES):
         for lit in (False, True):
-            cx = (k % 4) * c; cy = (k // 4 + (2 if lit else 0)) * c
-            f = int(c * 0.085); x0, y0, x1, y1 = cx + f, cy + f, cx + c - f, cy + c - int(f * 1.5)     # the frame, a deeper sill
-            dc.rectangle([cx, cy + c - int(f * 0.55), cx + c, cy + c], fill=(200, 198, 192))         # the sill's shadowed lip
-            curtain = [None, 'left', 'both', 'blind', None, 'both', 'left', None][k] if not lit else [None, 'both', None, 'blind', 'both', None, 'left', None][k]
+            cx = (k % 4) * c; cy = (k // 4 + (WINDOW_GRID[1] // 2 if lit else 0)) * ch
+            f = int(c * 0.085); fy = int(ch * 0.085); x0, y0, x1, y1 = cx + f, cy + fy, cx + c - f, cy + ch - int(fy * 1.5)     # the frame, a deeper sill
+            if style in ('lancet', 'rose'):
+                stone_window(cx, cy, style, lit); continue
+            dc.rectangle([cx, cy + ch - int(fy * 0.55), cx + c, cy + ch], fill=(200, 198, 192))         # the sill's shadowed lip
+            curtain = ([None, 'left', 'both', 'blind', None, 'both', 'left', None, 'blind', 'left', None, None] if not lit else [None, 'both', None, 'blind', 'both', None, 'left', None, None, 'both', None, None])[k]
             thin = max(3, c // 60); mid = max(5, c // 26)
             if style == 'louvre':
-                dc.rectangle([cx, cy, cx + c, cy + c], fill=(226, 226, 226)); dh.rectangle([cx, cy, cx + c, cy + c], fill=150); dr.rectangle([cx, cy, cx + c, cy + c], fill=170)
-                fr = int(c * 0.09); nl = 22
+                dc.rectangle([cx, cy, cx + c, cy + ch], fill=(226, 226, 226)); dh.rectangle([cx, cy, cx + c, cy + ch], fill=150); dr.rectangle([cx, cy, cx + c, cy + ch], fill=170)
+                fr = int(ch * 0.09); nl = 22
                 for j in range(nl):
-                    ya = cy + fr + (c - 2 * fr) * j // nl; yb = cy + fr + (c - 2 * fr) * (j + 1) // nl
+                    ya = cy + fr + (ch - 2 * fr) * j // nl; yb = cy + fr + (ch - 2 * fr) * (j + 1) // nl
                     dc.rectangle([cx + fr, ya, cx + c - fr, yb], fill=(214, 214, 214)); dc.rectangle([cx + fr, yb - max(2, (yb - ya) // 3), cx + c - fr, yb], fill=(140, 140, 140))
                     for yy in range(ya, yb): dh.line([(cx + fr, yy), (cx + c - fr, yy)], fill=int(90 + 130 * (yy - ya) / max(1, yb - ya)))
-                mr = cy + c // 2; dc.rectangle([cx + fr, mr - fr // 2, cx + c - fr, mr + fr // 2], fill=(226, 226, 226)); dh.rectangle([cx + fr, mr - fr // 2, cx + c - fr, mr + fr // 2], fill=150)
+                mr = cy + ch // 2; dc.rectangle([cx + fr, mr - fr // 2, cx + c - fr, mr + fr // 2], fill=(226, 226, 226)); dh.rectangle([cx + fr, mr - fr // 2, cx + c - fr, mr + fr // 2], fill=150)
                 continue
             if style in ('sash1', 'sash2', 'sash6'):
                 ym = (y0 + y1) // 2
@@ -309,6 +350,11 @@ def gen_windows(n):
                 dc.rectangle([x0, yt - mid // 2, x1, yt + mid // 2], fill=FRAME); bars(x0, yt + mid // 2, x1, y1, 2, 1, mid); bars(x0, y0, x1, yt - mid // 2, 2, 1, thin)
             elif style == 'cottage':
                 glass(x0, y0, x1, y1, lit, curtain); bars(x0, y0, x1, y1, 2, 2, mid)
+            elif style == 'apt3':
+                glass(x0, y0, x1, y1, lit, curtain); bars(x0, y0, x1, y1, 3, 1, mid)
+            elif style == 'apt2':
+                glass(x0, y0, x1, y1, lit, curtain); bars(x0, y0, x1, y1, 2, 1, mid); bars(x0, y0, x1, y0 + (y1 - y0) // 4, 1, 1, thin)
+                yt = y0 + (y1 - y0) // 4; dc.rectangle([x0, yt - thin, x1, yt + thin], fill=FRAME); de.rectangle([x0, yt - thin, x1, yt + thin], fill=(0, 0, 0))
     out = {}
     red = lambda im: im.resize((n, n), Image.LANCZOS)
     col = red(col); h = np.asarray(red(hgt.filter(ImageFilter.GaussianBlur(S * 1.2))), dtype=float) / 255
