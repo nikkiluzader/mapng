@@ -304,5 +304,9 @@ Each was open when its section moved. Detail in the H section named.
     into the app's data folder, export) on a test build; the pack's 2K quality in game; sizes of the paving sets.
   - Left in the user's mods folder for looking: `cadiz_street_new_roofs.zip`, `cadiz_street_textures.zip`.
   - Test build v0.3.10-dev.2 (2026-12-01): Linux and Windows portable pass at 1K and 2K; waiting on the user's
-    run of the signed Windows installer. Then: say a failed pack download in the panel; one copy of the pack's
-    textures in a level built in pieces.
+    run of the signed Windows installer.
+  - On dev after dev.2 (not in a build, not on main): the pack's download state under its choice with "Try again"
+    (2aea8f6, checked in a browser with the route failing, then serving); the pack's textures once at the root of a
+    level built in pieces (a83360f, checked by merging one export as two pieces; not loaded in the game).
+  - Waiting on the game being open: `scratch/buildings/pk/ref_leeds_pack.zip` and `ref_tychonas_pack.zip` (exported
+    2026-12-01, 77 and 51 sets) to look at and to measure frame rate; delete both after.
