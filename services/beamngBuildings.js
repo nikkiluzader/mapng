@@ -29,6 +29,7 @@
  * match getBuildingMaterialDefs().
  */
 import { box as detailBox, streetIndex, passageOpenings, passageCrossings, passageInside, parapet, stringCourse, shopfronts, entrance, garageDoors, hotelCanopy, hangingSign, CANOPY_COLOURS, PUB_SIGN_COLOURS, PUB_FASCIAS, chimney, roofPlant, churchTower, mosque, silo, naveRect, PARAPET, BATTLEMENTS, battlements, salientCorners, sentryBox, cornerTower, fortGate, castleCorners, mappedTower } from './buildingDetails.js';
+import { roofParts } from './roofParts.js';
 import * as THREE from 'three';
 import { buildingUse, businessTagsByBuilding, isHistoricBuilding } from './buildingUses.js';
 import { planFountains, buildFountain, FOUNTAIN_MATERIAL_STAGES } from './fountains.js';
@@ -597,7 +598,7 @@ export function fortKind(tags = {}) {
  */
 // (as services/dams.js paints a dam's faces: MASONRY and WEATHERED there)
 const DAM_WALL_TINT = { stone: [0.72, 0.7, 0.66], concrete: [0.62, 0.61, 0.59] };
-export function planBuilding(tags = {}, { area, seed, lat, lon, rectFill, levelsHint = null, partOfDam = null, aspect = 2 }) {
+export function planBuilding(tags = {}, { area, seed, lat, lon, rectFill, levelsHint = null, partOfDam = null, aspect = 2, multiRoof = false }) {
   const cls = String(tags.building || tags['building:part'] || 'yes').toLowerCase();
   const style = regionStyle(lat, lon);
   const r = (k) => hash01(seed, k);
@@ -649,13 +650,14 @@ export function planBuilding(tags = {}, { area, seed, lat, lon, rectFill, levels
   // roofs with a dome on top elsewhere)
   roof = { gambrel: 'gabled', saltbox: 'gabled', 'half-hipped': 'hipped', mansard: 'hipped', dome: 'flat', onion: 'flat', round: 'flat' }[roof] || roof;
   if (!['flat', 'gabled', 'hipped', 'pyramidal', 'skillion'].includes(roof)) {
-    roof = (kind === 'house' || (kind === 'shed' && area > 12)) && rectFill >= RECT_FILL
+    // (multiRoof: the footprint is a main body and wings, each taking a roof of its own: services/roofParts.js)
+    roof = (kind === 'house' || (kind === 'shed' && area > 12)) && (rectFill >= RECT_FILL || multiRoof)
       ? (r('hip') < style.hipped ? 'hipped' : 'gabled')
       : 'flat';
   }
   // (a pitched roof mapped on a near-square footprint with chamfered corners, a tower's: kept, on its box)
   const taggedPitch = ['hipped', 'pyramidal', 'gabled'].includes(String(tags['roof:shape'] || '').toLowerCase());
-  if (roof !== 'flat' && rectFill < (taggedPitch ? RECT_FILL_TAGGED : RECT_FILL)) roof = 'flat';
+  if (roof !== 'flat' && !multiRoof && rectFill < (taggedPitch ? RECT_FILL_TAGGED : RECT_FILL)) roof = 'flat';
   if (roof === 'skillion') roof = 'gabled';
   if (roof === 'pyramidal') roof = 'hipped';
   // (a mapped angle as it is; else the region's, a few degrees either way per house)
@@ -1896,7 +1898,13 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
     // (on or against a dam; never a home or a hotel that happens to stand beside one)
     const onDam = damsPlanned.length && !DWELLING_CLASSES.has(String(tags.building || '').toLowerCase()) ? damBeside(damsPlanned, ring) : null;
     const aspect = box && box.length > 0 && box.width > 0 ? Math.max(box.length, box.width) / Math.min(box.length, box.width) : 2;
-    const plan = planBuilding(tags, { area, seed, lat: c.lat, lon: c.lng, rectFill, levelsHint: levelsHints.get(f) ?? null, partOfDam: onDam ? damKind(onDam) : null, aspect });
+    // An L-, T- or U-shaped footprint: a main roof and a cross gable over each wing (services/roofParts.js), where
+    // one roof over the whole box would not fit. Only without a courtyard.
+    const multiRoof = !!(box && !holes.length && rectFill < RECT_FILL && roofParts(ring, box, 30));
+    const plan = planBuilding(tags, { area, seed, lat: c.lat, lon: c.lng, rectFill, levelsHint: levelsHints.get(f) ?? null, partOfDam: onDam ? damKind(onDam) : null, aspect, multiRoof });
+    const parts = multiRoof && plan.roof !== 'flat' && plan.kind !== 'block' ? roofParts(ring, box, plan.pitch) : null;
+    // (a pitched roof planned for the parts, and none found at this angle, or a block: flat as before)
+    if (multiRoof && !parts && rectFill < (['hipped', 'pyramidal', 'gabled'].includes(String(tags['roof:shape'] || '').toLowerCase()) ? RECT_FILL_TAGGED : RECT_FILL)) { plan.roof = 'flat'; plan.roofMat = 'roofFlat'; plan.roofTint = pick(ROOF_TINTS.roofFlat, hash01(seed, 'rooftint')); }
     if (onDam) stats.onDams = (stats.onDams || 0) + 1;
     bump(stats.heightSource, plan.heightSource);
 
@@ -1999,13 +2007,23 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
       }
     } else {
       const wallMat = plan.wall || 'stucco';
-      pitchedRoof(builder, box, eave, plan, wallMat, SIDING_UV_M, detailB);
+      if (parts) {
+        // (a lid at the eaves under them all: what no part covers, a bay or a porch slab, is closed)
+        flatRoof(builder, ring, holes, eave, plan.roofMat, plan.roofTint);
+        pitchedRoof(builder, parts.main, eave, plan, wallMat, SIDING_UV_M, detailB);
+        // (a wing's roof is gabled at its outer end whatever the main roof is: a hip there would leave the wing's
+        // inner end short of the main roof)
+        for (const w of parts.wings) pitchedRoof(builder, w, eave, { ...plan, roof: 'gabled', pitch: w.pitch }, wallMat, SIDING_UV_M, detailB);
+        stats.details.crossGables = (stats.details.crossGables || 0) + parts.wings.length;
+        stats.details.multiRoofs = (stats.details.multiRoofs || 0) + 1;
+      } else pitchedRoof(builder, box, eave, plan, wallMat, SIDING_UV_M, detailB);
     }
 
     // ── details (buildingDetails.js) ──
     const worship = tags.amenity === 'place_of_worship' || WORSHIP_CLASSES.has(plan.cls);
     const religion = String(tags.religion || '').toLowerCase();
-    const rise = box && !flat ? Math.tan((plan.pitch * Math.PI) / 180) * (box.width / 2) : 0;
+    const roofBox = parts ? parts.main : box;   // (the body the chimney stands on)
+    const rise = roofBox && !flat ? Math.tan((plan.pitch * Math.PI) / 180) * (roofBox.width / 2) : 0;
     const crownMat = plan.band === BAND_BRICK ? 'brick' : (plan.wall || 'rendered');
     // a parapet with its coping on flat-roofed blocks (the facade carried up),
     // a string course under it near the camera
@@ -2071,7 +2089,7 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
         if (built && globalThis.__MAPNG_BLD_DEBUG) globalThis.__MAPNG_BLD_DEBUG({ kind: built, at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], out: [(b[1] - a[1]) / fastHypot(b[0] - a[0], b[1] - a[1]), -(b[0] - a[0]) / fastHypot(b[0] - a[0], b[1] - a[1])], id: f.id });
       }
       if (!flat && rnd('chimney') < plan.chimneyShare) {
-        chimney(detailB, box, eave, rise, plan.wall || 'stucco', plan.wallTint, (...k) => rnd('chim', ...k));
+        chimney(detailB, roofBox, eave, rise, plan.wall || 'stucco', plan.wallTint, (...k) => rnd('chim', ...k));
         stats.details.chimneys = (stats.details.chimneys || 0) + 1;
       }
     }
