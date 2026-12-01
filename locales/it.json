@@ -1206,7 +1206,8 @@
       "fetchTerrain": "Impossibile recuperare i dati del terreno. L'area richiesta potrebbe essere troppo estesa oppure il servizio potrebbe non essere disponibile.",
       "usgsFallback": "I dati USGS 1m per questa area erano mancanti o corrotti. Ritorno al dataset globale 30 m.\n\nL'output rimane sulla griglia di elaborazione attuale dell'app.",
       "kron86Fallback": "I dati NMT EVRF2007 sono disponibili solo per le tessere supportate in Polonia. Ritorno al dataset globale 30 m.",
-      "outOfMemoryComputer": "Il computer ha esaurito la memoria per una mappa così grande. Chiudi altri programmi, oppure scegli una dimensione minore o una risoluzione più grossolana, e riprova."
+      "outOfMemoryComputer": "Il computer ha esaurito la memoria per una mappa così grande. Chiudi altri programmi, oppure scegli una dimensione minore o una risoluzione più grossolana, e riprova.",
+      "helperBlocked": "Windows non ha permesso a MapNG di avviare il suo generatore di mappe (resources\\node\\node.exe nella cartella di MapNG). Di solito lo blocca un software di sicurezza, il Controllo intelligente delle app di Windows o un criterio aziendale: consenti lì MapNG e quel file, poi riprova."
     },
     "updated": {
       "title": "MapNG è stato aggiornato",

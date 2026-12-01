@@ -1206,7 +1206,8 @@
       "fetchTerrain": "Nie udało się pobrać danych terenu. Żądany obszar może być zbyt duży lub usługa jest niedostępna.",
       "usgsFallback": "Dla tego obszaru brakowało danych USGS 1m lub były uszkodzone. Używany jest globalny zestaw danych 30 m.\n\nWyjście pozostaje na obecnej siatce przetwarzania aplikacji.",
       "kron86Fallback": "Dane NMT EVRF2007 są dostępne tylko dla obsługiwanych kafli w Polsce. Powrót do globalnego zestawu danych 30 m.",
-      "outOfMemoryComputer": "Komputerowi zabrakło pamięci przy tak dużej mapie. Zamknij inne programy albo wybierz mniejszy rozmiar lub mniej dokładną rozdzielczość i spróbuj ponownie."
+      "outOfMemoryComputer": "Komputerowi zabrakło pamięci przy tak dużej mapie. Zamknij inne programy albo wybierz mniejszy rozmiar lub mniej dokładną rozdzielczość i spróbuj ponownie.",
+      "helperBlocked": "Windows nie pozwolił MapNG uruchomić generatora map (resources\\node\\node.exe w folderze MapNG). Zwykle blokuje go oprogramowanie zabezpieczające, Inteligentna kontrola aplikacji systemu Windows lub zasady firmy: zezwól tam na MapNG i ten plik, a potem spróbuj ponownie."
     },
     "updated": {
       "title": "MapNG został zaktualizowany",

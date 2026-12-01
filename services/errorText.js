@@ -10,6 +10,14 @@ export const isDiskFull = (message) => /\bENOSPC\b|no space left on device/i.tes
  */
 export const isBrowserStorageGone = (error) => error?.name === 'NotReadableError' || /requested file could not be read/i.test(String(error?.message || error || ''));
 
+/**
+ * Windows refused to start the desktop app's own Node program (resources/node/node.exe), which builds the terrain
+ * and the level: "spawn EPERM" (or EACCES, UNKNOWN). Both programs are code-signed; what blocks them is usually
+ * security software, Windows' Smart App Control or a company policy. Three reports from one computer said only
+ * "spawn EPERM" (MR-HJ3MPX, MR-RYBVAC, MR-V82NW6, 0.3.9, 2026-12-01).
+ */
+export const isHelperBlocked = (message) => /\bspawn (EPERM|EACCES|UNKNOWN)\b/i.test(String(message || ''));
+
 /** The hand-over to the desktop exporter found a picture or file the page no longer holds (services/platform/desktop.js). */
 export const MAP_PART_GONE = 'MAPNG_MAP_PART_GONE';
 export const isMapPartGone = (error) => String(error?.message || error || '').includes(MAP_PART_GONE);

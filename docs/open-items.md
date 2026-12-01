@@ -328,6 +328,19 @@ Each was open when its section moved. Detail in the H section named.
     with credit links; building parts (Simple 3D Buildings) read and checked (thecoachtoma's file, Potsdamer
     Platz, the previews, a scene in the coverage test level). Official test levels re-uploaded 2026-12-01 (version 2026-12-01b, live): the building-in-parts scene and roads scene J3.
 
+- **Crash reports, the latest 20 read 2026-12-01 (27 Nov to 1 Dec; copies in `scratch/crash/`).** Already handled:
+  MR-6YXDBM, KFYN7E, 8HP2RY, EVAS7R, 5JTN9C (listed above). The rest:
+  - **MR-HJ3MPX, RYBVAC, V82NW6 (one computer, 0.3.9, Windows build 26300, 16384 at 4 m): "spawn EPERM".** Windows
+    refused to start the app's own node.exe (both programs are validly signed: checked on dev.3). The message said
+    nothing useful: now a plain reason in seven languages (security software, Smart App Control, a company policy;
+    allow MapNG and resources\node\node.exe), on dev. The person cannot be asked (reports are anonymous).
+  - **MR-AH2C65 (website, build 46f58ed = dev.3's code, 3906 px at 10 m, 97 chunks):** the browser could not read
+    back a file it held ("NotReadableError"), at chunk 1 of 97. Shown to them as the browser-storage message. Odd
+    that it came at the first chunk (not storage running out late): not looked into further. Its log also says the
+    export downloaded 3 Mapterhorn tiles the data step should have.
+  - **MR-QWHVSD, V8TXGP (website export, 16384 at 1 m), K89EJT (website Generate, 16384):** out of memory, told so;
+    the website's limit. **MR-5VV7FB, TVC4JC, JDW9RB:** "too big for the website", by design. **MR-TVAS8R (0.3.8):**
+    disk full, told so. **MR-CTHXEN, MNFRCJ, V5PEKQ, JBTN34:** the tab closed while a job ran (no error to fix).
 - **Discord, read 2026-12-01 (#general; #bug-reports quiet since August).** New:
   - **thecoachtoma, a bug: lane lines at a road join ignore `width:lanes:start` / `:end`** ("it has a chance to
     ignore them completely and try to do blending ... especially when there's a lane count difference"; his view:

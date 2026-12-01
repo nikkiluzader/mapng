@@ -204,7 +204,7 @@ import { startNetworkMonitor } from './composables/useNetworkMonitor.js';
 // (counted from the page's first request, whether the panel is open or not)
 startNetworkMonitor();
 import { appUpdated, codeFailed } from './services/appUpdate.js';
-import { isDiskFull, isOutOfMemory } from './services/errorText.js';
+import { isDiskFull, isHelperBlocked, isOutOfMemory } from './services/errorText.js';
 import { useMeasureRoadWidths } from './composables/useMeasureRoadWidths.js';
 import { useOsmLinesAsDrawn } from './composables/useOsmLinesAsDrawn.js';
 import AboutModal from './components/modals/AboutModal.vue';
@@ -992,6 +992,7 @@ const handleGenerate = async (showPreview, fetchOSM, elevationSource = 'default'
       // (the reason, and the offer to send a report: with the job's log in the desktop app, the page's last lines on the website)
       // (a desktop report read only "ENOSPC: no space left on device, write": the disk was full)
       const message = isDiskFull(byodMessage) ? t('app.error.diskFull')
+        : isHelperBlocked(byodMessage) ? t('app.error.helperBlocked')
         // (the desktop app could not get the memory for a picture the size of the map: "Create skia surface failed";
         // in the desktop app every out-of-memory says so, not the website's "use the desktop app", report MR-PM849Z)
         : isOutOfMemory(byodMessage) && (desktopApp || /skia surface/i.test(byodMessage)) ? t('app.error.outOfMemoryComputer')

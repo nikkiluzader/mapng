@@ -1206,7 +1206,8 @@
       "fetchTerrain": "Échec de la récupération des données de terrain. La zone demandée est peut-être trop grande ou le service est indisponible.",
       "usgsFallback": "Les données USGS 1m pour cette zone étaient absentes ou corrompues. Bascule vers le jeu de données global 30 m.\n\nLa sortie reste sur la grille de traitement actuelle de l'application.",
       "kron86Fallback": "Les données NMT EVRF2007 ne sont disponibles que pour les tuiles prises en charge en Pologne. Bascule vers le jeu de données global 30 m.",
-      "outOfMemoryComputer": "L'ordinateur a manqué de mémoire pour une carte de cette taille. Fermez d'autres programmes, ou choisissez une taille plus petite ou une résolution plus grossière, puis réessayez."
+      "outOfMemoryComputer": "L'ordinateur a manqué de mémoire pour une carte de cette taille. Fermez d'autres programmes, ou choisissez une taille plus petite ou une résolution plus grossière, puis réessayez.",
+      "helperBlocked": "Windows n'a pas laissé MapNG démarrer son générateur de carte (resources\\node\\node.exe dans le dossier de MapNG). C'est en général un logiciel de sécurité, le Contrôle intelligent des applications de Windows ou une règle d'entreprise qui le bloque : autorisez-y MapNG et ce fichier, puis réessayez."
     },
     "updated": {
       "title": "MapNG a été mis à jour",
