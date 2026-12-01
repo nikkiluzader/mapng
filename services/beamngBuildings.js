@@ -752,7 +752,9 @@ export function planBuilding(tags = {}, { area, seed, lat, lon, rectFill, levels
     // a church's walls stand tall: an ML height (Overture's mean over a church
     // and its halls: Headingley St Columba 5.3 m) no lower than 7 m
     else if (tags['mapng:height_source'] === 'overture' || tags['mapng:source'] === 'overture') eaveH = Math.max(eaveH, 7);
-    if (!mosqueLike && rectFill >= 0.72 && !['flat', 'hipped'].includes(String(tags['roof:shape'] || '').toLowerCase())) roof = 'gabled';
+    // (multiRoof: the caller has a roof for a footprint that is not one rectangle: a nave with cross gables over
+    // its transepts, or a roof from the straight skeleton)
+    if (!mosqueLike && (rectFill >= 0.72 || multiRoof) && !['flat', 'hipped'].includes(String(tags['roof:shape'] || '').toLowerCase())) roof = 'gabled';
     else if (mosqueLike) roof = 'flat';
     if (roof === 'gabled') {
       roofMat = 'roofSlate';
@@ -1144,6 +1146,7 @@ function flatRoof(m, ring, holes, z, mat, col) {
 }
 
 const SKELETON_MAX_AREA_M2 = 1200;   // (a skeleton roof for houses and halls; a larger odd footprint stays flat)
+const SKELETON_MAX_AREA_WORSHIP_M2 = 4000; const SKELETON_MAX_PITCH_DEG = 38;
 /**
  * A hipped roof from a footprint's straight skeleton (services/roofSkeleton.js): each wall's face rises from the
  * eaves at the roof's angle. No overhang: the faces start on the walls.
@@ -1950,12 +1953,15 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
     let parts = null; let skel = null;
     if (plan.roof === 'flat' && box && rectFill < RECT_FILL) {
       const probe = !holes.length ? roofParts(ring, box, 30) : null;
-      const sk = !probe && area <= SKELETON_MAX_AREA_M2 ? skeletonRoof(ring, holes) : null;
+      // (a church is larger than a house and worth its roof: a cross of nave and transepts, an apse)
+      const isWorship = tags.amenity === 'place_of_worship' || WORSHIP_CLASSES.has(plan.cls);
+      const skelMax = isWorship ? SKELETON_MAX_AREA_WORSHIP_M2 : SKELETON_MAX_AREA_M2;
+      const sk = !probe && area <= skelMax ? skeletonRoof(ring, holes) : null;
       if (probe || sk) {
         const again = planBuilding(tags, { ...planArgs, multiRoof: true });
         if (again.roof !== 'flat') {
-          parts = probe && again.kind !== 'block' ? roofParts(ring, box, again.pitch) : null;
-          skel = parts ? null : (sk || (area <= SKELETON_MAX_AREA_M2 ? skeletonRoof(ring, holes) : null));
+          parts = probe && (again.kind !== 'block' || isWorship) ? roofParts(ring, box, again.pitch) : null;
+          skel = parts ? null : (sk || (area <= skelMax ? skeletonRoof(ring, holes) : null));
           if (parts || skel) plan = again;
         }
       }
@@ -2083,7 +2089,8 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
         stats.details.crossGables = (stats.details.crossGables || 0) + parts.wings.length;
         stats.details.multiRoofs = (stats.details.multiRoofs || 0) + 1;
       } else if (skel) {
-        skeletonRoofMesh(builder, skel, eave, plan.pitch, plan.roofMat, plan.roofTint);
+        // (no steeper than 38 degrees: every wall carries a slope, and a wide hall at a church's 45 stood too tall)
+        skeletonRoofMesh(builder, skel, eave, Math.min(plan.pitch, SKELETON_MAX_PITCH_DEG), plan.roofMat, plan.roofTint);
         stats.details.skeletonRoofs = (stats.details.skeletonRoofs || 0) + 1;
       } else pitchedRoof(builder, box, eave, plan, wallMat, wallUvM(wallMat), detailB);
     }
