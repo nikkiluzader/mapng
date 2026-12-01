@@ -305,7 +305,17 @@ Each was open when its section moved. Detail in the H section named.
   - Left in the user's mods folder for looking: `cadiz_street_new_roofs.zip`, `cadiz_street_textures.zip`.
   - Test build v0.3.10-dev.2 (2026-12-01): Linux and Windows portable pass at 1K and 2K; waiting on the user's
     run of the signed Windows installer.
-  - **v0.3.10-dev.3 (2026-12-01, 46f58ed; main = dev there):** the sweep matrix first (147 cells, no regression,
+  - **thecoachtoma, building parts, 2026-12-01 evening** (on dev.3): "a bug with complex buildings ... you never render
+    an outline", a building mapped as a `type=building` relation (outline + 7 parts), his file and micro export in
+    `scratch/discord/2026-12-01/toma_parts/`. Two things: (1) **his parts are local JOSM edits, not uploaded**
+    (negative ids; 4,411 new and 730k edited elements in his kaunas.osm), so his export, read from the live servers,
+    had no parts at all and the server's outline (building=yes, 13 nodes): MapNG can only build them from his file
+    loaded in the app, or once uploaded. (2) From his file, MapNG left 6 of the 7 parts out: the large L-shaped part's
+    vertex middle lies outside the outline, so it matched no outline, and the rest covered under half. Fixed on dev:
+    relation membership ties parts to their outline (osm.js tags `mapng:building_rel`), and a part is matched by a
+    point surely inside it. His building now: 7 parts in place of the outline (`parts_plan.png`). Not seen in game
+    (the game was closed); gabled roofs on his L-shaped parts not checked.
+ the sweep matrix first (147 cells, no regression,
     `scratch/sweep/matrix_2026-12-01b.log`). Adds to dev.2: thecoachtoma's two road fixes, building parts, the
     Open Source rename and credits, the failed-download notice, one copy of the pack in levels built in pieces.
     Not run on dev.3: the end-to-end checks on the Linux and Windows builds; the user's installer run.

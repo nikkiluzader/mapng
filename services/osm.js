@@ -489,6 +489,20 @@ export const parseOverpassResponse = (data, bounds) => {
     }
   }
 
+  // A building mapped as a relation (type=building, Simple 3D Buildings): its outline and its parts are tagged with
+  // the relation, so the parts take the outline's place by membership (services/buildingParts.js). Matched by where
+  // they lie alone, an L-shaped part whose middle fell outside the outline was left out, and the outline was built
+  // over the rest (thecoachtoma, Kaunas, Discord 2026-12-01: "you never render an outline").
+  const buildingRel = new Map();   // way id -> { rel, role }
+  for (const r of relations) {
+    if (r.tags?.type !== "building" || !r.members) continue;
+    for (const m of r.members) if (m.type === "way" && (m.role === "outline" || m.role === "part")) buildingRel.set(String(m.ref), { rel: String(r.id), role: m.role });
+  }
+  if (buildingRel.size) for (const w of Object.values(ways)) {
+    const b = buildingRel.get(String(w.id));
+    if (b && w.tags && (w.tags.building || w.tags["building:part"])) w.tags = { ...w.tags, "mapng:building_rel": b.rel, "mapng:building_role": b.role };
+  }
+
   for (const r of relations) {
     const tags = r.tags || {};
     if (!r.members) continue;

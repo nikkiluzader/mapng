@@ -46,3 +46,19 @@ test('a roof part is planned as a thin plain slab, a glass part as a curtain wal
   const bay = planBuilding(partTags({ 'building:part': 'yes', height: '12', min_height: '0.7', 'building:material': 'glass', 'building:levels': '5' }, { building: 'yes' }), at);
   assert.equal(bay.kind, 'block'); assert.equal(bay.office, true); assert.ok(Math.abs(bay.eaveH - 11.3) < 1e-9);
 });
+
+test('a building relation ties its parts to its outline whatever their shapes; an L-shaped part is matched by a point inside it', () => {
+  // the outline an L; one part the L's corner (its vertex middle outside it), one a small square
+  const L = [[0, 0], [40, 0], [40, 10], [10, 10], [10, 40], [0, 40]];
+  const toG = (r) => r.map(([x, y]) => ({ lat: 50 + y / 111000, lng: 10 + x / 71000 }));
+  const outline = b(1, { building: 'yes' }, toG(L));
+  const lPart = b(2, { 'building:part': 'yes', height: '9' }, toG([[0, 0], [30, 0], [30, 10], [10, 10], [10, 30], [0, 30]]));
+  const small = b(3, { 'building:part': 'yes', height: '6' }, toG([[30, 0], [40, 0], [40, 10], [30, 10]]));
+  const r1 = resolveBuildingParts([outline, lPart, small]);
+  assert.deepEqual(r1.features.map((f) => f.id).sort(), [2, 3], 'by where they lie: both parts matched, the outline gives way');
+  // by relation: a part covering little still replaces the outline
+  const rel = (f, role) => ({ ...f, tags: { ...f.tags, 'mapng:building_rel': '9', 'mapng:building_role': role } });
+  const r2 = resolveBuildingParts([rel(outline, 'outline'), rel(small, 'part')]);
+  assert.deepEqual(r2.features.map((f) => f.id), [3]); assert.equal(r2.stats.outlinesReplaced, 1);
+  assert.deepEqual(resolveBuildingParts([outline, small]).features.map((f) => f.id).sort(), [1], 'without the relation a part covering little leaves the outline');
+});

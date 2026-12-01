@@ -21,6 +21,19 @@ const inRing = (x, y, r) => { let k = false; for (let i = 0, j = r.length - 1; i
 // (areas compared within one outline: degrees squared with the longitude scaled at the outline's latitude)
 const areaOf = (r, k) => Math.abs(r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * k * q[1] - q[0] * k * p[1]; }, 0)) / 2;
 const middle = (r) => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
+// A point surely inside a ring: its vertex middle where that is inside, else the middle of the widest stretch of a
+// row across it (an L-shaped part's vertex middle can lie outside it, and the part then matched no outline).
+const insidePoint = (r) => {
+  const m = middle(r); if (inRing(m[0], m[1], r)) return m;
+  const [x0, y0, x1, y1] = boxOf(r); let best = null;
+  for (let i = 1; i < 12; i++) {
+    const y = y0 + ((y1 - y0) * i) / 12; const xs = [];
+    for (let a = 0, b = r.length - 1; a < r.length; b = a++) { const [ax, ay] = r[a]; const [bx, by] = r[b]; if ((ay > y) !== (by > y)) xs.push(ax + ((y - ay) * (bx - ax)) / (by - ay)); }
+    xs.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < xs.length; k += 2) if (!best || xs[k + 1] - xs[k] > best.w) best = { w: xs[k + 1] - xs[k], p: [(xs[k] + xs[k + 1]) / 2, y] };
+  }
+  return best ? best.p : m;
+};
 
 /**
  * A part's tags as the building code reads a building: its class (the outline's where the part says only "yes"), its
@@ -75,8 +88,12 @@ export function resolveBuildingParts(features, { rewrite = true } = {}) {
   const out = [...rest];
   const o = outlines.map((f) => { const r = ringOf(f); return { f, r, box: boxOf(r), parts: [] }; });
   const orphans = [];
+  // (a building mapped as a relation: its parts belong to its outline by membership, osm.js mapng:building_rel)
+  const byRel = new Map(); for (const c of o) { const rel = c.f.tags?.['mapng:building_rel']; if (rel && c.f.tags['mapng:building_role'] === 'outline') byRel.set(rel, c); }
   for (const p of parts) {
-    const r = ringOf(p); const [mx, my] = middle(r);
+    const relOutline = byRel.get(p.tags?.['mapng:building_rel']);
+    if (relOutline) { relOutline.parts.push({ p, r: ringOf(p) }); relOutline.byRelation = true; continue; }
+    const r = ringOf(p); const [mx, my] = insidePoint(r);
     // (the smallest outline holding the part's middle: a courtyard building inside a block's outline)
     let best = null;
     for (const c of o) { if (mx < c.box[0] || mx > c.box[2] || my < c.box[1] || my > c.box[3] || !inRing(mx, my, c.r)) continue; if (!best || (c.box[2] - c.box[0]) * (c.box[3] - c.box[1]) < (best.box[2] - best.box[0]) * (best.box[3] - best.box[1])) best = c; }
@@ -86,7 +103,8 @@ export function resolveBuildingParts(features, { rewrite = true } = {}) {
     if (!c.parts.length) { out.push(c.f); continue; }
     const k = Math.cos((middle(c.r)[1] * Math.PI) / 180);
     const cover = c.parts.reduce((s, x) => s + areaOf(x.r, k), 0) / (areaOf(c.r, k) || 1);
-    if (cover < PART_COVER_MIN) { out.push(c.f); stats.partsDropped += c.parts.length; continue; }
+    // (a relation says outright that the parts are the building: no cover test)
+    if (cover < PART_COVER_MIN && !c.byRelation) { out.push(c.f); stats.partsDropped += c.parts.length; continue; }
     stats.outlinesReplaced++;
     for (const { p } of c.parts) { const tags = partTags(p.tags, c.f.tags); if (tags['mapng:part_base']) stats.raised++; out.push(rewrite ? { ...p, tags } : p); stats.built++; }
   }
