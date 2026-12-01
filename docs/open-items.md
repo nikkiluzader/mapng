@@ -305,6 +305,10 @@ Each was open when its section moved. Detail in the H section named.
   - Left in the user's mods folder for looking: `cadiz_street_new_roofs.zip`, `cadiz_street_textures.zip`.
   - Test build v0.3.10-dev.2 (2026-12-01): Linux and Windows portable pass at 1K and 2K; waiting on the user's
     run of the signed Windows installer.
+  - **v0.3.10-dev.3 (2026-12-01, 46f58ed; main = dev there):** the sweep matrix first (147 cells, no regression,
+    `scratch/sweep/matrix_2026-12-01b.log`). Adds to dev.2: thecoachtoma's two road fixes, building parts, the
+    Open Source rename and credits, the failed-download notice, one copy of the pack in levels built in pieces.
+    Not run on dev.3: the end-to-end checks on the Linux and Windows builds; the user's installer run.
   - On dev after dev.2 (not in a build, not on main): the pack's download state under its choice with "Try again"
     (2aea8f6, checked in a browser with the route failing, then serving); the pack's textures once at the root of a
     level built in pieces (a83360f, checked by merging one export as two pieces; not loaded in the game).
