@@ -339,6 +339,12 @@ Each was open when its section moved. Detail in the H section named.
   the user confirmed it in game 2026-12-02 (`edge_line_close.jpg`, the mapped outline drawn over the paving). The effect
   is a few tenths of a metre on finely mapped curves, clear only up close. Full sweep 2026-12-02
   clean (147 cells, choice off), web and desktop e2e passed; in 0.3.10-dev.5.
+- **thecoachtoma, Game texture asphalt wider than the roads (Discord 2026-12-02).** Done on dev: pieces with mapped
+  widths painted at their own (not the corridor's widest), width:lanes:start/:end narrowing, street parking only when
+  assumed (as the export), road ends capped at the narrowest road there. Measured on his area and the roads and
+  sidewalks test levels (`scratch/discord/2026-12-02/toma_roadpaint/`: area_*.png, which.py, diff_under.py); checked
+  in game. Not checked: desktop app; a sweep (texture only). Waiting on the user: corner cut-off 60 vs 70 degrees and
+  skipping symmetric shapes for Round paved area outlines (held).
 - **Crash reports, the latest 20 read 2026-12-01 (27 Nov to 1 Dec; copies in `scratch/crash/`).** Already handled:
   MR-6YXDBM, KFYN7E, 8HP2RY, EVAS7R, 5JTN9C (listed above). The rest:
   - **MR-HJ3MPX, RYBVAC, V82NW6 (one computer, 0.3.9, Windows build 26300, 16384 at 4 m): "spawn EPERM".** Windows

@@ -195,3 +195,23 @@ test('mapped lawns and verges are painted as mapped; large woods keep the satell
   assert.ok(!groundPaintedAsMapped(park) && !groundPaintedAsMapped(housing) && !groundPaintedAsMapped(housing, 'map'), 'residential says nothing about the ground');
   assert.ok(groundPaintedAsMapped({ tags: { landuse: 'farmland' }, geometry: rect(500, 400) }, 'map'));
 });
+
+test('roads are painted at their own mapped widths, narrowing along the way as the export builds them (thecoachtoma, Savanorių pr.)', async () => {
+  const { hasMappedWidth, roadWidthAt } = await import('../services/osmTexture.js');
+  assert.ok(hasMappedWidth({ 'width:lanes': '3.4|3.4' }) && hasMappedWidth({ width: '7' }) && hasMappedWidth({ 'width:lanes:forward:start': '3.5|3.5' }));
+  assert.ok(!hasMappedWidth({ lanes: '2' }) && !hasMappedWidth({ 'cycleway:width': '1.5' }));
+  const line = [{ lat: 54.9, lng: 23.9 }, { lat: 54.9, lng: 23.9 + 100 / (111320 * Math.cos((54.9 * Math.PI) / 180)) }];
+  const seg = (tags) => ({ tags: { highway: 'secondary', oneway: 'yes', lanes: '3', ...tags }, highway: 'secondary', geometry: line, sourceFeature: { geometry: line } });
+  const taper = seg({ 'width:lanes:start': '3|3.4|3.4', 'width:lanes:end': '0|3.4|3.4' });
+  const at = (t) => ({ lat: 54.9, lng: line[0].lng + (line[1].lng - line[0].lng) * t });
+  const w0 = roadWidthAt(taper, at(0)); const wHalf = roadWidthAt(taper, at(0.5)); const w1 = roadWidthAt(taper, at(1));
+  // (as wide as its wider end, at least the 9.8 m its lanes give there; 3 m narrower at the end, half that half way)
+  assert.ok(w0 >= 9.8 - 0.05, `start ${w0}`);
+  assert.ok(Math.abs(w0 - w1 - 3) < 0.05, `start ${w0}, end ${w1}`);
+  assert.ok(Math.abs(w0 - wHalf - 1.5) < 0.1, `start ${w0}, middle ${wHalf}`);
+  // (a corridor's widest is not imposed on a piece with mapped widths)
+  const narrow = seg({ 'width:lanes': '3.4|3.4', lanes: '2' });
+  const stable = new Map([[JSON.stringify(['secondary', 0, '', '', 'yes']), 10]]);
+  const wn = roadWidthAt(narrow, at(0.5), stable);
+  assert.ok(wn < 8, `a 2-lane piece with mapped widths painted ${wn} m, not its corridor's 10 m`);
+});

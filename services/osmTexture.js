@@ -2,12 +2,13 @@ import { frameUV, frameLatLngAt, levelXY, levelLatLng } from './mapFrame.js';
 import { parallelMap, parallelThreads } from './parallel.js';
 import { blendStrip } from './satelliteDetailStrip.js';
 import { buildRoadNetwork, getEffectiveRoadLayer, mergeLinearRoadSegments } from "./roadNetwork.js";
-import { racewayHalfWidth, estimateRoadCrossSection, buildUrbanRoadClassifier, isOneWayRoad } from "./roadWidth.js";
+import { racewayHalfWidth, estimateRoadCrossSection, buildUrbanRoadClassifier, isOneWayRoad, withoutAssumedParking } from "./roadWidth.js";
 import { readGameTextureBlend, gameTextureBlendStrength, readGameTextureGround } from './gameTextureBlend.js';
 import { WC, steepRockFrom } from "./worldCover.js";
 import { fastHypot } from './fastMath.js';
 import { placeRoadFeatures } from './placedRoads.js';
 import { unpavedSurface } from './plazas.js';
+import { laneWidthsAlong } from './lanePlacement.js';
 
 // Colors aligned to OSM Carto style definitions
 // Source: https://github.com/gravitystorm/openstreetmap-carto (landcover.mss / water.mss)
@@ -395,13 +396,17 @@ const subdivideAndSmooth = (points, iterations = 1) => {
       const p2 = current[j + 1];
 
       // Chaikin's algorithm: generate two new points at 1/4 and 3/4 positions
+      // (and a road's width at each point, when it carries one: drivableRoadWidths)
+      const hasW = p1.w != null && p2.w != null;
       next.push({
         x: p1.x * 0.75 + p2.x * 0.25,
         y: p1.y * 0.75 + p2.y * 0.25,
+        ...(hasW ? { w: p1.w * 0.75 + p2.w * 0.25 } : {}),
       });
       next.push({
         x: p1.x * 0.25 + p2.x * 0.75,
         y: p1.y * 0.25 + p2.y * 0.75,
+        ...(hasW ? { w: p1.w * 0.25 + p2.w * 0.75 } : {}),
       });
     }
     // Keep end point
@@ -968,6 +973,70 @@ const builtRoadWidth = (road, layoutWidth) => {
   return Number.isFinite(built) && built > layoutWidth ? built : layoutWidth;
 };
 
+// A road whose widths the mapper gave (width, width:lanes and its :forward / :backward / :start / :end forms): the
+// export builds it at them, piece by piece, narrowing along a way where :start and :end differ. The corridor's widest
+// width (buildStableTextureWidthMap, for untidy tagging) painted thecoachtoma's 6.8 m carriageways of Savanorių pr.
+// 10 m wide, all of the extra on one side of the lanes their placement tags put the line on (Discord, 2026-12-02).
+export const hasMappedWidth = (tags = {}) => Object.keys(tags || {}).some((k) => k === 'width' || k.startsWith('width:lanes'));
+
+/**
+ * The width (m) a road piece is painted at, at a point of it (lat/lng): its own built width (builtRoadWidth), or its
+ * corridor's (stableWidthMap) when nothing is mapped; with lane widths changing along the way (laneWidthsAlong), as the
+ * export draws it (beamngDecalRoads.js alongNarrow): as wide as the wider end, less the narrowing at that share of the
+ * whole mapped way.
+ */
+export const roadWidthAt = (seg, pt, stableWidthMap = null) => {
+  const own = getStableTextureRoadWidth(seg, stableWidthMap);
+  const tags = seg?.tags || {};
+  if (!hasMappedWidth(tags) || !pt) return own;
+  const along = laneWidthsAlong(tags);
+  if (!along) return own;
+  const sum = (a) => a.reduce((x, l) => x + l.w, 0);
+  const sS = sum(along.start); const sE = sum(along.end);
+  const t = shareAlong(seg.sourceFeature?.geometry?.length >= 2 ? seg.sourceFeature.geometry : seg.geometry, pt);
+  // (as wide as its wider end at least: the lanes mapped there, though the class estimate came out narrower)
+  const full = Math.max(own, sS, sE);
+  return Math.max(0.5, full - (Math.max(sS, sE) - (sS + (sE - sS) * t)));
+};
+// (the share of a way, 0 at its first node, 1 at its last, at the point of it nearest pt; lat/lng, metres east/north)
+const shareAlong = (geom, pt) => {
+  const kx = Math.cos((pt.lat * Math.PI) / 180);
+  const xy = geom.map((p) => [(p.lng - pt.lng) * kx, p.lat - pt.lat]);
+  let best = Infinity; let at = 0; let cum = 0; let total = 0;
+  for (let i = 0; i + 1 < xy.length; i++) total += Math.hypot(xy[i + 1][0] - xy[i][0], xy[i + 1][1] - xy[i][1]);
+  for (let i = 0; i + 1 < xy.length; i++) {
+    const [ax, ay] = xy[i]; const [bx, by] = xy[i + 1]; const ex = bx - ax; const ey = by - ay; const L2 = ex * ex + ey * ey; const L = Math.sqrt(L2);
+    const u = L2 > 0 ? Math.max(0, Math.min(1, -(ax * ex + ay * ey) / L2)) : 0;
+    const d = Math.hypot(ax + ex * u, ay + ey * u);
+    if (d < best) { best = d; at = cum + u * L; }
+    cum += L;
+  }
+  return total > 0 ? at / total : 0;
+};
+
+/**
+ * Each point of a (merged) drivable road with its width: { x, y, w } in pixels and metres. The merged line is its
+ * members' lines end to end (roadNetwork.js mergeLinearRoadSegments); each point takes its own member's width there,
+ * a joint the narrower of the two.
+ */
+const drivableRoadWidths = (road, toPixel, stableWidthMap) => {
+  const members = Array.isArray(road.members) && road.members.length > 0 ? road.members : [road];
+  const g = road.geometry;
+  const w = new Array(g.length).fill(null);
+  let idx = 0;
+  for (const m of members) {
+    const mg = m.geometry || []; const n = mg.length; if (n < 2) continue;
+    for (let k = 0; k < n && idx + k < g.length; k++) {
+      const pt = g[idx + k];
+      const wk = roadWidthAt(m, pt, stableWidthMap);
+      w[idx + k] = w[idx + k] == null ? wk : Math.min(w[idx + k], wk);
+    }
+    idx += n - 1;
+  }
+  const fallback = getStableTextureRoadWidth(road, stableWidthMap);
+  return g.map((p, i) => ({ ...toPixel(p.lat, p.lng), w: w[i] ?? fallback }));
+};
+
 const buildStableTextureWidthMap = (roads) => {
   const widthGroups = new Map();
 
@@ -979,6 +1048,8 @@ const buildStableTextureWidthMap = (roads) => {
     const key = getTextureWidthCorridorKey(road);
     const widths = widthGroups.get(key) || [];
     for (const member of members) {
+      // (a piece whose widths are mapped is painted at them, not at its corridor's widest: hasMappedWidth)
+      if (hasMappedWidth(member.tags)) continue;
       const width = builtRoadWidth(member, getLaneLayout(member.tags || {}).totalWidth);
       if (Number.isFinite(width) && width > 0) widths.push(width);
     }
@@ -1033,7 +1104,7 @@ const getStableTextureRoadWidth = (road, stableWidthMap = null) => {
   const layout = getLaneLayout(road.tags || {});
   const baseWidth = builtRoadWidth(road, layout.totalWidth);
   const highway = road.tags?.highway;
-  if (!STABLE_TEXTURE_WIDTH_HIGHWAYS.has(highway)) {
+  if (!STABLE_TEXTURE_WIDTH_HIGHWAYS.has(highway) || hasMappedWidth(road.tags)) {
     return baseWidth;
   }
 
@@ -1083,7 +1154,8 @@ const buildJunctionCap = (junction, toPixel, SCALE_FACTOR, stableWidthMap) => {
 
   let capColor = COLORS.road;
   junction.roads.forEach(({ road, isStart }) => {
-    const halfW = (getStableTextureRoadWidth(road, stableWidthMap) / 2) * SCALE_FACTOR;
+    const end = road.geometry?.length ? road.geometry[isStart ? 0 : road.geometry.length - 1] : null;
+    const halfW = (roadWidthAt(road, end, stableWidthMap) / 2) * SCALE_FACTOR;
     if (halfW > maxHalfW) capColor = getRoadPavementColor(road);
     maxHalfW = Math.max(maxHalfW, halfW);
     const geom = road.geometry;
@@ -1431,6 +1503,12 @@ const drawRoadWithMarkings = (ctx, feature, toPixel, SCALE_FACTOR) => {
   ctx.setLineDash([]);
 };
 
+// Fine-tuning > Assume street parking (ExportPanel, mapng_beamNGAssumeParking): options.assumeParking when given.
+const assumeStreetParking = (options = {}) => {
+  if (typeof options.assumeParking === 'boolean') return options.assumeParking;
+  try { return globalThis.localStorage?.getItem('mapng_beamNGAssumeParking') === 'true'; } catch { return false; }
+};
+
 const renderFeaturesToCanvas = (
   ctx,
   features,
@@ -1451,6 +1529,13 @@ const renderFeaturesToCanvas = (
   }
   // (the roads at the width the export builds them: one building test for the whole painting, cleared after)
   if (!options.builtWidths) {
+    // (Fine-tuning > Assume street parking, off unless switched on: town streets with no parking tags built without a
+    // parking lane a side, as the export does (beamngStagePrepare.js). Painted with them, Č. Sasnausko g. took 2.5 m of
+    // asphalt more than its 5.5 m street: thecoachtoma, Discord 2026-12-02)
+    if (!assumeStreetParking(options)) {
+      const np = withoutAssumedParking(features || []);
+      if (np.changed) { features = np.features; console.log(`[Game Texture] Street parking not assumed: ${np.changed} street(s) painted at their driving width, as the export builds them.`); }
+    }
     const isUrban = buildUrbanRoadClassifier(features || []);
     builtWidthOf = (road, layoutWidth) => {
       const tags = road.tags || {};
@@ -1815,19 +1900,46 @@ const renderFeaturesToCanvas = (
   });
 
   // Pass 2: Draw vehicle road base pavement (no markings yet)
-  drivableRoads.forEach((f) => {
-    const geometry = f.geometry;
-    let centerPoints = geometry.map((p) => toPixel(p.lat, p.lng));
-    centerPoints = subdivideAndSmooth(centerPoints, 3);
-
-    ctx.beginPath();
-    drawPathData(ctx, centerPoints);
-    ctx.strokeStyle = getRoadPavementColor(f);
-    ctx.lineWidth = getStableTextureRoadWidth(f, stableWidthMap) * SCALE_FACTOR;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.stroke();
+  // (each road at its width point by point, drivableRoadWidths: a run of one width is one stroke, a change of width
+  // starts the next; their ends butt, a round fill where two runs meet no wider than the narrower. A road's own end:
+  // round at its width where it ends alone, no wider than the narrowest road there where it meets others, so a wide
+  // road no longer bulged into a narrow one; the junction fill, pass 3, covers the corners)
+  const endUse = new Map();   // pixel key of a road end -> the narrowest road width there (m) among the roads using it
+  const keyPx = (p) => `${Math.round(p.x * 2)},${Math.round(p.y * 2)}`;
+  const profiles = drivableRoads.map((f) => drivableRoadWidths(f, (lat, lng) => toPixel(lat, lng), stableWidthMap));
+  profiles.forEach((pts) => pts.forEach((p) => { const k = keyPx(p); endUse.set(k, Math.min(endUse.get(k) ?? Infinity, p.w)); }));
+  const endCount = new Map();
+  profiles.forEach((pts) => { for (const p of [pts[0], pts[pts.length - 1]]) if (p) endCount.set(keyPx(p), (endCount.get(keyPx(p)) || 0) + 1); });
+  const vertexCount = new Map();
+  profiles.forEach((pts) => { const seen = new Set(); pts.forEach((p) => { const k = keyPx(p); if (!seen.has(k)) { seen.add(k); vertexCount.set(k, (vertexCount.get(k) || 0) + 1); } }); });
+  let tapered = 0;
+  drivableRoads.forEach((f, fi) => {
+    const raw = profiles[fi];
+    if (raw.length < 2) return;
+    if (raw.some((p) => Math.abs(p.w - raw[0].w) > 0.05)) tapered++;
+    const centerPoints = subdivideAndSmooth(raw, 3);
+    ctx.strokeStyle = getRoadPavementColor(f); ctx.fillStyle = ctx.strokeStyle;
+    ctx.lineCap = "butt"; ctx.lineJoin = "round";
+    let runStart = 0;
+    const flush = (a, b) => {
+      if (b <= a) return;
+      const run = centerPoints.slice(a, b + 1);
+      ctx.beginPath(); drawPathData(ctx, run);
+      ctx.lineWidth = (run.reduce((x, p) => x + p.w, 0) / run.length) * SCALE_FACTOR;
+      ctx.stroke();
+      if (a > 0) { ctx.beginPath(); ctx.arc(run[0].x, run[0].y, (Math.min(run[0].w, centerPoints[a - 1].w) / 2) * SCALE_FACTOR, 0, Math.PI * 2); ctx.fill(); }
+    };
+    for (let i = 1; i < centerPoints.length; i++) {
+      if (Math.abs(centerPoints[i].w - centerPoints[runStart].w) > 0.1 || i === centerPoints.length - 1) { flush(runStart, i); runStart = i; }
+    }
+    for (const end of [centerPoints[0], centerPoints[centerPoints.length - 1]]) {
+      const k = keyPx(end);
+      const alone = (endCount.get(k) || 0) <= 1 && (vertexCount.get(k) || 0) <= 1;
+      const r = alone ? end.w : Math.min(end.w, endUse.get(k) ?? end.w);
+      ctx.beginPath(); ctx.arc(end.x, end.y, (r / 2) * SCALE_FACTOR, 0, Math.PI * 2); ctx.fill();
+    }
   });
+  if (options.logRoadWidths !== false) console.log(`[Game Texture] Roads painted at their own widths: ${drivableRoads.length} road(s), ${tapered} narrowing along their length (width:lanes:start / :end); roads with mapped widths are not widened to their corridor's widest.`);
 
   // Pass 3: Keep junction pavement fill behavior for cleaner intersections.
   renderJunctions(ctx, junctionCaps);
