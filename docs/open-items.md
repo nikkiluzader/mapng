@@ -335,7 +335,9 @@ Each was open when its section moved. Detail in the H section named.
 - **thecoachtoma, round paved area outlines (Discord 2026-12-02).** Done on dev: Map data > Round paved area outlines
   (off by default, seven languages, saved with the session); coverage scene at (210, -266), checked in game. Plots
   `scratch/discord/2026-12-02/paved_round/top.png` (his Kaunas file: 28 of 64 paved areas rounded). Desktop app checked
-  2026-12-02 (Kaunas, Dainava, off and on: 6 areas rounded at 39 corners; in game `desk_compare_b.jpg`). Not checked: a
+  2026-12-02 (Kaunas, Dainava: 6 areas rounded at 39 corners); walls along an edge follow the curve (847c59d6);
+  the user confirmed it in game 2026-12-02 (`edge_line_close.jpg`, the mapped outline drawn over the paving). The effect
+  is a few tenths of a metre on finely mapped curves, clear only up close. Not checked: a
   full sweep (only runs with the choice on, which the sweep does not set).
 - **Crash reports, the latest 20 read 2026-12-01 (27 Nov to 1 Dec; copies in `scratch/crash/`).** Already handled:
   MR-6YXDBM, KFYN7E, 8HP2RY, EVAS7R, 5JTN9C (listed above). The rest:
