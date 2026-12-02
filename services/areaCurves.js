@@ -90,14 +90,17 @@ export function ringArcs(ring, free = () => true) {
   return arcs;
 }
 
-/** A ring with the arcs put in at the corners whose neighbours match (either way round). Returns { ring, used }. */
-export function applyArcs(ring, arcs) {
-  const pts = openRing(ring); const n = pts.length;
+/**
+ * A ring with the arcs put in at the corners whose neighbours match (either way round). Returns { ring, used }.
+ * `line`: an open line (a wall along the edge): no wrap round, its two ends as they are.
+ */
+export function applyArcs(ring, arcs, { line = false } = {}) {
+  const pts = line ? ring.slice() : openRing(ring); const n = pts.length;
   if (n < 3 || !arcs.size) return { ring, used: 0 };
   const K = pts.map(keyOf);
   const out = []; let used = 0;
   for (let i = 0; i < n; i++) {
-    const a = arcs.get(K[i]);
+    const a = line && (i === 0 || i === n - 1) ? null : arcs.get(K[i]);
     const pk = K[(i - 1 + n) % n]; const nk = K[(i + 1) % n];
     if (a && a.prev === pk && a.next === nk) { out.push(...a.pts); used++; } else if (a && a.prev === nk && a.next === pk) { out.push(...a.pts.slice().reverse()); used++; } else out.push(pts[i]);
   }
@@ -106,6 +109,7 @@ export function applyArcs(ring, arcs) {
   const clean = [];
   const near = (p, q) => Math.abs(p.lat - q.lat) < 1e-7 && Math.abs(p.lng - q.lng) < 1e-7;
   for (const p of out) { const q = clean[clean.length - 1]; if (!q || !near(p, q)) clean.push(p); }
+  if (line) return { ring: clean, used };
   if (clean.length > 2 && near(clean[0], clean[clean.length - 1])) clean.pop();
   if (isClosed(ring)) clean.push({ ...clean[0] });
   return { ring: clean, used };
@@ -119,19 +123,27 @@ export function roundRing(ring, fixed = () => false) {
   return { ring: r.ring, rounded: r.used };
 }
 
-// (features whose corners never move: a building's wall, a line's node (a path joining, a kerb, a fence))
+// Features that take the paved area's curve where they run along its edge: areas (grass, land use, a basin, also one
+// tagged as a wall round it) and walls and fences drawn as lines (the export lays a wall along a smoothed line anyway,
+// lineSmoothing.js: one curve keeps wall and paving together). Never moved: a building's wall, a road's or path's
+// node (roadCurves.js rounds those lines by their own rules), a line's two ends.
 const isAreaRing = (f) => {
   const t = f?.tags || {}; const g = f?.geometry;
   if (!Array.isArray(g) || g.length < 4 || !isClosed(g)) return false;
-  if (t.building || t['building:part'] || t.barrier || t.highway && t.area !== 'yes' && !t['area:highway']) return false;
+  if (t.building || t['building:part'] || t.highway && t.area !== 'yes' && !t['area:highway']) return false;
   return true;
+};
+const isBarrierLine = (f) => {
+  const t = f?.tags || {}; const g = f?.geometry;
+  return !!t.barrier && !t.highway && !t.building && Array.isArray(g) && g.length >= 3 && !isClosed(g);
 };
 
 /**
  * The OSM features with every paved area's outline rounded (and its holes). A corner moves only when every other
- * feature on it is an area running along the same edge (the same corners either side: grass, a parking lot, land use
- * drawn against the square); those areas take the same arc, so nothing opens between them. A corner on a building, on
- * a line (a path or road joining, a fence) or where shared edges part stays as mapped.
+ * feature on it runs along the same edge (the same corners either side): an area (grass, a parking lot, a basin) or
+ * a wall or fence; those take the same arc, so nothing opens between them (a retaining wall round a fountain's basin
+ * kept the whole curved edge of thecoachtoma's square as mapped, 2026-12-02). A corner on a building, on a road or
+ * path, at a wall's end or where shared edges part stays as mapped.
  * Returns { features, stats: { considered, areas, corners, neighbours, kept } }.
  */
 export function roundPavedAreas(features) {
@@ -147,18 +159,18 @@ export function roundPavedAreas(features) {
   const others = [];
   for (const f of list) {
     if (!Array.isArray(f?.geometry)) continue;
-    const pavedF = isPavedOutline(f); const ringF = pavedF || isAreaRing(f);
+    const pavedF = isPavedOutline(f); const ringF = pavedF || isAreaRing(f); const lineF = !ringF && isBarrierLine(f);
     let touches = false;
     for (const ring of [f.geometry, ...(f.holes || [])]) {
       const pts = ringF ? openRing(ring) : ring; const n = pts.length;
       for (let i = 0; i < n; i++) {
         const k = keyOf(pts[i]); if (!pavedKeys.has(k)) continue;
         touches = true;
-        if (!ringF) { note(k, 'fixed'); continue; }
+        if (!ringF && !(lineF && i > 0 && i < n - 1)) { note(k, 'fixed'); continue; }
         note(k, { f, prev: keyOf(pts[(i - 1 + n) % n]), next: keyOf(pts[(i + 1) % n]) });
       }
     }
-    if (touches && !pavedF && ringF) others.push(f);
+    if (touches && !pavedF && (ringF || lineF)) others.push(f);
   }
   const free = (k, pk, nk) => {
     for (const u of uses.get(k) || []) {
@@ -171,7 +183,7 @@ export function roundPavedAreas(features) {
   if (!arcs.size) return { features: list, stats };
   const changed = new Map();
   for (const f of [...paved, ...others]) {
-    const outer = applyArcs(f.geometry, arcs);
+    const outer = applyArcs(f.geometry, arcs, { line: isBarrierLine(f) });
     let used = outer.used;
     const holes = f.holes ? f.holes.map((h) => { const r = applyArcs(h, arcs); used += r.used; return r.ring; }) : undefined;
     if (!used) continue;

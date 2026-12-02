@@ -66,3 +66,18 @@ test('no paved areas: the same list back', () => {
   const list = [{ tags: { building: 'yes' }, geometry: ring(square(5)) }];
   assert.equal(roundPavedAreas(list).features, list);
 });
+
+test('a wall drawn along the curved edge takes the same curve, its ends stay (thecoachtoma\'s fountain square)', () => {
+  const pts = circle(10, 12);
+  const square = { id: 's', tags: { highway: 'pedestrian', area: 'yes' }, geometry: ring(pts) };
+  const wall = { id: 'w', tags: { barrier: 'retaining_wall' }, geometry: [pts[2], pts[3], pts[4], pts[5], pts[6]].map(ll) };
+  const basin = { id: 'b', tags: { landuse: 'basin', barrier: 'retaining_wall' }, geometry: ring([pts[6], pts[5], pts[4], pts[3], pts[2], [0, -30]]) };
+  const { features, stats } = roundPavedAreas([square, wall, basin]);
+  const [s2, w2, b2] = features;
+  const has = (r, p) => r.some((q) => q.lat === ll(p).lat && q.lng === ll(p).lng);
+  assert.ok(!has(s2.geometry, pts[4]), 'the edge under the wall rounds');
+  assert.notEqual(w2, wall); assert.notEqual(b2, basin); assert.equal(stats.neighbours, 2);
+  assert.deepEqual(w2.geometry[0], wall.geometry[0]); assert.deepEqual(w2.geometry[w2.geometry.length - 1], wall.geometry[wall.geometry.length - 1]);
+  const sq = new Set(s2.geometry.map((p) => `${p.lat},${p.lng}`));
+  assert.ok(w2.geometry.every((p) => sq.has(`${p.lat},${p.lng}`)), 'every point of the wall lies on the square\'s outline');
+});
