@@ -242,3 +242,18 @@ compiled meshes are newer than the second zip's: the second level loads the firs
 
 **Fix:** before loading a second level of the same name, delete that level's folder under `temp/levels/` (a literal
 path), or give each export its own level name.
+
+## Desktop test build: two draft releases for one tag, signing fails
+
+**Seen:** 2026-12-02, v0.3.10-dev.5. The Windows and Linux build jobs each ran electron-builder's publish at the same
+moment, each found no release for the tag and created one: two drafts named the tag, the Windows files on one, the
+Linux files (and both checksum files) on the other. `sign-manifest` downloads by tag, found only `latest-linux.yml`
+and failed ("the release does not hold both latest.yml and latest-linux.yml"); publishing was skipped.
+
+**Recovery (done that day):** list the drafts with GraphQL (`releases { databaseId tagName isDraft releaseAssets }`;
+the REST list hid them), download the Windows draft's four files by asset id, check them against
+`SHA256SUMS-win32.txt`, upload them to the other draft (uploads.github.com, by release id), delete the emptied
+draft, then `gh run rerun <run> --failed`.
+
+**Fix (not made yet):** create the draft release once before the build jobs (a small job they `need`), so neither
+build job creates one. See the backlog.
