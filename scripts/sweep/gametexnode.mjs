@@ -48,7 +48,10 @@ try {
   }
   landCover = { grid: new Uint8Array(fs.readFileSync(lcf)), n };
 } catch (e) { console.warn('land cover unavailable:', e?.message || e); }
-const terrainData = { width: meta.size, height: meta.size, bounds: meta.bounds, heightMap, landCover, osmFeatures: fitTwinCarriageways(measureStreetWidths(roundRoadCorners(osm).features).features).features, processingMetersPerPixel: meta.mpp };
+// (Map data > Round paved area outlines, as exportArea.mjs: PAVED_ROUND=1 or the area's meta pavedRounded)
+const { roundPavedAreas } = await import('../../services/areaCurves.js');
+const pavedRound = (f) => (process.env.PAVED_ROUND === '1' || meta.pavedRounded ? roundPavedAreas(f).features : f);
+const terrainData = { width: meta.size, height: meta.size, bounds: meta.bounds, heightMap, landCover, osmFeatures: fitTwinCarriageways(measureStreetWidths(pavedRound(roundRoadCorners(osm).features)).features).features, processingMetersPerPixel: meta.mpp };
 const { blob } = await generateGameTexture(terrainData, { Roads: true, ...(satelliteCanvas ? { satelliteCanvas } : {}), ...(process.env.GROUND ? { groundFrom: process.env.GROUND } : {}) });
 fs.writeFileSync(pngOut, Buffer.from(await blob.arrayBuffer()));
 console.log(`game texture ${fs.statSync(pngOut).size} bytes -> ${pngOut}`);

@@ -834,6 +834,9 @@
     "osmLinesAsDrawn": "Mantener las líneas del mapa como están dibujadas",
     "osmLinesAsDrawnShort": "Deja las esquinas de carreteras, vías férreas y caminos exactamente como están mapeadas.",
     "osmLinesAsDrawnHint": "Desactivado (predeterminado): Generar redondea las esquinas de carreteras, vías férreas y caminos en curvas suaves. Una curva nunca se mete mucho dentro de la esquina mapeada (unos 3 m en carreteras, 1 m en vías férreas, 0,75 m en caminos), y los cruces, los cambios de vía y los pasos se quedan exactamente donde están mapeados. Activado: cada línea sigue OpenStreetMap punto por punto, para mapas cuyos datos ya has corregido a mano.",
+    "pavedAreasRounded": "Redondear el contorno de las zonas pavimentadas",
+    "pavedAreasRoundedShort": "Suaviza las curvas de plazas y caminos dibujados como áreas.",
+    "pavedAreasRoundedHint": "Activado: Generar redondea las esquinas de plazas peatonales, aceras y caminos dibujados como áreas allí donde el contorno es una curva mapeada con pocos puntos, como hace con las curvas de las carreteras. Una curva nunca se aparta más de 2,5 m hacia dentro de la esquina mapeada. Las esquinas reales quedan como están mapeadas: las de más de 70 grados, las que están en un edificio y los puntos donde se une un camino o una calle. El césped o el uso del suelo dibujado contra el borde sigue la misma curva, así que no se abre ningún hueco. Desactivado (por defecto): cada contorno como está mapeado.",
     "customOverpassShort": "Tu URL de Overpass con su clave. Se guarda solo en este navegador."
   },
   "terrainStats": {

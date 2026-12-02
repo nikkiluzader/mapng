@@ -839,6 +839,9 @@
     "osmLinesAsDrawn": "Keep map lines as drawn",
     "osmLinesAsDrawnShort": "Leaves the corners of roads, railways and paths exactly as mapped.",
     "osmLinesAsDrawnHint": "Off (the default): Generate rounds the corners of roads, railways and paths into smooth curves. A curve never moves more than a little inside the mapped corner (about 3 m for roads, 1 m for railways, 0.75 m for paths), and junctions, track switches and crossings stay exactly where they are mapped. On: every line follows OpenStreetMap point to point, for maps whose data you have already fixed by hand.",
+    "pavedAreasRounded": "Round paved area outlines",
+    "pavedAreasRoundedShort": "Smooths the curves of squares and paths drawn as areas.",
+    "pavedAreasRoundedHint": "On: Generate rounds the corners of pedestrian squares, footways and paths drawn as areas wherever the outline is a curve mapped with few points, as it does for road curves. A curve never moves more than 2.5 m inside the mapped corner. Real corners stay as mapped: corners sharper than 70 degrees, corners on a building, and points where a path or road joins. Grass or land use drawn against the edge follows the same curve, so no gap opens. Off (the default): every outline as mapped.",
     "customOverpassShort": "Your Overpass URL with its key. Kept in this browser only."
   },
   "terrainStats": {

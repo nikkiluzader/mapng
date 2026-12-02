@@ -38,6 +38,7 @@ import { isGroundLevelRoad, smoothRoadsInHeightmap } from "./roadSmoother.js";
 import { snapRoadsToTerrain } from "./roadSnap.js";
 import { measureBenchWidths } from "./benchWidths.js";
 import { roundRoadCorners, osmLinesAsDrawn } from "./roadCurves.js";
+import { roundPavedAreas, pavedAreasRounded, CHAIN_MAX_DEG } from './areaCurves.js';
 import { measureStreetWidths } from "./streetWidths.js";
 import { measureKerbWidths, kerbWidthsSummary } from "./kerbWidths.js";
 import { fitTwinCarriageways } from "./twinCarriageways.js";
@@ -231,8 +232,18 @@ const roundLines = (osmFeatures) => {
   return features;
 };
 // (widths: between the mapped kerbs first, kerbWidths.js; then between the buildings, streetWidths.js)
+// Paved areas' outlines rounded (areaCurves.js) when Map data > Round paved area outlines is on (off by default).
+const roundPaved = (osmFeatures) => {
+  if (!pavedAreasRounded()) {
+    console.log('[Area curves] Paved area outlines kept as drawn (Map data > Round paved area outlines is off).');
+    return osmFeatures;
+  }
+  const { features, stats } = roundPavedAreas(osmFeatures);
+  console.log(`[Area curves] Paved area outlines: ${stats.considered} paved area(s) looked at, ${stats.areas} rounded at ${stats.corners} corner(s), ${stats.neighbours} neighbouring area(s) (grass, land use) rounded with them; ${stats.kept} curve corner(s) kept as drawn (on a building, a path or road joining, or where shared edges part). Corners sharper than ${CHAIN_MAX_DEG} degrees always stay.`);
+  return features;
+};
 const shapeRoads = (osmFeatures) => {
-  const kerbs = measureKerbWidths(roundLines(osmFeatures));
+  const kerbs = measureKerbWidths(roundPaved(roundLines(osmFeatures)));
   console.log(kerbWidthsSummary(kerbs));
   return fitTwinCarriageways(measureStreetWidths(kerbs.features).features).features;
 };

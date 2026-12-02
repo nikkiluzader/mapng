@@ -834,6 +834,9 @@
     "osmLinesAsDrawn": "Zostaw linie mapy tak, jak narysowano",
     "osmLinesAsDrawnShort": "Zostawia narożniki dróg, torów i ścieżek dokładnie tak, jak są zmapowane.",
     "osmLinesAsDrawnHint": "Wyłączone (domyślnie): Generuj zaokrągla narożniki dróg, torów i ścieżek w płynne łuki. Łuk nigdy nie wchodzi daleko w zmapowany narożnik (ok. 3 m dla dróg, 1 m dla torów, 0,75 m dla ścieżek), a skrzyżowania, rozjazdy i przejazdy zostają dokładnie tam, gdzie są zmapowane. Włączone: każda linia idzie za OpenStreetMap punkt po punkcie, dla map, których dane poprawiłeś już ręcznie.",
+    "pavedAreasRounded": "Zaokrąglaj obrysy powierzchni utwardzonych",
+    "pavedAreasRoundedShort": "Wygładza łuki placów i ścieżek narysowanych jako obszary.",
+    "pavedAreasRoundedHint": "Włączone: Generowanie zaokrągla narożniki placów dla pieszych, chodników i ścieżek narysowanych jako obszary wszędzie tam, gdzie obrys jest łukiem zmapowanym kilkoma punktami, tak jak robi to z łukami dróg. Łuk nigdy nie odsuwa się o więcej niż 2,5 m do wnętrza zmapowanego narożnika. Prawdziwe narożniki zostają tak, jak je zmapowano: ostrzejsze niż 70 stopni, przy budynku oraz punkty, w których dochodzi ścieżka lub droga. Trawa lub użytkowanie terenu narysowane przy krawędzi biegną tym samym łukiem, więc nie powstaje szczelina. Wyłączone (domyślnie): każdy obrys tak, jak go zmapowano.",
     "customOverpassShort": "Twój adres Overpass z kluczem. Zostaje tylko w tej przeglądarce."
   },
   "terrainStats": {

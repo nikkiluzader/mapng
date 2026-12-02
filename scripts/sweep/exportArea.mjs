@@ -28,6 +28,7 @@ import { measureBenchWidths } from '../../services/benchWidths.js';
 import { measureStreetWidths } from '../../services/streetWidths.js';
 import { measureKerbWidths, kerbWidthsSummary } from '../../services/kerbWidths.js';
 import { roundRoadCorners } from '../../services/roadCurves.js';
+import { roundPavedAreas } from '../../services/areaCurves.js';
 import { withRegionalWidths } from '../../services/regionalWidths.js';
 import { fitTwinCarriageways } from '../../services/twinCarriageways.js';
 import { installCanvasPolyfill } from './polyfill.mjs';
@@ -91,7 +92,9 @@ const raw = !!process.env.RAW;
 // (the widths usual outside the Americas, before anything is shaped: as Generate does, terrain.js)
 await withRegionalWidths(osmFeatures, meta.bounds);
 // (PREPROCESSED, or a level's bundled map data, mapng_source/meta.json preprocessed: the roads already as Generate left them)
-const rounded = process.env.PREPROCESSED || meta.preprocessed ? osmFeatures : roundRoadCorners(osmFeatures).features;
+// (PAVED_ROUND=1, or the area's meta pavedRounded (the coverage level): Map data > Round paved area outlines on)
+const roundedLines = process.env.PREPROCESSED || meta.preprocessed ? osmFeatures : roundRoadCorners(osmFeatures).features;
+const rounded = !(process.env.PREPROCESSED || meta.preprocessed) && (process.env.PAVED_ROUND === '1' || meta.pavedRounded) ? (() => { const r = roundPavedAreas(roundedLines); console.log('[Area curves]', JSON.stringify(r.stats)); return r.features; })() : roundedLines;
 let osmRoads = process.env.NOWIDTH || process.env.PREPROCESSED ? rounded : (() => { const k = measureKerbWidths(rounded); console.log(kerbWidthsSummary(k)); return fitTwinCarriageways(measureStreetWidths(k.features).features).features; })();
 // (how far the lidar road snap moved the roads goes into the checks: a snap that wanders shows there)
 let snapStats = null;

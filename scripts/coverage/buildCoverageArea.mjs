@@ -342,6 +342,24 @@ export function buildCoverage(regionKey) {
       placed.push({ what: 'building in parts (building:part: low part, raised part, glass tower, roof part)', kind: 'scene', at: [Math.round(cx), Math.round(cy)], plot: [Math.round(cx), Math.round(cy)], rule: 'buildingParts' });
     } else console.warn('coverage: no plot left for the building in parts');
   }
+  // Paved areas with rounded outlines (services/areaCurves.js; added 2026-12-02 after thecoachtoma: "a round area you
+  // need way too many nodes in osm"). The level is exported with Map data > Round paved area outlines on (meta
+  // pavedRounded). In the plot after the parts: a round square mapped with 9 points, grass against its east side
+  // (sharing three of its corners: the grass takes the same curve), a footway joining it at its west corner (stays),
+  // and a footway area with right angles north of it (stays square).
+  {
+    const i = wanted.length + 1;
+    if (i < cols * rows) {
+      const cx = PLOT_X0 + (i % cols) * PW + PW / 2; const cy = PLOT_Y0 + Math.floor(i / cols) * PLOT + PLOT / 2 + 4;
+      const R0 = 11; const ring9 = Array.from({ length: 9 }, (_, k) => { const a = Math.PI + (2 * Math.PI * k) / 9; return [cx - 6 + R0 * Math.cos(a), cy + R0 * Math.sin(a)]; });
+      way([...ring9, ring9[0]], { highway: 'pedestrian', area: 'yes', surface: 'paving_stones', name: 'cov rounded square' });
+      // (ring9[0] the west corner; corners 3 to 6 the east side: the grass fills out to x = cx + 14)
+      way([ring9[3], ring9[4], ring9[5], ring9[6], [cx + 14, ring9[6][1]], [cx + 14, ring9[3][1]], ring9[3]], { landuse: 'grass', name: 'cov grass against the rounded square' });
+      way([[cx - 6 - R0 - 8, cy], ring9[0]], { highway: 'footway', name: 'cov footway joining the rounded square' });
+      area(cx - 6, cy + 19, 16, 6, { 'area:highway': 'footway', name: 'cov square-cornered footway area' });
+      placed.push({ what: 'rounded paved areas (a 9-point round square, grass against it, a footway joining, a right-angled footway area)', kind: 'scene', at: [Math.round(cx), Math.round(cy)], plot: [Math.round(cx), Math.round(cy)], rule: 'areaCurves' });
+    } else console.warn('coverage: no plot left for the rounded paved areas');
+  }
   return { region: regionKey, label: R.label, center: { lat: R.lat, lng: R.lng }, bounds, elements, placed };
 }
 
@@ -373,7 +391,7 @@ async function writeArea(regionKey) {
   // every tree kind, equally (services/treeSpecies.js kinds)
   const KINDS = ['palm', 'live_oak', 'oak', 'broadleaf', 'conifer', 'juniper', 'eucalyptus', 'olive', 'cypress', 'tropical'];
   fs.writeFileSync(path.join(dir, 'tree_mix.json'), JSON.stringify({ shares: Object.fromEntries(KINDS.map((k) => [k, 1 / KINDS.length])), records: 1000 }, null, 1));
-  const meta = { name, center: cov.center, size: SIZE, mpp: MPP, fetchBounds: cov.bounds, bounds: cov.bounds, gpxzSmooth: false, mh: { zoom: 17, metersPerPixel: MPP, lidarFraction: 1, tiles: 0 }, synthetic: true, coverage: { region: regionKey, label: cov.label } };
+  const meta = { name, center: cov.center, size: SIZE, mpp: MPP, fetchBounds: cov.bounds, bounds: cov.bounds, gpxzSmooth: false, mh: { zoom: 17, metersPerPixel: MPP, lidarFraction: 1, tiles: 0 }, synthetic: true, pavedRounded: true, coverage: { region: regionKey, label: cov.label } };
   fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify(meta, null, 1));
   fs.writeFileSync(path.join(dir, 'coverage_plan.json'), JSON.stringify({ region: regionKey, label: cov.label, placed: cov.placed }, null, 1));
   // (no cached game texture from an earlier layout)

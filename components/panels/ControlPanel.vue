@@ -337,6 +337,17 @@
             :disabled="!fetchOSM"
             :disabled-reason="t('controlPanel.ui.needsOsmOn')"
           />
+          <!-- (services/areaCurves.js: on, Generate rounds the curve corners of paved areas) -->
+          <SettingRow
+            check
+            data-testid="paved-areas-rounded"
+            v-model="pavedAreasRounded"
+            :label="t('controlPanel.pavedAreasRounded')"
+            :hint="t('controlPanel.pavedAreasRoundedShort')"
+            :more="t('controlPanel.pavedAreasRoundedHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')"
+            :disabled="!fetchOSM"
+            :disabled-reason="t('controlPanel.ui.needsOsmOn')"
+          />
         </SettingCard>
 
       </SettingSection>
@@ -478,6 +489,7 @@ provideSectionGroup();
 import { CUSTOM_OVERPASS_STORAGE_KEY, OVERTURE_BUILDINGS_STORAGE_KEY } from '../../services/osm.js';
 import { useMeasureRoadWidths } from '../../composables/useMeasureRoadWidths.js';
 import { useOsmLinesAsDrawn } from '../../composables/useOsmLinesAsDrawn.js';
+import { usePavedAreasRounded } from '../../composables/usePavedAreasRounded.js';
 import { useWorkflow, WORKFLOWS } from '../../composables/useWorkflow.js';
 import { useOsmSource } from '../../composables/useOsmSource.js';
 import { useI18n } from 'vue-i18n';
@@ -607,6 +619,7 @@ watch(overtureBuildings, (newVal) => {
 // (shared with the line in Fine-tuning that points here: composables/useMeasureRoadWidths.js keeps it)
 const { on: measureRoadWidths, showRequest: showMeasureRoadWidths } = useMeasureRoadWidths();
 const { on: osmLinesAsDrawn } = useOsmLinesAsDrawn();
+const { on: pavedAreasRounded } = usePavedAreasRounded();
 const { workflow } = useWorkflow();
 watch(showMeasureRoadWidths, async () => {
   step.value = 2;
@@ -666,8 +679,8 @@ watch(() => props.terrainData, (newData) => {
 const elevationChanged = computed(() => elevationSource.value !== 'mapterhorn' || (store.advancedMode && terrainMode.value !== 'ready'));
 const resetElevation = () => { elevationSource.value = 'mapterhorn'; setTerrainMode('ready'); };
 const overpassMore = ref(false);
-const mapDataChanged = computed(() => !fetchOSM.value || !overtureBuildings.value || !osmTilesFirst.value || measureRoadWidths.value || osmLinesAsDrawn.value);
-const resetMapData = () => { fetchOSM.value = true; overtureBuildings.value = true; osmTilesFirst.value = true; measureRoadWidths.value = false; osmLinesAsDrawn.value = false; };
+const mapDataChanged = computed(() => !fetchOSM.value || !overtureBuildings.value || !osmTilesFirst.value || measureRoadWidths.value || osmLinesAsDrawn.value || pavedAreasRounded.value);
+const resetMapData = () => { fetchOSM.value = true; overtureBuildings.value = true; osmTilesFirst.value = true; measureRoadWidths.value = false; osmLinesAsDrawn.value = false; pavedAreasRounded.value = false; };
 
 // The setup in one line (the wizard's bottom bar) and as the review step's
 // list (components/ui/GenerateSummary.vue); each part goes to its step.
@@ -1011,6 +1024,7 @@ const applyPendingConfig = () => {
     if (typeof config.overtureBuildings === 'boolean') overtureBuildings.value = config.overtureBuildings;
     if (typeof config.measureRoadWidths === 'boolean') measureRoadWidths.value = config.measureRoadWidths;
     if (typeof config.osmLinesAsDrawn === 'boolean') osmLinesAsDrawn.value = config.osmLinesAsDrawn;
+    if (typeof config.pavedAreasRounded === 'boolean') pavedAreasRounded.value = config.pavedAreasRounded;
     if (WORKFLOWS.includes(config.workflow)) workflow.value = config.workflow;
     if (applyStoredSettings(config, localStorage)) {
       // (the code's terrain edits went into the old keys: the Terrain choice reads them back)

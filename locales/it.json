@@ -834,6 +834,9 @@
     "osmLinesAsDrawn": "Mantieni le linee della mappa come disegnate",
     "osmLinesAsDrawnShort": "Lascia gli angoli di strade, ferrovie e sentieri esattamente come mappati.",
     "osmLinesAsDrawnHint": "Disattivato (predefinito): Genera arrotonda gli angoli di strade, ferrovie e sentieri in curve morbide. Una curva non entra mai molto nell'angolo mappato (circa 3 m per le strade, 1 m per le ferrovie, 0,75 m per i sentieri), e incroci, scambi e passaggi restano esattamente dove sono mappati. Attivato: ogni linea segue OpenStreetMap punto per punto, per mappe i cui dati hai già corretto a mano.",
+    "pavedAreasRounded": "Arrotonda il contorno delle aree pavimentate",
+    "pavedAreasRoundedShort": "Ammorbidisce le curve di piazze e percorsi disegnati come aree.",
+    "pavedAreasRoundedHint": "Attivo: Genera arrotonda gli angoli di piazze pedonali, marciapiedi e sentieri disegnati come aree dove il contorno è una curva mappata con pochi punti, come fa per le curve delle strade. Una curva non rientra mai più di 2,5 m dall'angolo mappato. Gli angoli veri restano come mappati: quelli più acuti di 70 gradi, quelli su un edificio e i punti dove si collega un sentiero o una strada. Prato o uso del suolo disegnati contro il bordo seguono la stessa curva, così non si apre alcuno spazio. Disattivo (predefinito): ogni contorno come mappato.",
     "customOverpassShort": "Il tuo URL Overpass con la chiave. Resta solo in questo browser."
   },
   "terrainStats": {

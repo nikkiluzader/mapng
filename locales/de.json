@@ -834,6 +834,9 @@
     "osmLinesAsDrawn": "Kartenlinien wie gezeichnet lassen",
     "osmLinesAsDrawnShort": "Lässt die Ecken von Straßen, Bahnstrecken und Wegen genau wie kartiert.",
     "osmLinesAsDrawnHint": "Aus (Standard): Generieren rundet die Ecken von Straßen, Bahnstrecken und Wegen zu glatten Kurven ab. Eine Kurve rückt nie weit in die kartierte Ecke hinein (etwa 3 m bei Straßen, 1 m bei Bahnstrecken, 0,75 m bei Wegen), und Kreuzungen, Weichen und Übergänge bleiben genau dort, wo sie kartiert sind. An: Jede Linie folgt OpenStreetMap Punkt für Punkt, für Karten, deren Daten du schon von Hand korrigiert hast.",
+    "pavedAreasRounded": "Umrisse befestigter Flächen runden",
+    "pavedAreasRoundedShort": "Glättet die Rundungen von Plätzen und als Fläche gezeichneten Wegen.",
+    "pavedAreasRoundedHint": "Ein: Generieren rundet die Ecken von Fußgängerplätzen, Fußwegen und Pfaden, die als Fläche gezeichnet sind, überall dort, wo der Umriss eine mit wenigen Punkten kartierte Kurve ist, wie bei Straßenkurven. Eine Kurve rückt nie mehr als 2,5 m in die kartierte Ecke hinein. Echte Ecken bleiben wie kartiert: Ecken schärfer als 70 Grad, Ecken an einem Gebäude und Punkte, an denen ein Weg oder eine Straße anschließt. Rasen oder Landnutzung, die an den Rand gezeichnet sind, folgen derselben Kurve, sodass keine Lücke entsteht. Aus (Standard): jeder Umriss wie kartiert.",
     "customOverpassShort": "Deine Overpass-URL mit Schlüssel. Bleibt nur in diesem Browser."
   },
   "terrainStats": {

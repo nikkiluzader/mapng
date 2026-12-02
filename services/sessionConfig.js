@@ -101,7 +101,7 @@ const LIST_KINDS = { contentList: sanitizeContentOff, tagList: sanitizeExcludeTa
 /** Whether a field holds a list (stored as JSON; not counted in the settings stats). */
 export const isListField = ([, , kind]) => Object.hasOwn(LIST_KINDS, kind);
 // (not counted in the settings stats: public/data.html lists every counted setting)
-const NOT_COUNTED = new Set(['gameTextureGround', 'buildingTextures', 'fallbackSource', 'contentOff', 'excludeTags', 'basicPreset', 'viewDistance', 'assumeParking', 'followSurvey', 'bundleOsm', 'groundModels', 'decalSidewalks', 'curbHeight']);
+const NOT_COUNTED = new Set(['pavedAreasRounded', 'gameTextureGround', 'buildingTextures', 'fallbackSource', 'contentOff', 'excludeTags', 'basicPreset', 'viewDistance', 'assumeParking', 'followSurvey', 'bundleOsm', 'groundModels', 'decalSidewalks', 'curbHeight']);
 export const isCountedField = (field) => !NOT_COUNTED.has(field[0]) && !isListField(field);
 
 /** Data-part settings kept outside the run configuration: [name, key, kind, default]. */
@@ -113,6 +113,7 @@ export const DATA_FIELDS = [
   ['overtureBuildings', 'mapng_overtureBuildings', 'bool', true],
   ['measureRoadWidths', 'mapng_measureRoadWidths', 'bool', false],
   ['osmLinesAsDrawn', 'mapng_osmLinesAsDrawn', 'bool', false],   // (services/roadCurves.js)
+  ['pavedAreasRounded', 'mapng_pavedAreasRounded', 'bool', false],   // (services/areaCurves.js)
   ['workflow', 'mapng_workflow', ['level', 'assets', 'both'], 'level'],   // (what is being made: composables/useWorkflow.js)
 ];
 
@@ -367,6 +368,7 @@ export function describeSessionConfig(config, { hasGpxzKey = false } = {}) {
   if (c.measureRoadWidths === true) add('data', 'controlPanel.measureRoadWidths', { valueKey: 'config.on' });
   // (the lines' corners left as mapped: said when a config switches it on)
   if (c.osmLinesAsDrawn === true) add('data', 'controlPanel.osmLinesAsDrawn', { valueKey: 'config.on' });
+  if (c.pavedAreasRounded === true) add('data', 'controlPanel.pavedAreasRounded', { valueKey: 'config.on' });
   if (usableMask(c.backgroundMask)) {
     const m = c.backgroundMask;
     add('data', 'config.backgroundAreas', { valueKey: 'config.backgroundAreasValue', params: { lines: (m.lines || []).length, areas: (m.shade || []).length, roads: (m.roads || []).length, strokes: (m.paint || []).length + (m.raw || []).length } });

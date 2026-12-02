@@ -207,6 +207,7 @@ import { appUpdated, codeFailed } from './services/appUpdate.js';
 import { isDiskFull, isHelperBlocked, isOutOfMemory } from './services/errorText.js';
 import { useMeasureRoadWidths } from './composables/useMeasureRoadWidths.js';
 import { useOsmLinesAsDrawn } from './composables/useOsmLinesAsDrawn.js';
+import { usePavedAreasRounded } from './composables/usePavedAreasRounded.js';
 import AboutModal from './components/modals/AboutModal.vue';
 import DisclaimerModal from './components/modals/DisclaimerModal.vue';
 import TechStackModal from './components/modals/TechStackModal.vue';
@@ -515,6 +516,7 @@ const signatureForKey = (key) => {
 // If this key matches the last generation, we can skip re-fetching.
 const { on: measureRoadWidthsOn } = useMeasureRoadWidths();
 const { on: osmLinesAsDrawnOn } = useOsmLinesAsDrawn();
+const { on: pavedAreasRoundedOn } = usePavedAreasRounded();
 // (the map data file loaded in Map data, kept here so the generation key follows it)
 const loadedOsmFile = shallowRef(getLoadedOsmFile());
 onOsmFileChange((f) => { loadedOsmFile.value = f; });
@@ -554,6 +556,8 @@ const buildGenerationKey = (c, res, osm, elevationSource, gpxzKey, uploadedEleva
     measureWidths: !!osm && measureRoadWidthsOn.value,
     // (Map data > Keep map lines as drawn: the roads', railways' and paths' corners rounded or not)
     linesAsDrawn: !!osm && osmLinesAsDrawnOn.value,
+    // (Map data > Round paved area outlines)
+    pavedRounded: !!osm && pavedAreasRoundedOn.value,
     // (the Terrain choice's generation passes: changing one generates again)
     generationEdits: terrainGenerationOptions(store.advancedMode),
     // Include file identity so changing uploads always invalidates cached terrain.

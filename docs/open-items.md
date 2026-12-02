@@ -332,6 +332,10 @@ Each was open when its section moved. Detail in the H section named.
   areas painted as mapped by default, "Ground under mapped areas: Map only" in the panel (seven languages, saved with
   the session). Pictures `scratch/discord/2026-12-02/toma_grass/compare.jpg`. Checked in game 2026-12-02 on toma_parts (before / default / map only: `game_compare_close.jpg`). Not checked: the desktop
   runner reading the choice at Generate (it reads the page's settings as the blend does); thresholds on a rural area.
+- **thecoachtoma, round paved area outlines (Discord 2026-12-02).** Done on dev: Map data > Round paved area outlines
+  (off by default, seven languages, saved with the session); coverage scene at (210, -266), checked in game. Plots
+  `scratch/discord/2026-12-02/paved_round/top.png` (his Kaunas file: 28 of 64 paved areas rounded). Not checked:
+  the desktop app with the choice on; a full sweep (only runs with the choice on, which the sweep does not set).
 - **Crash reports, the latest 20 read 2026-12-01 (27 Nov to 1 Dec; copies in `scratch/crash/`).** Already handled:
   MR-6YXDBM, KFYN7E, 8HP2RY, EVAS7R, 5JTN9C (listed above). The rest:
   - **MR-HJ3MPX, RYBVAC, V82NW6 (one computer, 0.3.9, Windows build 26300, 16384 at 4 m): "spawn EPERM".** Windows

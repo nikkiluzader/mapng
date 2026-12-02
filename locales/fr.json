@@ -834,6 +834,9 @@
     "osmLinesAsDrawn": "Garder les lignes de la carte telles que dessinées",
     "osmLinesAsDrawnShort": "Laisse les angles des routes, voies ferrées et chemins exactement comme cartographiés.",
     "osmLinesAsDrawnHint": "Désactivé (par défaut) : Générer arrondit les angles des routes, voies ferrées et chemins en courbes douces. Une courbe ne rentre jamais beaucoup dans l'angle cartographié (environ 3 m pour les routes, 1 m pour les voies ferrées, 0,75 m pour les chemins), et les carrefours, aiguillages et passages restent exactement là où ils sont cartographiés. Activé : chaque ligne suit OpenStreetMap point par point, pour les cartes dont vous avez déjà corrigé les données à la main.",
+    "pavedAreasRounded": "Arrondir le contour des zones pavées",
+    "pavedAreasRoundedShort": "Adoucit les courbes des places et chemins dessinés en surface.",
+    "pavedAreasRoundedHint": "Activé : Générer arrondit les angles des places piétonnes, trottoirs et chemins dessinés en surface partout où le contour est une courbe cartographiée avec peu de points, comme pour les virages des routes. Une courbe ne s'écarte jamais de plus de 2,5 m vers l'intérieur de l'angle cartographié. Les vrais angles restent tels que cartographiés : ceux de plus de 70 degrés, ceux sur un bâtiment et les points où un chemin ou une route se raccorde. La pelouse ou l'occupation du sol dessinée contre le bord suit la même courbe, donc aucun espace ne s'ouvre. Désactivé (par défaut) : chaque contour tel que cartographié.",
     "customOverpassShort": "Votre URL Overpass avec sa clé. Conservée uniquement dans ce navigateur."
   },
   "terrainStats": {
