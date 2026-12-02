@@ -754,7 +754,12 @@
     },
     "downloadReady": "Descarga lista: {name}",
     "viewDistance": "Distancia de visión",
-    "gameTextureBlendShort": "Cuánto toma la textura del juego de la imagen de satélite."
+    "gameTextureBlendShort": "Cuánto toma la textura del juego de la imagen de satélite.",
+    "gameTextureGround": "Suelo bajo las zonas mapeadas",
+    "gameTextureGround_mixed": "Mapa y satélite",
+    "gameTextureGround_map": "Solo mapa",
+    "gameTextureGroundShort": "De dónde salen el césped, los bosques y los campos.",
+    "gameTextureGroundHint": "Mapa y satélite: el césped, los arcenes verdes y otras zonas mapeadas pequeñas o estrechas se pintan como están mapeadas; los bosques, prados y campos grandes toman el suelo de la imagen de satélite, que a menudo es más reciente que sus contornos. Solo mapa: cada zona mapeada se pinta como está mapeada y el satélite solo rellena el suelo donde no hay nada mapeado. Lo mejor si mapeas una zona a mano."
   },
   "controlPanel": {
     "resolutionOutputSize": "Resolución (tamaño de salida)",

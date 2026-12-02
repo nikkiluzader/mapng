@@ -3,7 +3,7 @@ import { parallelMap, parallelThreads } from './parallel.js';
 import { blendStrip } from './satelliteDetailStrip.js';
 import { buildRoadNetwork, getEffectiveRoadLayer, mergeLinearRoadSegments } from "./roadNetwork.js";
 import { racewayHalfWidth, estimateRoadCrossSection, buildUrbanRoadClassifier, isOneWayRoad } from "./roadWidth.js";
-import { readGameTextureBlend, gameTextureBlendStrength } from './gameTextureBlend.js';
+import { readGameTextureBlend, gameTextureBlendStrength, readGameTextureGround } from './gameTextureBlend.js';
 import { WC, steepRockFrom } from "./worldCover.js";
 import { fastHypot } from './fastMath.js';
 import { placeRoadFeatures } from './placedRoads.js';
@@ -1650,7 +1650,7 @@ const renderFeaturesToCanvas = (
   for (const { f } of sortedLC) {
     if (isUndergroundArea(f.tags)) continue;
     // (the game map leaves broad land use to the ground it classified)
-    if (options.skipArea?.(f.tags, getFeatureColor(f.tags, baseColor) === baseColor)) continue;
+    if (options.skipArea?.(f.tags, getFeatureColor(f.tags, baseColor) === baseColor, f)) continue;
     ctx.fillStyle = getFeatureColor(f.tags, baseColor);
     if (f.geometry.length === 1) {
       // Skip vegetation points (trees, shrubs) as they are rendered as 3D models
@@ -1997,6 +1997,40 @@ export const GAME_COLORS = {
 const BROAD_LANDUSE = new Set(['residential', 'commercial', 'retail', 'industrial', 'education', 'military', 'farmland', 'farmyard', 'construction', 'brownfield', 'greenfield', 'religious', 'institutional']);
 const NATURAL_COVER = new Set(['forest', 'wood', 'scrub', 'heath', 'grass', 'meadow', 'grassland', 'shrubbery', 'trees']);
 const OSM_ROCK = new Set(['bare_rock', 'rock', 'scree', 'shingle', 'glacier', 'stone']);
+// Mapped areas painted as mapped, not left to the satellite's classes (groundPaintedAsMapped). Land use that says what
+// the ground is (fields, a yard, a building site) counts with the natural cover; residential, commercial and the
+// like say nothing about the ground and stay with the satellite in either mode.
+const GROUND_LANDUSE = new Set(['farmland', 'farmyard', 'construction', 'brownfield', 'greenfield']);
+// (small or narrow: a lawn, a verge, a flowerbed, a strip between sidewalk and road. Measured on ten test areas
+// (scratch/discord/2026-12-02/toma_grass/areas.mjs): this takes most mapped areas by count in towns and only 1 to
+// 11 % of the mapped area; large woods and meadows, where outlines go stale, keep the satellite's help)
+export const MAPPED_SMALL_M2 = 2000;
+export const MAPPED_NARROW_M = 15;
+const isGroundStatement = (tags) => GROUND_LANDUSE.has(tags?.landuse) || NATURAL_COVER.has(tags?.landuse) || NATURAL_COVER.has(tags?.natural) || NATURAL_COVER.has(tags?.landcover);
+/** An area's size (m2) and mean width (twice its area over its outline, m), from its lat/lng ring. */
+export function areaShapeM(geometry) {
+  if (!(geometry?.length >= 3)) return { area: 0, width: 0 };
+  const lat0 = geometry[0].lat; const kx = 111320 * Math.cos((lat0 * Math.PI) / 180); const ky = 111132;
+  let a = 0; let per = 0;
+  for (let i = 0; i < geometry.length; i++) {
+    const p = geometry[i]; const q = geometry[(i + 1) % geometry.length];
+    const px = (p.lng - geometry[0].lng) * kx; const py = (p.lat - lat0) * ky; const qx = (q.lng - geometry[0].lng) * kx; const qy = (q.lat - lat0) * ky;
+    a += px * qy - qx * py; per += Math.hypot(qx - px, qy - py);
+  }
+  const area = Math.abs(a) / 2;
+  return { area, width: per > 0 ? (2 * area) / per : 0 };
+}
+/**
+ * Whether a mapped area is painted as mapped on the Game texture (rather than its ground classified from the satellite
+ * picture): every area that says what the ground is when groundFrom is 'map'; by default only the small or narrow
+ * ones (the satellite sees shade, cars and curbs on a 3 m lawn and painted it grey: thecoachtoma, 2026-12-02).
+ */
+export function groundPaintedAsMapped(f, groundFrom = 'mixed') {
+  if (!isGroundStatement(f?.tags)) return false;
+  if (groundFrom === 'map') return true;
+  const { area, width } = areaShapeM(f.geometry);
+  return area < MAPPED_SMALL_M2 || width < MAPPED_NARROW_M;
+}
 const leftToGround = (tags) => BROAD_LANDUSE.has(tags?.landuse) || BROAD_LANDUSE.has(tags?.amenity)
   || NATURAL_COVER.has(tags?.landuse) || NATURAL_COVER.has(tags?.natural) || NATURAL_COVER.has(tags?.landcover);
 
@@ -2498,7 +2532,24 @@ export function paintLandCoverSnow(ctx, canvas, terrainData, satellite) {
 // strength: all of it scaled (the export panel's "Satellite detail" slider:
 // 1 the default look, 0 none, 2 at most; detail, tint and the bare ground's
 // brightness each kept within what still reads as painted ground)
-export async function addSatelliteDetail(ctx, canvas, satellite, { detail = 0.75, tint = 0.3, classes = null, strength = 1 } = {}) {
+// The mapped areas painted as mapped, as a mask on the class grid (1 inside): the satellite's grain and colour are
+// mostly kept off them, so a lawn reads as a lawn, not as the noise of a field (thecoachtoma, 2026-12-02).
+function mappedAreaMask(features, terrainData, w, h) {
+  const b = terrainData?.bounds; if (!b || typeof document === 'undefined' || !(w > 0) || !(h > 0)) return null;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const cx = c.getContext('2d'); cx.fillStyle = '#fff';
+  const px = (p) => { const q = frameUV(b, p.lat, p.lng); return [q.u * w, q.v * h]; };
+  for (const f of features) {
+    cx.beginPath();
+    for (const ring of [f.geometry, ...(f.holes || [])]) ring.forEach((p, i) => { const [x, y] = px(p); if (i) cx.lineTo(x, y); else cx.moveTo(x, y); });
+    cx.fill('evenodd');
+  }
+  const d = cx.getImageData(0, 0, w, h).data; c.width = 0;
+  const m = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) m[i] = d[i * 4] > 127 ? 1 : 0;
+  return { m, w, h };
+}
+
+export async function addSatelliteDetail(ctx, canvas, satellite, { detail = 0.75, tint = 0.3, classes = null, strength = 1, spare = null } = {}) {
   if (!(strength > 0)) return null;
   detail = Math.min(1.2, detail * strength);
   tint = Math.min(0.9, tint * strength);
@@ -2530,7 +2581,7 @@ export async function addSatelliteDetail(ctx, canvas, satellite, { detail = 0.75
     strips.push({ y0, rows, img, item: { d: img.data, fine, broad, W, rows, y0, H, detail, tint, strength } });
     if (strips.length >= batch || y0 + STRIP >= H) {
       // (several strips at once on worker threads where there are any; in a browser, here, one after another)
-      const done = await parallelMap(strips.map((x) => x.item), { local: blendStrip, module: new URL('./satelliteDetailStrip.js', import.meta.url).href, fn: 'blendStrip', shared: { classes: classes ? { cls: classes.cls, w: classes.w, h: classes.h } : null }, threads: batch });
+      const done = await parallelMap(strips.map((x) => x.item), { local: blendStrip, module: new URL('./satelliteDetailStrip.js', import.meta.url).href, fn: 'blendStrip', shared: { classes: classes ? { cls: classes.cls, w: classes.w, h: classes.h } : null, spare }, threads: batch });
       strips.forEach((x, k) => { if (done[k] !== x.img.data) x.img.data.set(done[k]); ctx.putImageData(x.img, 0, x.y0); });
       strips.length = 0;
     }
@@ -2558,6 +2609,15 @@ export const generateGameTexture = async (terrainData, options = {}) => {
   // the ground: classified from the satellite image (about 2 m a cell), else grass
   const ground = await satelliteGroundClasses(terrainData, options.satelliteCanvas);
   const satellite = !!ground;
+  // (under mapped areas: the satellite's ground, or the map's: groundPaintedAsMapped; gameTextureBlend.js)
+  const groundFrom = (options.groundFrom ?? readGameTextureGround()) === 'map' ? 'map' : 'mixed';
+  const asMappedCache = new Map(); const asMappedList = [];
+  const asMapped = (f) => {
+    if (!f) return false;
+    if (asMappedCache.has(f)) return asMappedCache.get(f);
+    const v = groundPaintedAsMapped(f, groundFrom); asMappedCache.set(f, v); if (v) asMappedList.push(f);
+    return v;
+  };
   if (ground) {
     const { cls: smooth, w, h } = ground;
     const small = document.createElement("canvas");
@@ -2617,9 +2677,15 @@ export const generateGameTexture = async (terrainData, options = {}) => {
     // (with a satellite image, water is drawn from it below instead)
     // (and with a land cover, OSM's rock, scree and glacier outlines: the
     // classes paint rock where the land cover is bare, the snow pass ice)
-    skipArea: satellite ? (tags, unmatched) => unmatched || leftToGround(tags) || isWaterArea(tags)
+    // (grass is the base colour, so it reads as 'unmatched': a mapped lawn painted as mapped is painted all the same)
+    skipArea: satellite ? (tags, unmatched, f) => ((unmatched || leftToGround(tags)) && !asMapped(f)) || isWaterArea(tags)
       || (terrainData.landCover?.grid && OSM_ROCK.has(tags?.natural)) : null,
   });
+  if (satellite) {
+    const left = (terrainData.osmFeatures || []).filter((f) => f?.geometry?.length >= 3 && leftToGround(f.tags) && !asMappedCache.get(f));
+    const leftGround = left.filter((f) => isGroundStatement(f.tags)).length;
+    console.log(`[Game Texture] Ground under mapped areas (${groundFrom === 'map' ? 'map only' : `map for small or narrow areas, under ${MAPPED_SMALL_M2} m2 or ${MAPPED_NARROW_M} m wide`}): ${asMappedList.length} area(s) painted as mapped; ${leftGround} grass, wood or field area(s) and ${left.length - leftGround} land-use area(s) (residential, commercial and the like) left to the satellite picture.`);
+  }
   // (over the sea and the shore drawn above)
   ctx.save();
   ctx.lineCap = "butt"; ctx.lineJoin = "miter";
@@ -2670,7 +2736,8 @@ export const generateGameTexture = async (terrainData, options = {}) => {
   // texture"): ground with paths, rocks and tufts, still game colours
   if (ground?.image && options.satelliteDetail !== false) {
     const blend = options.satelliteBlend ?? readGameTextureBlend();
-    const k = await addSatelliteDetail(ctx, canvas, ground.image, { detail: options.detailStrength, tint: options.tintStrength, classes: ground, strength: gameTextureBlendStrength(blend) });
+    const spare = asMappedList.length ? mappedAreaMask(asMappedList, terrainData, ground.w, ground.h) : null;
+    const k = await addSatelliteDetail(ctx, canvas, ground.image, { detail: options.detailStrength, tint: options.tintStrength, classes: ground, strength: gameTextureBlendStrength(blend), spare });
     console.log(k ? `[Game Texture] Satellite detail blended in at ${blend} % (detail ${k.detail.toFixed(2)}, colour ${k.tint.toFixed(2)}).` : `[Game Texture] Satellite detail off (${blend} %): the game's colours only.`);
   }
 

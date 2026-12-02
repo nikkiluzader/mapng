@@ -5,21 +5,32 @@
 const SHADE_DARK = [40, 85];   // the image's brightness (0-255, at ~30 m): no trust under the first, full over the second
 const SHADE_CAST = 0.2;
 const BARE_TINT = { tint: [0.3, 0.3, 0.7, 0.7, 0.6, 0, 0, 0.5, 0.7], light: [0, 0, 0.4, 0.4, 0.3, 0, 0, 0.3, 0.45] };
+// (inside a mapped area painted as mapped: this share of the satellite's grain and colour)
+const SPARE_KEEP = 0.2;
 const lumOf = (d, i) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
 
 /** item { d, fine, broad (RGBA of the strip: painted, image, image at ~30 m), W, rows, y0, H, detail, tint, strength }; shared { classes } -> d. */
 export function blendStrip(item, shared) {
   const { d, fine, broad, W, rows, y0, H, detail, tint, strength } = item;
   const classes = shared?.classes || null;
+  // (the mapped areas painted as mapped, osmTexture.js mappedAreaMask: most of the grain and colour kept off them)
+  const spare = shared?.spare || null;
     for (let i = 0; i < W * rows * 4; i += 4) {
       const lb = lumOf(broad, i);
       const ratio = Math.min(1.35, Math.max(0.7, (lumOf(fine, i) + 8) / (lb + 8)));
-      const f = 1 + detail * (ratio - 1);
+      let keep = 1;
+      if (spare) {
+        const sx = (i >> 2) % W; const sy = y0 + (((i >> 2) / W) | 0);
+        if (spare.m[Math.min(spare.h - 1, (sy * spare.h / H) | 0) * spare.w + Math.min(spare.w - 1, (sx * spare.w / W) | 0)]) keep = SPARE_KEEP;
+      }
+      const f = 1 + detail * keep * (ratio - 1);
       // (the image's colour at ~30 m, at the painted brightness)
       // (not over neutral greys: roads and buildings keep their grey, which the grass mask needs)
       let pl = lumOf(d, i);
-      let tk = tint;
-      if (classes) {
+      let tk = tint * keep;
+      // (a mapped area painted as mapped takes none of the satellite's ground class: a lawn the image shows as soil
+      // stays a lawn)
+      if (classes && keep === 1) {
         const px = (i >> 2) % W; const py = y0 + (((i >> 2) / W) | 0);
         const k = classes.cls[Math.min(classes.h - 1, (py * classes.h / H) | 0) * classes.w + Math.min(classes.w - 1, (px * classes.w / W) | 0)];
         // (in shadow the image has the sky's colour, not the ground's: dark and

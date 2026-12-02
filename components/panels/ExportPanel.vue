@@ -101,6 +101,18 @@
               <Loader2 v-if="isRepaintingGameTexture || isPreparingBlend" :size="12" class="animate-spin text-brand" />
               <span v-else class="w-9 text-right text-xs tabular-nums text-gray-600 dark:text-gray-300">{{ gameTextureBlend }}%</span>
             </SettingRow>
+            <!-- where the ground under mapped areas comes from (services/gameTextureBlend.js, osmTexture.js groundPaintedAsMapped) -->
+            <SettingRow
+              v-if="beamNGBaseTexture === 'game'"
+              indent
+              :label="t('exportPanel.gameTextureGround')"
+              :hint="t('exportPanel.gameTextureGroundShort')"
+              :more="t('exportPanel.gameTextureGroundHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')"
+            >
+              <select v-model="gameTextureGroundChoice" :class="SELECT_XS" :disabled="isRepaintingGameTexture || isAnyExporting" data-testid="game-texture-ground" @change="applyGameTextureGround">
+                <option v-for="g in GAME_TEXTURE_GROUNDS" :key="g" :value="g">{{ t(`exportPanel.gameTextureGround_${g}`) }}</option>
+              </select>
+            </SettingRow>
             <SettingRow
               check
               :model-value="beamNGPbrSource === 'osm'"
@@ -773,7 +785,7 @@ import SettingCard from '../base/SettingCard.vue';
 import SettingRow from '../base/SettingRow.vue';
 import { BACKDROP_APPLIED_KEY } from '../../services/exportSettings.js';
 import { BACKDROP_IMAGERY_IDS, backdropImageryId, backdropImageryPlan, WEB_STITCH_LIMIT_PX, DESKTOP_STITCH_LIMIT_PX } from '../../services/backdropImagery.js';
-import { readGameTextureBlend, writeGameTextureBlend, repaintGameTexture, canBlendLive, prepareBlendAnchors, composeBlend, commitGameTextureCanvas } from '../../services/gameTextureBlend.js';
+import { readGameTextureBlend, writeGameTextureBlend, repaintGameTexture, canBlendLive, prepareBlendAnchors, composeBlend, commitGameTextureCanvas, readGameTextureGround, writeGameTextureGround, GAME_TEXTURE_GROUNDS } from '../../services/gameTextureBlend.js';
 import WhatToBuild from './WhatToBuild.vue';
 import { legacyOn, isBuilt, contentOptions } from '../../composables/useBuildContent.js';
 import { useBaseTexture } from '../../composables/useBaseTexture.js';
@@ -1009,6 +1021,18 @@ const applyGameTextureBlend = async () => {
   }
 };
 onUnmounted(() => { if (blendFrame) cancelAnimationFrame(blendFrame); });
+// (the ground under mapped areas: a repaint at the blend as it stands; the live-blend anchors were painted with the
+// old choice, so they go)
+const gameTextureGroundChoice = ref(readGameTextureGround());
+const applyGameTextureGround = async () => {
+  writeGameTextureGround(gameTextureGroundChoice.value);
+  blendAnchors.value = null;
+  if (!props.terrainData || isRepaintingGameTexture.value) return;
+  isRepaintingGameTexture.value = true;
+  try {
+    if (await repaintGameTexture(props.terrainData, gameTextureBlend.value, { from: toRaw(props.terrainData) })) { paintedGameTextureBlend.value = gameTextureBlend.value; store.textureRevision++; }
+  } catch (err) { console.error('[Game Texture] repaint failed:', err); } finally { isRepaintingGameTexture.value = false; }
+};
 const legacyIncludeBackdrop = localStorage.getItem('mapng_beamNGIncludeBackdrop');
 // The backdrop starts Off with every terrain: choosing one starts its download
 // at once, so it is never chosen for the user. The one exception: settings

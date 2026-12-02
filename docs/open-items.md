@@ -328,6 +328,10 @@ Each was open when its section moved. Detail in the H section named.
     with credit links; building parts (Simple 3D Buildings) read and checked (thecoachtoma's file, Potsdamer
     Platz, the previews, a scene in the coverage test level). Official test levels re-uploaded 2026-12-01 (version 2026-12-01b, live): the building-in-parts scene and roads scene J3.
 
+- **thecoachtoma, Game texture overriding mapped grass (Discord 2026-12-02).** Done on dev: small or narrow mapped
+  areas painted as mapped by default, "Ground under mapped areas: Map only" in the panel (seven languages, saved with
+  the session). Pictures `scratch/discord/2026-12-02/toma_grass/compare.jpg`. Not checked: in game; the desktop
+  runner reading the choice at Generate (it reads the page's settings as the blend does); thresholds on a rural area.
 - **Crash reports, the latest 20 read 2026-12-01 (27 Nov to 1 Dec; copies in `scratch/crash/`).** Already handled:
   MR-6YXDBM, KFYN7E, 8HP2RY, EVAS7R, 5JTN9C (listed above). The rest:
   - **MR-HJ3MPX, RYBVAC, V82NW6 (one computer, 0.3.9, Windows build 26300, 16384 at 4 m): "spawn EPERM".** Windows

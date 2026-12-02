@@ -14,6 +14,17 @@ export function readGameTextureBlend() {
   } catch { return DEFAULT_GAME_TEXTURE_BLEND; }
 }
 
+// Where the Game texture's ground comes from under mapped areas (the user, 2026-12-02, after thecoachtoma: "an
+// option that uses game textures ... but strictly follows OSM data for land use/grass/dirt"):
+//   'mixed' (default): mapped lawns, verges and other small or narrow areas as mapped; large woods, meadows and land
+//                      use from the satellite picture, which is often newer than their outlines;
+//   'map':             every mapped area as mapped; the satellite and the land cover fill only what is not mapped.
+const GROUND_KEY = 'mapng_gameTextureGround';
+export const GAME_TEXTURE_GROUNDS = ['mixed', 'map'];
+export const gameTextureGround = (v) => (GAME_TEXTURE_GROUNDS.includes(String(v)) ? String(v) : 'mixed');
+export function readGameTextureGround() { try { return gameTextureGround(globalThis.localStorage?.getItem(GROUND_KEY)); } catch { return 'mixed'; } }
+export function writeGameTextureGround(v) { try { globalThis.localStorage?.setItem(GROUND_KEY, gameTextureGround(v)); } catch { /* private mode */ } }
+
 export function writeGameTextureBlend(pct) {
   try { globalThis.localStorage?.setItem(STORAGE_KEY, String(clampPct(pct))); } catch { /* private mode */ }
 }
@@ -31,7 +42,7 @@ export async function repaintGameTexture(terrainData, pct, { from = terrainData,
   const { generateGameTexture } = await import('./osmTexture.js');
   const outputSize = terrainData.gameTextureCanvas?.width || terrainData.width;
   // (`from`: the same terrain without Vue's reactive wrapper, for the painter's loops)
-  const result = await generateGameTexture(from, { outputSize, satelliteBlend: clampPct(pct), onProgress });
+  const result = await generateGameTexture(from, { outputSize, satelliteBlend: clampPct(pct), groundFrom: readGameTextureGround(), onProgress });
   const old = terrainData.gameTextureUrl;
   terrainData.gameTextureUrl = result.url;
   terrainData.gameTextureCanvas = result.canvas;
@@ -77,7 +88,7 @@ export async function prepareBlendAnchors(terrainData, { from = terrainData, pai
   if (have?.pending) return have.pending;
   const pending = (async () => {
     const { generateGameTexture } = await import('./osmTexture.js');
-    const paint = async (pct) => (await generateGameTexture(from, { outputSize: size, satelliteBlend: pct, canvasOnly: true, onProgress })).canvas;
+    const paint = async (pct) => (await generateGameTexture(from, { outputSize: size, satelliteBlend: pct, groundFrom: readGameTextureGround(), canvasOnly: true, onProgress })).canvas;
     const c50 = clampPct(paintedPct) === DEFAULT_GAME_TEXTURE_BLEND ? cloneCanvas(terrainData.gameTextureCanvas, size) : await paint(DEFAULT_GAME_TEXTURE_BLEND);
     const c0 = await paint(0);
     const c100 = await paint(100);

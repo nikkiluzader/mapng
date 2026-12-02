@@ -179,3 +179,19 @@ test('open water by the land cover is water whatever colour the image has; the s
   const inland = groundFromLandCover(new Uint8Array(W * W).fill(at('grass')), W, W, { grid: new Uint8Array(n * n).fill(30), n });
   assert.ok(!inland.includes(at('water')));
 });
+
+test('mapped lawns and verges are painted as mapped; large woods keep the satellite unless the map is asked for', async () => {
+  const { groundPaintedAsMapped, areaShapeM, MAPPED_SMALL_M2, MAPPED_NARROW_M } = await import('../services/osmTexture.js');
+  const rect = (w, h) => [[0, 0], [w, 0], [w, h], [0, h]].map(([x, y]) => ({ lat: 54.9 + y / 111132, lng: 23.9 + x / (111320 * Math.cos((54.9 * Math.PI) / 180)) }));
+  const s = areaShapeM(rect(40, 20)); assert.ok(Math.abs(s.area - 800) < 2 && Math.abs(s.width - 2 * 800 / 120) < 0.1);
+  const verge = { tags: { landuse: 'grass' }, geometry: rect(300, 4) };          // 1,200 m2 but 4 m wide
+  const longVerge = { tags: { landuse: 'grass' }, geometry: rect(900, 6) };      // 5,400 m2, 6 m wide
+  const wood = { tags: { natural: 'wood' }, geometry: rect(200, 150) };         // 3 ha, wide
+  const park = { tags: { leisure: 'park' }, geometry: rect(20, 20) };            // not a ground statement
+  const housing = { tags: { landuse: 'residential' }, geometry: rect(30, 30) };
+  assert.ok(groundPaintedAsMapped(verge)); assert.ok(groundPaintedAsMapped(longVerge), `narrower than ${MAPPED_NARROW_M} m`);
+  assert.ok(!groundPaintedAsMapped(wood), `over ${MAPPED_SMALL_M2} m2 and wide: the satellite`);
+  assert.ok(groundPaintedAsMapped(wood, 'map'), 'map only: as mapped');
+  assert.ok(!groundPaintedAsMapped(park) && !groundPaintedAsMapped(housing) && !groundPaintedAsMapped(housing, 'map'), 'residential says nothing about the ground');
+  assert.ok(groundPaintedAsMapped({ tags: { landuse: 'farmland' }, geometry: rect(500, 400) }, 'map'));
+});
