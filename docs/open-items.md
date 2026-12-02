@@ -337,8 +337,8 @@ Each was open when its section moved. Detail in the H section named.
   `scratch/discord/2026-12-02/paved_round/top.png` (his Kaunas file: 28 of 64 paved areas rounded). Desktop app checked
   2026-12-02 (Kaunas, Dainava: 6 areas rounded at 39 corners); walls along an edge follow the curve (847c59d6);
   the user confirmed it in game 2026-12-02 (`edge_line_close.jpg`, the mapped outline drawn over the paving). The effect
-  is a few tenths of a metre on finely mapped curves, clear only up close. Not checked: a
-  full sweep (only runs with the choice on, which the sweep does not set).
+  is a few tenths of a metre on finely mapped curves, clear only up close. Full sweep 2026-12-02
+  clean (147 cells, choice off), web and desktop e2e passed; in 0.3.10-dev.5.
 - **Crash reports, the latest 20 read 2026-12-01 (27 Nov to 1 Dec; copies in `scratch/crash/`).** Already handled:
   MR-6YXDBM, KFYN7E, 8HP2RY, EVAS7R, 5JTN9C (listed above). The rest:
   - **MR-HJ3MPX, RYBVAC, V82NW6 (one computer, 0.3.9, Windows build 26300, 16384 at 4 m): "spawn EPERM".** Windows
