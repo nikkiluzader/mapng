@@ -759,7 +759,7 @@
     "gameTextureGround_mixed": "Mapa i satelita",
     "gameTextureGround_map": "Tylko mapa",
     "gameTextureGroundShort": "Skąd biorą się trawniki, lasy i pola.",
-    "gameTextureGroundHint": "Mapa i satelita: trawniki, pasy zieleni i inne małe lub wąskie obszary z mapy są malowane tak, jak je zmapowano; duże lasy, łąki i pola biorą podłoże ze zdjęcia satelitarnego, które często jest nowsze niż ich obrysy. Tylko mapa: każdy zmapowany obszar jest malowany tak, jak go zmapowano, a satelita wypełnia tylko podłoże, na którym nic nie zmapowano. Najlepsze, gdy mapujesz obszar ręcznie."
+    "gameTextureGroundHint": "Mapa i satelita: trawniki, parki, ogrody i inne tereny zielone oraz każdy mały lub wąski obszar z mapy są malowane tak, jak je zmapowano; duże lasy i pola biorą podłoże ze zdjęcia satelitarnego, które często jest nowsze niż ich obrysy. Tylko mapa: każdy zmapowany obszar jest malowany tak, jak go zmapowano, a satelita wypełnia tylko podłoże, na którym nic nie zmapowano. Najlepsze, gdy mapujesz obszar ręcznie."
   },
   "controlPanel": {
     "resolutionOutputSize": "Rozdzielczość (rozmiar wyjścia)",

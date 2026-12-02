@@ -680,7 +680,7 @@ export function isVegetationColor(r, g, b) {
   return (h >= 60 && h <= 160 && s > 0.12) || (h >= 40 && h < 60 && s > 0.1 && max > 0.35);
 }
 
-function buildOSMLayerMap(terrainData, worldSize, vegetationMask = null, { groundClasses = null, dryLook = false, parkingBays = [] } = {}) {
+export function buildOSMLayerMap(terrainData, worldSize, vegetationMask = null, { groundClasses = null, dryLook = false, parkingBays = [] } = {}) {
   const { width: size, bounds, osmFeatures = [] } = terrainData;
   const metersPerPixel = worldSize / size;
   const layerMap = new Uint8Array(size * size);
@@ -692,9 +692,14 @@ function buildOSMLayerMap(terrainData, worldSize, vegetationMask = null, { groun
   // largest first: the green on its golf course, the park in its town.
   const areas = [];
   const residential = [];
+  const concreteLand = []; const pavedInside = [];   // (1c: commercial / retail / industrial land, and paving mapped on it)
   for (const feature of osmFeatures) {
     if (feature.type === 'road' || feature.type === 'cliff') continue;   // (cliff lines: rock strip below)
     if (feature.tags?.landuse === 'residential' && feature.geometry?.length >= 3) residential.push(feature.geometry.map(pt => toPx(pt.lat, pt.lng)));
+    if (feature.geometry?.length >= 3) {
+      if (CONCRETE_LANDUSES.has(feature.tags?.landuse)) concreteLand.push(feature.geometry.map(pt => toPx(pt.lat, pt.lng)));
+      else if (areaMatIndex(feature) === 7) pavedInside.push(feature.geometry.map(pt => toPx(pt.lat, pt.lng)));
+    }
     const matIdx = areaMatIndex(feature);
     if (matIdx < 0 || !feature.geometry?.length) continue;
     const ring = feature.geometry.map(pt => toPx(pt.lat, pt.lng));
@@ -791,6 +796,29 @@ function buildOSMLayerMap(terrainData, worldSize, vegetationMask = null, { groun
       }
     }
   }
+
+  // 1c'. Commercial, retail and industrial land: concrete where it is built over, lawn where the satellite's ground
+  // classes show grass or trees (the user, 2026-12-02: "commercial areas can definitely have grassy knolls"; the whole
+  // land use was concrete). Only the land use's own concrete: paving, sports grounds and platforms mapped on it stay.
+  // Without the satellite's classes: concrete, as before.
+  if (concreteLand.length && groundClasses?.cls?.length === groundClasses?.w * groundClasses?.h) {
+    const land = new Uint8Array(size * size); const paved = new Uint8Array(size * size);
+    for (const ring of concreteLand) rasterizePolygon(land, size, ring, 1);
+    for (const ring of pavedInside) rasterizePolygon(paved, size, ring, 1);
+    const g = groundClasses; const lawnClasses = dryLook ? YARD_LAWN_CLASSES : YARD_LAWN_CLASSES_GREEN_REGION;
+    let greened = 0; let landCells = 0;
+    for (let y = 0; y < size; y++) {
+      const gy = Math.min(g.h - 1, Math.floor(((size - 1 - y) / size) * g.h)) * g.w;   // classes are north-up
+      const row = y * size;
+      for (let x = 0; x < size; x++) {
+        const i = row + x;
+        if (!land[i] || paved[i] || layerMap[i] !== 7) continue;
+        landCells++;
+        if (lawnClasses.has(g.cls[gy + Math.min(g.w - 1, Math.floor((x / size) * g.w))])) { layerMap[i] = LAWN; greened++; }
+      }
+    }
+    console.log(`[Terrain Materials] Commercial, retail and industrial land: ${concreteLand.length} area(s), ${greened} of ${landCells} concrete cell(s) turned to lawn where the satellite shows grass or trees (${landCells ? Math.round((100 * greened) / landCells) : 0} %).`);
+  } else if (concreteLand.length) console.log(`[Terrain Materials] Commercial, retail and industrial land: ${concreteLand.length} area(s) left concrete (no satellite ground classes to find their lawns).`);
 
   // 1d. Parking bays (world-space corner rings): their aisle's surface where
   // the ground under them is still grass or bare (a lot OSM mapped only by

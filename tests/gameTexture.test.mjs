@@ -192,7 +192,12 @@ test('mapped lawns and verges are painted as mapped; large woods keep the satell
   assert.ok(groundPaintedAsMapped(verge)); assert.ok(groundPaintedAsMapped(longVerge), `narrower than ${MAPPED_NARROW_M} m`);
   assert.ok(!groundPaintedAsMapped(wood), `over ${MAPPED_SMALL_M2} m2 and wide: the satellite`);
   assert.ok(groundPaintedAsMapped(wood, 'map'), 'map only: as mapped');
-  assert.ok(!groundPaintedAsMapped(park) && !groundPaintedAsMapped(housing) && !groundPaintedAsMapped(housing, 'map'), 'residential says nothing about the ground');
+  assert.ok(!groundPaintedAsMapped(housing) && !groundPaintedAsMapped(housing, 'map'), 'residential says nothing about the ground');
+  // (green areas whatever their size: a park, a big lawn with trees on it; thecoachtoma, 2026-12-02)
+  assert.ok(groundPaintedAsMapped(park), 'a park');
+  assert.ok(groundPaintedAsMapped({ tags: { leisure: 'park' }, geometry: rect(600, 500) }), 'a 30 ha park');
+  assert.ok(groundPaintedAsMapped({ tags: { landuse: 'grass', landcover: 'grass' }, geometry: rect(120, 40) }), 'a 4,800 m2 lawn');
+  assert.ok(!groundPaintedAsMapped({ tags: { landuse: 'farmland' }, geometry: rect(500, 400) }), 'fields keep the satellite');
   assert.ok(groundPaintedAsMapped({ tags: { landuse: 'farmland' }, geometry: rect(500, 400) }, 'map'));
 });
 

@@ -759,7 +759,7 @@
     "gameTextureGround_mixed": "Mapa y satélite",
     "gameTextureGround_map": "Solo mapa",
     "gameTextureGroundShort": "De dónde salen el césped, los bosques y los campos.",
-    "gameTextureGroundHint": "Mapa y satélite: el césped, los arcenes verdes y otras zonas mapeadas pequeñas o estrechas se pintan como están mapeadas; los bosques, prados y campos grandes toman el suelo de la imagen de satélite, que a menudo es más reciente que sus contornos. Solo mapa: cada zona mapeada se pinta como está mapeada y el satélite solo rellena el suelo donde no hay nada mapeado. Lo mejor si mapeas una zona a mano."
+    "gameTextureGroundHint": "Mapa y satélite: el césped, los parques, los jardines y otras zonas verdes, y cualquier zona mapeada pequeña o estrecha, se pintan como están mapeados; los bosques y campos grandes toman el suelo de la imagen de satélite, que a menudo es más reciente que sus contornos. Solo mapa: cada zona mapeada se pinta como está mapeada y el satélite solo rellena el suelo donde no hay nada mapeado. Lo mejor si mapeas una zona a mano."
   },
   "controlPanel": {
     "resolutionOutputSize": "Resolución (tamaño de salida)",

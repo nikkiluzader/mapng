@@ -345,6 +345,12 @@ Each was open when its section moved. Detail in the H section named.
   sidewalks test levels (`scratch/discord/2026-12-02/toma_roadpaint/`: area_*.png, which.py, diff_under.py); checked
   in game. Not checked: desktop app; a sweep (texture only). Waiting on the user: corner cut-off 60 vs 70 degrees and
   skipping symmetric shapes for Round paved area outlines (held).
+- **thecoachtoma, park as gravel and a big lawn grey (Discord 2026-12-02).** Done on dev: green areas (grass, park,
+  garden, village green, recreation ground...) painted as mapped whatever their size, areas inside them too, other land
+  cover and grass painted largest first; commercial / retail / industrial concrete turned lawn where the satellite
+  shows green (the user's note); export report line for the ground setting. Areas `toma_perkaso`, `toma_kalnieciai`;
+  checked in game. Not checked: the commercial lawns in a real export (the test export has no satellite classes;
+  unit test only), desktop app.
 - **Crash reports, the latest 20 read 2026-12-01 (27 Nov to 1 Dec; copies in `scratch/crash/`).** Already handled:
   MR-6YXDBM, KFYN7E, 8HP2RY, EVAS7R, 5JTN9C (listed above). The rest:
   - **MR-HJ3MPX, RYBVAC, V82NW6 (one computer, 0.3.9, Windows build 26300, 16384 at 4 m): "spawn EPERM".** Windows

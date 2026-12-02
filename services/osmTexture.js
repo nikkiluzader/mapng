@@ -1723,9 +1723,10 @@ const renderFeaturesToCanvas = (
 
   // Combine in draw order: Others -> Grass -> Bare -> Water -> Beach
   // Bare terrain should sit above generic vegetation but below explicit shoreline/water overlays.
+  // (other land cover and grass together, largest first: what is mapped inside an area lands on top of it. Grass after
+  // everything else painted a park over the woods mapped in it once parks were painted as mapped, Kalniečių parkas)
   const sortedLC = [
-    ...otherFeatures,
-    ...grassFeatures,
+    ...[...otherFeatures, ...grassFeatures].sort(byArea),
     ...bareFeatures,
     ...waterFeatures,
     ...beachFeatures,
@@ -2118,7 +2119,15 @@ const GROUND_LANDUSE = new Set(['farmland', 'farmyard', 'construction', 'brownfi
 // 11 % of the mapped area; large woods and meadows, where outlines go stale, keep the satellite's help)
 export const MAPPED_SMALL_M2 = 2000;
 export const MAPPED_NARROW_M = 15;
-const isGroundStatement = (tags) => GROUND_LANDUSE.has(tags?.landuse) || NATURAL_COVER.has(tags?.landuse) || NATURAL_COVER.has(tags?.natural) || NATURAL_COVER.has(tags?.landcover);
+// Green areas: grass, whatever their size, painted as mapped. In a town park or a lawn with trees the satellite sees
+// canopy, shade, worn and dry patches and read them as bare ground or gravel: a mapped 60-node lawn came out grey and
+// Kalniečių parkas "half gravel field" (thecoachtoma, 2026-12-02; the user: the satellite only adds grain there).
+// Woods, scrub and fields keep the size rule: their outlines go stale and the picture is newer.
+const GREEN_LANDUSE = new Set(['grass', 'meadow', 'village_green', 'recreation_ground']);
+const GREEN_LEISURE = new Set(['park', 'garden', 'dog_park', 'common']);
+const GREEN_NATURAL = new Set(['grassland', 'grass']);
+export const isGreenArea = (tags = {}) => GREEN_LANDUSE.has(tags?.landuse) || GREEN_LEISURE.has(tags?.leisure) || GREEN_NATURAL.has(tags?.natural) || tags?.landcover === 'grass';
+const isGroundStatement = (tags) => isGreenArea(tags) || GROUND_LANDUSE.has(tags?.landuse) || NATURAL_COVER.has(tags?.landuse) || NATURAL_COVER.has(tags?.natural) || NATURAL_COVER.has(tags?.landcover);
 /** An area's size (m2) and mean width (twice its area over its outline, m), from its lat/lng ring. */
 export function areaShapeM(geometry) {
   if (!(geometry?.length >= 3)) return { area: 0, width: 0 };
@@ -2134,15 +2143,19 @@ export function areaShapeM(geometry) {
 }
 /**
  * Whether a mapped area is painted as mapped on the Game texture (rather than its ground classified from the satellite
- * picture): every area that says what the ground is when groundFrom is 'map'; by default only the small or narrow
- * ones (the satellite sees shade, cars and curbs on a 3 m lawn and painted it grey: thecoachtoma, 2026-12-02).
+ * picture): every area that says what the ground is when groundFrom is 'map'; by default green areas (isGreenArea)
+ * whatever their size and the rest only when small or narrow (the satellite sees shade, cars and curbs on a 3 m lawn
+ * and painted it grey: thecoachtoma, 2026-12-02).
  */
 export function groundPaintedAsMapped(f, groundFrom = 'mixed') {
   if (!isGroundStatement(f?.tags)) return false;
-  if (groundFrom === 'map') return true;
+  if (groundFrom === 'map' || isGreenArea(f.tags)) return true;
   const { area, width } = areaShapeM(f.geometry);
   return area < MAPPED_SMALL_M2 || width < MAPPED_NARROW_M;
 }
+const ringBox = (r) => { let a = Infinity; let b = Infinity; let c = -Infinity; let d = -Infinity; for (const p of r) { if (p.lat < a) a = p.lat; if (p.lng < b) b = p.lng; if (p.lat > c) c = p.lat; if (p.lng > d) d = p.lng; } return [a, b, c, d]; };
+const ringCentroid = (r) => ({ lat: r.reduce((s, p) => s + p.lat, 0) / r.length, lng: r.reduce((s, p) => s + p.lng, 0) / r.length });
+const inLatLngRing = (q, r) => { let k = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (((r[i].lat > q.lat) !== (r[j].lat > q.lat)) && (q.lng < ((r[j].lng - r[i].lng) * (q.lat - r[i].lat)) / (r[j].lat - r[i].lat) + r[i].lng)) k = !k; return k; };
 const leftToGround = (tags) => BROAD_LANDUSE.has(tags?.landuse) || BROAD_LANDUSE.has(tags?.amenity)
   || NATURAL_COVER.has(tags?.landuse) || NATURAL_COVER.has(tags?.natural) || NATURAL_COVER.has(tags?.landcover);
 
@@ -2724,10 +2737,20 @@ export const generateGameTexture = async (terrainData, options = {}) => {
   // (under mapped areas: the satellite's ground, or the map's: groundPaintedAsMapped; gameTextureBlend.js)
   const groundFrom = (options.groundFrom ?? readGameTextureGround()) === 'map' ? 'map' : 'mixed';
   const asMappedCache = new Map(); const asMappedList = [];
+  // (an area left to the satellite inside a green area painted as mapped, a wood in a park: painted as mapped too, or
+  // it showed the park's grass, not its own ground)
+  const greenRings = (terrainData.osmFeatures || []).filter((f) => f?.geometry?.length >= 3 && isGreenArea(f.tags))
+    .map((f) => ({ outer: f.geometry, holes: f.holes || [], box: ringBox(f.geometry) }));
+  let insideGreen = 0;
   const asMapped = (f) => {
     if (!f) return false;
     if (asMappedCache.has(f)) return asMappedCache.get(f);
-    const v = groundPaintedAsMapped(f, groundFrom); asMappedCache.set(f, v); if (v) asMappedList.push(f);
+    let v = groundPaintedAsMapped(f, groundFrom);
+    if (!v && isGroundStatement(f.tags) && greenRings.length && f.geometry?.length >= 3) {
+      const c = ringCentroid(f.geometry);
+      if (greenRings.some((g) => g.outer !== f.geometry && c.lat >= g.box[0] && c.lat <= g.box[2] && c.lng >= g.box[1] && c.lng <= g.box[3] && inLatLngRing(c, g.outer) && !g.holes.some((h) => inLatLngRing(c, h)))) { v = true; insideGreen++; }
+    }
+    asMappedCache.set(f, v); if (v) asMappedList.push(f);
     return v;
   };
   if (ground) {
@@ -2796,7 +2819,7 @@ export const generateGameTexture = async (terrainData, options = {}) => {
   if (satellite) {
     const left = (terrainData.osmFeatures || []).filter((f) => f?.geometry?.length >= 3 && leftToGround(f.tags) && !asMappedCache.get(f));
     const leftGround = left.filter((f) => isGroundStatement(f.tags)).length;
-    console.log(`[Game Texture] Ground under mapped areas (${groundFrom === 'map' ? 'map only' : `map for small or narrow areas, under ${MAPPED_SMALL_M2} m2 or ${MAPPED_NARROW_M} m wide`}): ${asMappedList.length} area(s) painted as mapped; ${leftGround} grass, wood or field area(s) and ${left.length - leftGround} land-use area(s) (residential, commercial and the like) left to the satellite picture.`);
+    console.log(`[Game Texture] Ground under mapped areas (${groundFrom === 'map' ? 'map only' : `map and satellite: green areas (grass, parks, gardens) and small or narrow ones, under ${MAPPED_SMALL_M2} m2 or ${MAPPED_NARROW_M} m wide, as mapped`}): ${asMappedList.length} area(s) painted as mapped (${insideGreen} of them inside a green area); ${leftGround} grass, wood or field area(s) and ${left.length - leftGround} land-use area(s) (residential, commercial and the like) left to the satellite picture.`);
   }
   // (over the sea and the shore drawn above)
   ctx.save();

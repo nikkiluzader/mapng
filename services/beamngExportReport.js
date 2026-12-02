@@ -6,6 +6,7 @@ import { spawnReportLines } from './spawnPoints.js';
 import { geoToWorldPoint } from './terrainLookup.js';
 import { BUILDING_LITE_FROM_M } from './buildingTiles.js';
 import { viewDistanceChoice } from './viewDistance.js';
+import { readGameTextureGround, readGameTextureBlend } from './gameTextureBlend.js';
 import { appendAll } from './keepInPlace.js';
 import { CURB_HEIGHTS_M } from './beamngSidewalks.js';
 import { LINING_M } from './beamngTunnels.js';
@@ -925,6 +926,9 @@ export function buildBeamNGExportReport({
     '',
     'Selected Export Options',
     `- Base texture: ${options?.baseTexture ?? 'n/a'}`,
+    // (how the Game texture painted the ground under mapped areas; it is painted at Generate, so its own log line is in
+    // the browser's console, not here: services/gameTextureBlend.js, osmTexture.js groundPaintedAsMapped)
+    ...(options?.baseTexture === 'game' ? [`- Game texture, ground under mapped areas: ${readGameTextureGround() === 'map' ? 'map only (every mapped area as mapped)' : 'map and satellite (green areas and small or narrow ones as mapped; large woods, fields and land use from the satellite picture)'}; satellite detail ${readGameTextureBlend()} %`] : []),
     `- Include buildings: ${formatBool(options?.includeBuildings)}`,
     `- Include bridges & overpasses: ${formatBool(options?.includeBridges !== false)}`,
     `- Include tunnels: ${formatBool(options?.includeTunnels !== false)}`,
