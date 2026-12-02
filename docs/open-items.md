@@ -352,7 +352,7 @@ Each was open when its section moved. Detail in the H section named.
   checked in game. Not checked: the commercial lawns in a real export (the test export has no satellite classes;
   unit test only), desktop app.
 - **thecoachtoma, mapped trees dropped (Discord 2026-12-02).** Done on dev: every natural=tree point built (his area
-  54 -> 128 of 128); report and log counts; coverage scene at (270, -266). Checked in game.
+  54 -> 128 of 128); report and log counts; coverage scene at (270, -266). Checked in game. Sweep clean 2026-12-02 (147 cells); in 0.3.10-dev.6.
 - **Crash reports, the latest 20 read 2026-12-01 (27 Nov to 1 Dec; copies in `scratch/crash/`).** Already handled:
   MR-6YXDBM, KFYN7E, 8HP2RY, EVAS7R, 5JTN9C (listed above). The rest:
   - **MR-HJ3MPX, RYBVAC, V82NW6 (one computer, 0.3.9, Windows build 26300, 16384 at 4 m): "spawn EPERM".** Windows
