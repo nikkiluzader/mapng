@@ -756,10 +756,10 @@
     "viewDistance": "Distanza visiva",
     "gameTextureBlendShort": "Quanto dell'immagine satellitare prende la texture di gioco.",
     "gameTextureGround": "Terreno sotto le aree mappate",
-    "gameTextureGround_mixed": "Mappa e satellite",
-    "gameTextureGround_map": "Solo mappa",
+    "gameTextureGround_mixed": "OSM e satellite",
+    "gameTextureGround_map": "Solo OSM",
     "gameTextureGroundShort": "Da dove vengono prati, boschi e campi.",
-    "gameTextureGroundHint": "Mappa e satellite: prati, parchi, giardini e altre aree verdi, e ogni area mappata piccola o stretta, vengono dipinti come mappati; boschi e campi grandi prendono il terreno dall'immagine satellitare, spesso più recente dei loro contorni. Solo mappa: ogni area mappata viene dipinta come mappata e il satellite riempie solo il terreno dove non c'è nulla di mappato. Ideale se mappi un'area a mano."
+    "gameTextureGroundHint": "OSM e satellite: prati, parchi, giardini e altre aree verdi, e ogni area mappata piccola o stretta, vengono dipinti come mappati; boschi e campi grandi prendono il terreno dall'immagine satellitare, spesso più recente dei loro contorni. Solo OSM: ogni area mappata viene dipinta come mappata e il satellite riempie solo il terreno dove non c'è nulla di mappato. Ideale se mappi un'area a mano."
   },
   "controlPanel": {
     "resolutionOutputSize": "Risoluzione (dimensione output)",

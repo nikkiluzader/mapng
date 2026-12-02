@@ -756,10 +756,10 @@
     "viewDistance": "Distance d'affichage",
     "gameTextureBlendShort": "La part de l'image satellite que prend la texture du jeu.",
     "gameTextureGround": "Sol sous les zones cartographiées",
-    "gameTextureGround_mixed": "Carte et satellite",
-    "gameTextureGround_map": "Carte seule",
+    "gameTextureGround_mixed": "OSM et satellite",
+    "gameTextureGround_map": "OSM seul",
     "gameTextureGroundShort": "D'où viennent les pelouses, les bois et les champs.",
-    "gameTextureGroundHint": "Carte et satellite : les pelouses, parcs, jardins et autres espaces verts, ainsi que toute zone cartographiée petite ou étroite, sont peints comme cartographiés ; les grands bois et champs prennent le sol de l'image satellite, souvent plus récente que leurs contours. Carte seule : chaque zone cartographiée est peinte comme cartographiée, et le satellite ne remplit que le sol où rien n'est cartographié. Idéal si vous cartographiez une zone à la main."
+    "gameTextureGroundHint": "OSM et satellite : les pelouses, parcs, jardins et autres espaces verts, ainsi que toute zone cartographiée petite ou étroite, sont peints comme cartographiés ; les grands bois et champs prennent le sol de l'image satellite, souvent plus récente que leurs contours. OSM seul : chaque zone cartographiée est peinte comme cartographiée, et le satellite ne remplit que le sol où rien n'est cartographié. Idéal si vous cartographiez une zone à la main."
   },
   "controlPanel": {
     "resolutionOutputSize": "Résolution (taille de sortie)",

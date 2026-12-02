@@ -761,10 +761,10 @@
     "viewDistance": "View distance",
     "gameTextureBlendShort": "How much of the satellite picture the Game texture takes.",
     "gameTextureGround": "Ground under mapped areas",
-    "gameTextureGround_mixed": "Map and satellite",
-    "gameTextureGround_map": "Map only",
+    "gameTextureGround_mixed": "OSM and satellite",
+    "gameTextureGround_map": "OSM only",
     "gameTextureGroundShort": "Where the grass, woods and fields come from.",
-    "gameTextureGroundHint": "Map and satellite: grass, parks, gardens and other green areas, and any small or narrow mapped area, are painted as mapped; large woods and fields take the satellite picture's ground, as it is often newer than their outlines. Map only: every mapped area is painted as mapped, and the satellite fills only ground nothing is mapped on. Best when you map an area by hand."
+    "gameTextureGroundHint": "OSM and satellite: grass, parks, gardens and other green areas, and any small or narrow mapped area, are painted as mapped; large woods and fields take the satellite picture's ground, as it is often newer than their outlines. OSM only: every mapped area is painted as mapped, and the satellite fills only ground nothing is mapped on. Best when you map an area by hand."
   },
   "controlPanel": {
     "resolutionOutputSize": "Resolution (output size)",

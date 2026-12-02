@@ -756,10 +756,10 @@
     "viewDistance": "Sichtweite",
     "gameTextureBlendShort": "Wie viel vom Satellitenbild die Spieltextur übernimmt.",
     "gameTextureGround": "Boden unter kartierten Flächen",
-    "gameTextureGround_mixed": "Karte und Satellit",
-    "gameTextureGround_map": "Nur Karte",
+    "gameTextureGround_mixed": "OSM und Satellit",
+    "gameTextureGround_map": "Nur OSM",
     "gameTextureGroundShort": "Woher Rasen, Wald und Felder kommen.",
-    "gameTextureGroundHint": "Karte und Satellit: Rasen, Parks, Gärten und andere Grünflächen sowie jede kleine oder schmale kartierte Fläche werden wie kartiert gemalt; große Wälder und Felder nehmen den Boden aus dem Satellitenbild, das oft neuer ist als ihre Umrisse. Nur Karte: Jede kartierte Fläche wird wie kartiert gemalt, der Satellit füllt nur Boden, auf dem nichts kartiert ist. Am besten, wenn Sie ein Gebiet selbst kartieren."
+    "gameTextureGroundHint": "OSM und Satellit: Rasen, Parks, Gärten und andere Grünflächen sowie jede kleine oder schmale kartierte Fläche werden wie kartiert gemalt; große Wälder und Felder nehmen den Boden aus dem Satellitenbild, das oft neuer ist als ihre Umrisse. Nur OSM: Jede kartierte Fläche wird wie kartiert gemalt, der Satellit füllt nur Boden, auf dem nichts kartiert ist. Am besten, wenn Sie ein Gebiet selbst kartieren."
   },
   "controlPanel": {
     "resolutionOutputSize": "Auflösung (Ausgabegröße)",

@@ -2819,7 +2819,7 @@ export const generateGameTexture = async (terrainData, options = {}) => {
   if (satellite) {
     const left = (terrainData.osmFeatures || []).filter((f) => f?.geometry?.length >= 3 && leftToGround(f.tags) && !asMappedCache.get(f));
     const leftGround = left.filter((f) => isGroundStatement(f.tags)).length;
-    console.log(`[Game Texture] Ground under mapped areas (${groundFrom === 'map' ? 'map only' : `map and satellite: green areas (grass, parks, gardens) and small or narrow ones, under ${MAPPED_SMALL_M2} m2 or ${MAPPED_NARROW_M} m wide, as mapped`}): ${asMappedList.length} area(s) painted as mapped (${insideGreen} of them inside a green area); ${leftGround} grass, wood or field area(s) and ${left.length - leftGround} land-use area(s) (residential, commercial and the like) left to the satellite picture.`);
+    console.log(`[Game Texture] Ground under mapped areas (${groundFrom === 'map' ? 'OSM only' : `OSM and satellite: green areas (grass, parks, gardens) and small or narrow ones, under ${MAPPED_SMALL_M2} m2 or ${MAPPED_NARROW_M} m wide, as mapped`}): ${asMappedList.length} area(s) painted as mapped (${insideGreen} of them inside a green area); ${leftGround} grass, wood or field area(s) and ${left.length - leftGround} land-use area(s) (residential, commercial and the like) left to the satellite picture.`);
   }
   // (over the sea and the shore drawn above)
   ctx.save();
