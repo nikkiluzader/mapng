@@ -230,3 +230,15 @@ affected: checked by exporting the same place north-up and turned and fitting on
 - **Recognise it:** the missing stretch is one whole tile; that tile's `.dae` has a node whose name ends in digits beside nodes that do not (`plazas_PavingStones037` beside `sidewalks_a`).
 - **Cause:** the game reads a number at the end of a mesh's name as its detail level (the size on screen from which that mesh is drawn). A mesh named after a texture set's id made itself a second detail level of the tile's shape, and the other meshes were then drawn only at the other level.
 - **Fix:** mesh names never end in a digit: `services/plazas.js` names a pack-paved square `plazas_pack_<id>_set`, and `shapeMeshName` in `services/beamngModelFiles.js` guards every mesh the tile writer names. Test in `tests/groundTexturePack.test.mjs`. When naming a mesh after data (an id, a count), end the name with a letter.
+
+## Two test levels with the same name: the second shows the first one's meshes
+
+**Seen:** 2026-12-02, comparing Round paved area outlines off and on (two desktop exports of the same place, both
+named `dainava`). The "on" level showed the "off" paving, corner for corner; the level's own files were rounded.
+
+**Cause:** the game compiles each level mesh (.dae) to `temp/levels/<level>/.../<mesh>.cdae` and reuses the
+compiled copy while it is newer than the .dae inside the zip. Export both levels first, load the first, and its
+compiled meshes are newer than the second zip's: the second level loads the first one's shapes.
+
+**Fix:** before loading a second level of the same name, delete that level's folder under `temp/levels/` (a literal
+path), or give each export its own level name.
