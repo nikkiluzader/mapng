@@ -331,6 +331,12 @@ export const UNDERWATER_KEEP = 30;
 
 export const UNDERWATER_ROAD_M = 25;
 
+// Trees OSM maps one by one (natural=tree points): always built where they are mapped, on a sidewalk, by a kerb, under
+// a deck or on a court ("if they are marked in osm just build them collisions be damned": thecoachtoma, 2026-12-02;
+// the user agreed). Their placements are marked here; the clearance pass (beamngStageObjects.js) and the caps leave
+// them. Only a chunk's edge and a shaped level's footprint (no ground there) still take them out.
+export const MAPPED_TREE_PLACEMENTS = new WeakSet();
+
 export async function buildForestPlacements(terrainData, squareSize, { includeTrees, includeRocks, treeMix = null, water = null, forestDensity = 'normal', treeKindsOff = [], treeSwaps = [], treeModelsOff = [] }, biome, tick = async () => {}) {
   // (Fine-tuning's tree choices: kinds left out are drawn again as the others, a kind swapped is the other, single models left out)
   const kindsOff = new Set(sanitizeTreeKindsOff(treeKindsOff));
@@ -428,8 +434,17 @@ export async function buildForestPlacements(terrainData, squareSize, { includeTr
   // tidal marsh, lidar under the sea plane: 119,531 ferns and bushes under
   // the water). A tree OSM maps by itself always stands.
   const underwater = { dropped: 0, kept: 0 };
+  const mappedTrees = { placed: 0, noModel: 0, onOpenGround: 0 };
   const pushPlacement = (placement, { priority = false, mapped = false } = {}) => {
-    if (!getManagedForestTemplate(biome, placement.type)) return;
+    if (!getManagedForestTemplate(biome, placement.type)) { if (mapped) mappedTrees.noModel++; return; }
+    if (mapped) {
+      // (past every cap, first in its model's list: never cut for a scattered tree)
+      if (!(Math.abs(placement.pos[0]) < forestHalf && Math.abs(placement.pos[1]) < forestHalf)) return;
+      if (!priorityPlacementsByType.has(placement.type)) priorityPlacementsByType.set(placement.type, []);
+      priorityPlacementsByType.get(placement.type).push(placement);
+      MAPPED_TREE_PLACEMENTS.add(placement); mappedTrees.placed++; placed++;
+      return;
+    }
     if (!mapped && water?.underWater?.(placement.pos[0], placement.pos[1], placement.pos[2])) {
       const nearRoad = water.nearRoad?.(placement.pos[0], placement.pos[1]);
       if (!nearRoad || seededRandom(hashString(`uw:${Math.round(placement.pos[0] * 10)}:${Math.round(placement.pos[1] * 10)}`)) >= 1 / UNDERWATER_KEEP) { underwater.dropped++; return; }
@@ -549,7 +564,9 @@ export async function buildForestPlacements(terrainData, squareSize, { includeTr
           // not in a pool, on a court or a field (a copy scattered round a
           // mapped tree landed on a basketball slab); the copies not in a
           // building either (the mapped tree itself may stand by a wall)
-          if (i > 0 ? inBuildingOrWater(placement.pos[0], placement.pos[1]) : inOpenOrWater(placement.pos[0], placement.pos[1])) continue;
+          // (the mapped tree itself always stands: MAPPED_TREE_PLACEMENTS)
+          if (i > 0 && inBuildingOrWater(placement.pos[0], placement.pos[1])) continue;
+          if (i === 0 && inOpenOrWater(placement.pos[0], placement.pos[1])) mappedTrees.onOpenGround++;
           placement.scale = roundTo(choice.scale, 6);
           pushPlacement(placement, { priority: isTreeRow, mapped: i === 0 });
         }
@@ -789,13 +806,18 @@ export async function buildForestPlacements(terrainData, squareSize, { includeTr
   for (const type of allTypes) {
     const priority = priorityPlacementsByType.get(type) || [];
     const regular = regularPlacementsByType.get(type) || [];
-    const merged = [...priority, ...regular].slice(0, exportState.caps.forestPerType);
+    // (the mapped trees all kept; the cap shared by the rest)
+    const own = priority.filter((p) => MAPPED_TREE_PLACEMENTS.has(p));
+    const rest = [...priority.filter((p) => !MAPPED_TREE_PLACEMENTS.has(p)), ...regular].slice(0, Math.max(0, exportState.caps.forestPerType - own.length));
+    const merged = [...own, ...rest];
     if (merged.length > 0) placementsByType.set(type, merged);
   }
 
   // (for the report: what the land cover left out)
   if (landCover) placementsByType.landCover = landCover;
   if (underwater.dropped || underwater.kept) placementsByType.underwater = underwater;
+  placementsByType.mappedTrees = mappedTrees;
+  console.log(`[BeamNG Export Service] Mapped trees (natural=tree points): ${mappedTrees.placed} built where they are mapped${mappedTrees.onOpenGround ? ` (${mappedTrees.onOpenGround} on a court, pitch or pool, kept: mapped trees always stand)` : ''}${mappedTrees.noModel ? `; ${mappedTrees.noModel} with no model in this biome` : ''}.`);
   return placementsByType;
 }
 

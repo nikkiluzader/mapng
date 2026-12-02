@@ -62,7 +62,7 @@ import {
   gateWaysOf, buildCloudObjects, buildNativeBarrierObjects, buildBarrierFolderItems,
 } from './beamngBarriers.js';
 import {
-  UNDERWATER_ROAD_M, buildClearanceIndex, buildForestPlacements, VEGETATION_CLEAR_LOW_M, VEGETATION_CLEAR_TREE_M,
+  UNDERWATER_ROAD_M, buildClearanceIndex, buildForestPlacements, MAPPED_TREE_PLACEMENTS, VEGETATION_CLEAR_LOW_M, VEGETATION_CLEAR_TREE_M,
   serializeForestFiles, buildGroundCoverObjects, cloneManagedItemData,
 } from './beamngVegetation.js';
 import { generatePowerWireDAEs, generateSidewalkTileDAEs, settleSigns } from './beamngModelFiles.js';
@@ -936,7 +936,7 @@ export async function exportVegetation(ex) {
       streetFurnitureObjects.substations = { yards, pieces };
     }
   }
-  let vegetationCleared = 0;
+  let vegetationCleared = 0; const mappedStanding = { road: 0, deck: 0 };
   for (const [type, list] of forestPlacements) {
     const margin = (treeItemHeight(type) ?? 10) < 4 ? VEGETATION_CLEAR_LOW_M : VEGETATION_CLEAR_TREE_M;
     // (a tree's own height under a deck: a 20 m tree under a 15 m deck grew
@@ -946,6 +946,13 @@ export async function exportVegetation(ex) {
     for (let i = 0; i < list.length; i++) {
       if ((i & 4095) === 0) await tick();
       const { pos: [x, y, z] } = list[i];
+      // (a tree OSM maps by itself stands where it is mapped, on a sidewalk, by a kerb or under a deck: beamngVegetation.js
+      // MAPPED_TREE_PLACEMENTS; only where there is no ground, bgAtWorld, it goes)
+      if (MAPPED_TREE_PLACEMENTS.has(list[i])) {
+        if (bgAtWorld(x, y)) continue;
+        if (clearOf(x, y, margin)) mappedStanding.road++; else if (underDeck(x, y, z, z + reach)) mappedStanding.deck++;
+        kept.push(list[i]); continue;
+      }
       if (!clearOf(x, y, margin) && !underDeck(x, y, z, z + reach) && !bgAtWorld(x, y)) kept.push(list[i]);
     }
     vegetationCleared += list.length - kept.length;
@@ -953,6 +960,8 @@ export async function exportVegetation(ex) {
     else forestPlacements.delete(type);
   }
   if (vegetationCleared) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Vegetation: ${vegetationCleared} placement(s) kept off roads, sidewalks and bridges.`);
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Mapped trees left where they are mapped though an unmapped tree would go: ${mappedStanding.road} on or by a road, sidewalk or railway, ${mappedStanding.deck} under a bridge deck.`);
+  forestPlacements.mappedStanding = mappedStanding;
   // Hydrants and bins (mapped + generated) as Forest items: instanced and
   // cheap, and their orientation does not matter.
   const propHalf = (ex.terrainData.width * squareSize) / 2;

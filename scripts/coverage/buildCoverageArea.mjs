@@ -360,6 +360,21 @@ export function buildCoverage(regionKey) {
       placed.push({ what: 'rounded paved areas (a 9-point round square, grass against it, a footway joining, a right-angled footway area)', kind: 'scene', at: [Math.round(cx), Math.round(cy)], plot: [Math.round(cx), Math.round(cy)], rule: 'areaCurves' });
     } else console.warn('coverage: no plot left for the rounded paved areas');
   }
+  // Trees mapped one by one where an unmapped tree would be left out (beamngVegetation.js MAPPED_TREE_PLACEMENTS; added
+  // 2026-12-02 after thecoachtoma: "if they are marked in osm just build them collisions be damned"): one in the plot
+  // street's sidewalk, one at its kerb, one on a mapped pitch. All three stand in the level.
+  {
+    const i = wanted.length + 2;
+    if (i < cols * rows) {
+      const x0 = PLOT_X0 + (i % cols) * PW; const y0 = PLOT_Y0 + Math.floor(i / cols) * PLOT;
+      const cx = x0 + PW / 2; const cy = y0 + PLOT / 2 + 4;
+      node(cx - 12, y0 + 6.5, { natural: 'tree', name: 'cov mapped tree in the sidewalk' });
+      node(cx, y0 + 4.2, { natural: 'tree', name: 'cov mapped tree at the kerb' });
+      area(cx + 10, cy + 6, 16, 12, { leisure: 'pitch', sport: 'basketball', surface: 'asphalt', name: 'cov pitch with a mapped tree' });
+      node(cx + 10, cy + 6, { natural: 'tree', name: 'cov mapped tree on the pitch' });
+      placed.push({ what: 'mapped trees where unmapped ones are left out (in the sidewalk, at the kerb, on a pitch)', kind: 'scene', at: [Math.round(cx), Math.round(cy)], plot: [Math.round(cx), Math.round(cy)], rule: 'mappedTrees' });
+    } else console.warn('coverage: no plot left for the mapped trees');
+  }
   return { region: regionKey, label: R.label, center: { lat: R.lat, lng: R.lng }, bounds, elements, placed };
 }
 

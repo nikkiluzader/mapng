@@ -977,6 +977,8 @@ export function buildBeamNGExportReport({
     `- Forest placement groups: ${forestPlacements.size}`,
     `- Forest placement files: ${forestFiles.length}`,
     `- Forest placements total: ${forestPlacementCount}`,
+    // (trees OSM maps one by one: always built, beamngVegetation.js MAPPED_TREE_PLACEMENTS)
+    ...(forestPlacements?.mappedTrees ? [`- Mapped trees (natural=tree points): ${forestPlacements.mappedTrees.placed} built where they are mapped${forestPlacements.mappedStanding ? `, ${forestPlacements.mappedStanding.road} of them on or by a road, sidewalk or railway and ${forestPlacements.mappedStanding.deck} under a bridge deck, where an unmapped tree would be left out` : ''}${forestPlacements.mappedTrees.onOpenGround ? `; ${forestPlacements.mappedTrees.onOpenGround} on a court, pitch or pool` : ''}${forestPlacements.mappedTrees.noModel ? `; ${forestPlacements.mappedTrees.noModel} with no model in this biome` : ''}`] : []),
     ...(forestPlacements?.underwater ? [`- Left out under water (below the sea plane or a lake's surface): ${forestPlacements.underwater.dropped} trees, bushes and plants; ${forestPlacements.underwater.kept} kept, within ${UNDERWATER_ROAD_M} m of a road (one in ${UNDERWATER_KEEP})`] : []),
     ...(forestPlacements?.landCover ? [forestPlacements.landCover.used
       ? `- Left out by land cover (${forestPlacements.landCover.attribution}): ${forestPlacements.landCover.dropped.wood} trees (of mapped woods, or seen as canopy in the imagery) where it sees no tree cover, ${forestPlacements.landCover.dropped.bush} bushes on rock, snow or water, ${forestPlacements.landCover.dropped.scatter} scattered trees on bare ground`
