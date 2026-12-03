@@ -286,3 +286,24 @@ test('a crossing with its own lights, mapped with no traffic_signals node, gets 
   ]), SQ);
   assert.equal(nearJunction.instances.length, 0);
 });
+
+test('signal poles stand off the roads as built and one a corner (Cordova and King Street, St. Augustine, 2026-12-03)', () => {
+  // the junction's paved surface is wider than the tags say (turn lanes, a junction fill): 9 m from each centreline
+  const features = [...crossroads({ highway: 'primary', lanes: '4', oneway: 'no' }, { highway: 'primary', lanes: '2' }), node('tl', { highway: 'traffic_signals' }, J, J)];
+  const td = makeTerrainData(features, { roadRules: { countryCode: 'US' } });
+  const loose = buildBeamNGSignalExportBundle(td, SQ);
+  const built = 9;
+  const onBuilt = (x, y) => Math.min(Math.abs(x), Math.abs(y)) < built;
+  const { props } = buildBeamNGSignalExportBundle(td, SQ, { isOnRoad: onBuilt });
+  const poles = props.filter((p) => p.kind === 'signal_mast' || p.kind === 'signal_pole');
+  for (const p of poles) assert.ok(!onBuilt(p.position[0], p.position[1]), `pole at ${p.position[0].toFixed(1)}, ${p.position[1].toFixed(1)} on a built road`);
+  for (let i = 0; i < poles.length; i++) for (let j = i + 1; j < poles.length; j++) {
+    const d = Math.hypot(poles[i].position[0] - poles[j].position[0], poles[i].position[1] - poles[j].position[1]);
+    assert.ok(d >= 5.9, `two poles ${d.toFixed(1)} m apart`);
+  }
+  // no approach loses its signal for it: as many heads as from the tags' widths alone
+  const heads = (ps) => new Set(ps.filter((p) => p.kind === 'signal_head').map((p) => p.signalInstance)).size;
+  assert.equal(heads(props), heads(loose.props));
+  // without the built roads given, as before
+  assert.ok(loose.props.some((p) => (p.kind === 'signal_mast' || p.kind === 'signal_pole') && onBuilt(p.position[0], p.position[1])), 'the tags alone leave a pole on the wide surface (what this guards)');
+});

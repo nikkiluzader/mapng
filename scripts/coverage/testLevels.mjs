@@ -264,6 +264,19 @@ function roads(regionKey) {
     way(run(500, y - 200, 500, y + 100, 20).map(([x, yy]) => [x, yy, yy === y ? { railway: 'level_crossing' } : undefined]), { railway: 'rail', name: 'Crossing line' });
     label('level crossing', 500, y, [40, 0]);
   }
+  // 6b. a wide signalled junction mapped the way downtown streets often are (Cordova and King Street, St. Augustine;
+  // thecoachtoma and the user, Discord 2026-12-03: mast poles in the junction, arms crossing): a two-way primary meeting
+  // a one-way one, a skewed two-lane street across, a signal node on the junction and on three approaches, and a
+  // signalled crosswalk just past it. Each corner should have one pole, off the asphalt.
+  {
+    const cx = 300; const cy = -330;
+    way([[230, cy], [250, cy], [270, cy], [290, cy, { highway: 'traffic_signals' }], [cx, cy, { highway: 'traffic_signals' }]], { highway: 'primary', lanes: '2', name: 'Wide signals west (two-way)' });
+    way([[cx, cy], [315, cy], [330, cy], [350, cy], [370, cy]], { highway: 'primary', lanes: '2', oneway: 'yes', name: 'Wide signals east (one-way)' });
+    way([[285, -400], [290, -377], [295, -353], [297.5, -341.5, { highway: 'traffic_signals' }], [cx, cy], [302.5, -318.5, { highway: 'traffic_signals' }], [306, -300], [312, -260]], { highway: 'residential', lanes: '2', name: 'Wide signals cross (skewed)' });
+    way([[315, cy - 12], [315, cy], [315, cy + 12]], { highway: 'footway', footway: 'crossing', crossing: 'traffic_signals' });
+    node(315, cy, { highway: 'crossing', crossing: 'traffic_signals' });
+    label('wide signalled junction, signals mapped on each approach', cx, cy, [60, 0]);
+  }
   // 7. curves (y = -400): radii 30, 60, 120, 250 m as half circles off a straight
   {
     let x = -900; const y = -500;

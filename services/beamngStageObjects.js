@@ -112,7 +112,10 @@ export async function exportStreetProps(ex) {
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Street props: ${streetProps.hydrants.length} hydrants, ${streetProps.bins.length} bins, ${streetProps.benches.length} benches, ${streetProps.poles.length} poles, ${streetProps.wires.length} wires in ${powerWireDaes.length} tile(s).`);
 
   let { signalData, controllerDefinitions: signalControllerDefinitions, props: signalProps = [] } =
-    buildBeamNGSignalExportBundle(exportTerrainData, squareSize); ex.signalData = signalData;
+    buildBeamNGSignalExportBundle(exportTerrainData, squareSize, {
+      // (signal poles off every road as built: the carriageways as drawn, junction surfaces and turn lanes included)
+      isOnRoad: (() => { const index = buildCarriagewayIndex(groundCarriageways); return (x, y) => isOnOtherCarriageway(index, x, y, 0.6, () => false); })(),
+    }); ex.signalData = signalData;
 
   // Speed bumps, humps, tables and cushions from OSM traffic_calming, all
   // stock assets (services/trafficCalming.js), with chevron paint and a

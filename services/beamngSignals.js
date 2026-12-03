@@ -964,9 +964,16 @@ const POLE_KERB_GAP_M = 1.2;
 const POLE_CLEARANCE_M = 0.6;
 const POLE_SHIFT_STEP_M = 0.5;
 const POLE_SHIFT_MAX_M = 4;
+const POLE_SHIFT_BUILT_MAX_M = 8;   // (off the built roads: a junction's paved corner can reach further than the tags say)
 const POLE_BACK_STEP_M = 2;     // no clear spot beside the stop line: looked for this much further back each time
 const POLE_BACK_MAX_M = 10;     // ... up to this far back along the approach
 const FAR_SIDE_REACH_M = 2.5;
+// One pole a corner: a pole is not put within this of another of the junction's (Cordova and King Street, St.
+// Augustine: eight poles where the real corner has four, mast arms crossing; thecoachtoma, Discord 2026-12-03). A
+// second head with no spot of its own is hung on the nearest pole within POLE_SHARE_M instead.
+const POLE_SPACING_M = 6;
+const POLE_SHARE_M = 9;
+const ARM_CLEAR_M = 3;   // (two arms side by side over the same lanes, 1.5 m apart, read as the same tangle as crossed ones)
 const MAST_MAX_HEADS = 3;
 // North America hangs signals on the far side of the junction; elsewhere
 // they stand at the stop line.
@@ -1032,7 +1039,7 @@ export function makeRoadClearance(roadFeatures, projector) {
  * Posts + linked heads for traffic-light approaches (signs: roadSigns.js).
  * Returns world-space props: { kind, position, yaw, signalInstance }.
  */
-function buildSignalProps({ placements = [], projector, roadFeatures = [] }, terrainData, squareSize) {
+function buildSignalProps({ placements = [], projector, roadFeatures = [] }, terrainData, squareSize, { isOnRoad = null } = {}) {
   if (!placements.length || !projector) return [];
   const isClear = makeRoadClearance(roadFeatures, projector);
   const leftHandTraffic = !!terrainData?.roadRules?.leftHandTraffic;
@@ -1044,12 +1051,43 @@ function buildSignalProps({ placements = [], projector, roadFeatures = [] }, ter
   };
   // (sideways off the kerb first; then, still none, a few metres back along the approach and sideways again: at a
   // junction's corner the sideways search ends in the crossing road, where a real pole stands back from the corner)
-  const findClearSpot = (x, y, sideX, sideY, backX = 0, backY = 0) => {
+  // (clear of every road as the level builds it, when the export says where they are: the tags' widths alone left
+  // poles on wide junctions' asphalt, turn lanes and junction surfaces wider than the tags; and clear of the poles
+  // already placed, so a corner has one)
+  const poles = [];   // [x, y] projector space
+  const clearOfBuiltRoads = (px, py) => { if (!isOnRoad) return true; const w = toWorld(px, py); return !isOnRoad(w[0], w[1]); };
+  const clearOfPoles = (px, py) => !poles.some((q) => fastHypot(q[0] - px, q[1] - py) < POLE_SPACING_M);
+  // (mast arms: one never reaches across another, nor over another pole: two masts facing each other over the same
+  // lanes was the tangle in the screenshot)
+  const arms = [];   // [[x0, y0], [x1, y1]]
+  const segDist = (a, b, c, d) => {
+    const pd = (p, q, r) => { const dx = r[0] - q[0]; const dy = r[1] - q[1]; const L = dx * dx + dy * dy || 1; const t = Math.max(0, Math.min(1, ((p[0] - q[0]) * dx + (p[1] - q[1]) * dy) / L)); return fastHypot(q[0] + t * dx - p[0], q[1] + t * dy - p[1]); };
+    const cross = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+    if (cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0) return 0;
+    return Math.min(pd(a, c, d), pd(b, c, d), pd(c, a, b), pd(d, a, b));
+  };
+  const armClear = (px, py, armDir) => {
+    if (!armDir) return true;
+    const a = [px, py]; const b = [px + armDir[0] * SIGNAL_MAST.armTo, py + armDir[1] * SIGNAL_MAST.armTo];
+    return !arms.some(([c, d]) => segDist(a, b, c, d) < ARM_CLEAR_M) && !poles.some((q) => segDist(a, b, q, q) < ARM_CLEAR_M && fastHypot(q[0] - px, q[1] - py) > 0.01);
+  };
+  let movedOffBuiltRoads = 0; let shared = 0; let postsForMasts = 0;
+  // (strict: off the built roads too, looked for further out, as a junction's paved corner can be wide; loose: the
+  // tags' widths alone, as before, so an approach keeps its signal where the strict search finds nothing)
+  let keptOnBuiltRoad = 0;
+  const findClearSpot = (x, y, sideX, sideY, backX = 0, backY = 0, armDir = null) => (
+    searchSpot(x, y, sideX, sideY, backX, backY, POLE_SHIFT_BUILT_MAX_M, true, armDir)
+  );
+  const findLooseSpot = (x, y, sideX, sideY, backX = 0, backY = 0, armDir = null) => searchSpot(x, y, sideX, sideY, backX, backY, POLE_SHIFT_BUILT_MAX_M, false, armDir);
+  const searchSpot = (x, y, sideX, sideY, backX, backY, maxShift, strict, armDir) => {
     for (let back = 0; back <= POLE_BACK_MAX_M; back += POLE_BACK_STEP_M) {
-      for (let shift = 0; shift <= POLE_SHIFT_MAX_M; shift += POLE_SHIFT_STEP_M) {
+      for (let shift = 0; shift <= maxShift; shift += POLE_SHIFT_STEP_M) {
         const px = x + sideX * shift + backX * back;
         const py = y + sideY * shift + backY * back;
-        if (isClear(px, py)) return [px, py];
+        if (isClear(px, py) && clearOfPoles(px, py) && armClear(px, py, armDir)) {
+          if (!strict || clearOfBuiltRoads(px, py)) return [px, py];
+          movedOffBuiltRoads++;
+        }
       }
       if (!backX && !backY) break;
     }
@@ -1092,12 +1130,36 @@ function buildSignalProps({ placements = [], projector, roadFeatures = [] }, ter
     }
     for (const side of sides) {
       const off = a.halfWidth + POLE_KERB_GAP_M;
-      const spot = findClearSpot(baseX + side[0] * off, baseY + side[1] * off, side[0], side[1], -d[0], -d[1]);
+      let isMast = farSide && !leftHandTraffic && side === kerb;
+      let spot = findClearSpot(baseX + side[0] * off, baseY + side[1] * off, side[0], side[1], -d[0], -d[1], isMast ? [-d[1], d[0]] : null);
+      // (the approach's own signal is never lost for want of a spot off the built road: as before, then)
+      // (a mast whose arm would cross another's, or stand over its pole: its heads on the nearest pole of the corner,
+      // as real corners mount a second approach's signal on the pole already there)
+      const want = [baseX + side[0] * off, baseY + side[1] * off];
+      const nearestPole = () => poles.map((q) => [q, fastHypot(q[0] - want[0], q[1] - want[1])]).filter(([, dist]) => dist <= POLE_SHARE_M).sort((p1, p2) => p1[1] - p2[1])[0]?.[0] || null;
+      if (!spot && isMast) {
+        const host = nearestPole();
+        if (host) {
+          shared++;
+          props.push({ kind: 'signal_head', position: toWorld(host[0] - d[0] * HEAD_FORWARD_M, host[1] - d[1] * HEAD_FORWARD_M, HEAD_HEIGHT_M), yaw: faceTraffic, signalInstance: placement.instanceName });
+          continue;
+        }
+      }
+      if (!spot && side === kerb) { spot = findLooseSpot(want[0], want[1], side[0], side[1], -d[0], -d[1], isMast ? [-d[1], d[0]] : null); if (spot) keptOnBuiltRoad++; }
+      // (still none for a mast: a plain post with its head, no arm to cross another's; the approach keeps its signal)
+      if (!spot && isMast) { spot = findLooseSpot(want[0], want[1], side[0], side[1], -d[0], -d[1], null); if (spot) { keptOnBuiltRoad++; isMast = false; postsForMasts++; } }
       if (!spot) {
-        dropped++;
+        // (the second head, on the nearest pole of the junction when one is near: as real corners carry both)
+        const host = side !== kerb ? nearestPole() : null;
+        if (host) {
+          shared++;
+          props.push({ kind: 'signal_head', position: toWorld(host[0] - d[0] * HEAD_FORWARD_M, host[1] - d[1] * HEAD_FORWARD_M, HEAD_HEIGHT_M), yaw: faceTraffic, signalInstance: placement.instanceName });
+        } else dropped++;
         continue;
       }
-      if (farSide && !leftHandTraffic && side === kerb) {
+      poles.push(spot);
+      if (isMast) arms.push([spot, [spot[0] - d[1] * SIGNAL_MAST.armTo, spot[1] + d[0] * SIGNAL_MAST.armTo]]);
+      if (isMast) {
         // North America: a mast arm over the approach's lanes, a head above
         // each (one way: the whole carriageway; else the right half), and a
         // street light on top.
@@ -1130,17 +1192,17 @@ function buildSignalProps({ placements = [], projector, roadFeatures = [] }, ter
     }
   }
   if (props.length || dropped) {
-    console.log(`[BeamNG Signals] ${props.filter((p) => p.kind === 'signal_head').length} signal heads, ${dropped} placements dropped (no clear spot off the road).`);
+    console.log(`[BeamNG Signals] ${props.filter((p) => p.kind === 'signal_head').length} signal heads on ${poles.length} pole(s); ${shared} approach(es) whose heads hang on a pole already at the corner (a second head, or a mast whose arm would cross another's) (one pole a corner, ${POLE_SPACING_M} m apart at least); ${movedOffBuiltRoads} spot(s) passed over because a built carriageway covers them${isOnRoad ? '' : ' (no built carriageways given: the tags\' widths only)'}; ${keptOnBuiltRoad} pole(s) left by the tags' widths alone (no spot off the built road within ${POLE_SHIFT_BUILT_MAX_M} m: the approach keeps its signal); ${postsForMasts} plain post(s) where no mast arm fits; ${dropped} placements dropped (no clear spot off the road).`);
   }
   return props;
 }
 
-export function buildBeamNGSignalExportBundle(terrainData, squareSize) {
+export function buildBeamNGSignalExportBundle(terrainData, squareSize, { isOnRoad = null } = {}) {
   const artifacts = buildSignalArtifacts(terrainData, squareSize);
   return {
     signalData: artifacts.signalData,
     controllerDefinitions: artifacts.controllerDefinitions,
-    props: buildSignalProps(artifacts, terrainData, squareSize),
+    props: buildSignalProps(artifacts, terrainData, squareSize, { isOnRoad }),
   };
 }
 
