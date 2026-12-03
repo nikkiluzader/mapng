@@ -117,12 +117,6 @@ const terrainData = {
   coarseElevation: !fine && !raw,
   landCover,
 };
-// (traffic lights seen in street photos, where the area has them cached: scripts/sweep/fetchMapillarySignals.mjs;
-// SIGNALPHOTOS=off leaves them out)
-{
-  const f = path.join(dir, 'mapillary_signals.json');
-  if (process.env.SIGNALPHOTOS !== 'off' && fs.existsSync(f)) terrainData.signalDetections = JSON.parse(fs.readFileSync(f, 'utf8'));
-}
 
 // the base texture: the app's Game Texture (the recommended one users get),
 // painted in Node by the app's own generateGameTexture (gametexnode.mjs, a

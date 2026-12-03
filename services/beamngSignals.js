@@ -7,7 +7,6 @@ import {
   splitApproachesByAxis,
 } from './signalApproaches.js';
 import { SIGNAL_MAST, SIGNAL_POLE } from './beamngPropLibrary.js';
-import { projectDetections, planMastFromDetections } from './signalDetections.js';
 import { part } from './tagModels.js';
 import { fastHypot } from './fastMath.js';
 
@@ -1046,9 +1045,6 @@ function buildSignalProps({ placements = [], projector, roadFeatures = [] }, ter
   const leftHandTraffic = !!terrainData?.roadRules?.leftHandTraffic;
   const countryCode = terrainData?.roadRules?.countryCode;
   const farSide = !countryCode || FAR_SIDE_COUNTRIES.has(countryCode);
-  // (traffic lights seen in street photos, where the terrain has them: services/signalDetections.js)
-  const detections = Array.isArray(terrainData?.signalDetections) && terrainData.signalDetections.length ? projectDetections(terrainData.signalDetections, projector) : [];
-  let seenPlans = 0; let seenLeft = 0;
   const toWorld = (x, y, zOffset = 0) => {
     const ll = projector.unproject(x, y);
     return geoToWorld(ll.lat, ll.lng, terrainData, squareSize, zOffset).map((v) => Math.round(v * 1000) / 1000);
@@ -1116,7 +1112,6 @@ function buildSignalProps({ placements = [], projector, roadFeatures = [] }, ter
     const pm = pl ? placementShiftAt(pl, a.alongOrder ? 1 : 0) : 0;
     const order = a.alongOrder ? d : [-d[0], -d[1]];
     const px = -order[1] * pm; const py = order[0] * pm;
-    let plan = null;
     let baseX = a.x + d[0] * 0.5 + px;
     let baseY = a.y + d[1] * 0.5 + py;
     if (farSide && !placement.midblock && placement.center) {
@@ -1126,31 +1121,17 @@ function buildSignalProps({ placements = [], projector, roadFeatures = [] }, ter
         .map((other) => other.halfWidth)) + FAR_SIDE_REACH_M;
       baseX = a.x + d[0] * (Math.max(0, toCenter) + reach) + px;
       baseY = a.y + d[1] * (Math.max(0, toCenter) + reach) + py;
-      // (where street photos saw this approach's heads: the mast at their line, on the corner with a pole;
-      // services/signalDetections.js)
-      if (detections.length && !leftHandTraffic) {
-        plan = planMastFromDetections({ x: a.x, y: a.y, d, halfWidth: a.halfWidth }, placement.center, detections);
-        if (plan) {
-          const along = Math.max(Math.max(0, toCenter) - 3, Math.min(Math.max(0, toCenter) + reach + 12, plan.along));
-          baseX = a.x + d[0] * along + px; baseY = a.y + d[1] * along + py;
-          seenPlans++; if (plan.side === 'left') seenLeft++;
-        }
-      }
     }
-    // (the mast's kerb: the right, as the far-side rule has it, or the left where the photos put the pole)
-    const mastSide = plan?.side === 'left' ? [-kerb[0], -kerb[1]] : kerb;
-    const sides = [mastSide];
+    const sides = [kerb];
     // Wide approaches get a second head on the other side (far-left corner,
     // or the median kerb of a one-way carriageway).
     if (a.lanesIn >= 3 || (a.oneWay && a.lanesIn >= 2)) {
-      if (farSide || a.oneWay) sides.push([-mastSide[0], -mastSide[1]]);
+      if (farSide || a.oneWay) sides.push([-kerb[0], -kerb[1]]);
     }
     for (const side of sides) {
       const off = a.halfWidth + POLE_KERB_GAP_M;
-      let isMast = farSide && !leftHandTraffic && side === mastSide;
-      // (the arm reaches from its pole over the lanes: from the right kerb to the left, from the left to the right)
-      const armDir = [-side[0], -side[1]];
-      let spot = findClearSpot(baseX + side[0] * off, baseY + side[1] * off, side[0], side[1], -d[0], -d[1], isMast ? armDir : null);
+      let isMast = farSide && !leftHandTraffic && side === kerb;
+      let spot = findClearSpot(baseX + side[0] * off, baseY + side[1] * off, side[0], side[1], -d[0], -d[1], isMast ? [-d[1], d[0]] : null);
       // (the approach's own signal is never lost for want of a spot off the built road: as before, then)
       // (a mast whose arm would cross another's, or stand over its pole: its heads on the nearest pole of the corner,
       // as real corners mount a second approach's signal on the pole already there)
@@ -1164,12 +1145,12 @@ function buildSignalProps({ placements = [], projector, roadFeatures = [] }, ter
           continue;
         }
       }
-      if (!spot && side === mastSide) { spot = findLooseSpot(want[0], want[1], side[0], side[1], -d[0], -d[1], isMast ? armDir : null); if (spot) keptOnBuiltRoad++; }
+      if (!spot && side === kerb) { spot = findLooseSpot(want[0], want[1], side[0], side[1], -d[0], -d[1], isMast ? [-d[1], d[0]] : null); if (spot) keptOnBuiltRoad++; }
       // (still none for a mast: a plain post with its head, no arm to cross another's; the approach keeps its signal)
       if (!spot && isMast) { spot = findLooseSpot(want[0], want[1], side[0], side[1], -d[0], -d[1], null); if (spot) { keptOnBuiltRoad++; isMast = false; postsForMasts++; } }
       if (!spot) {
         // (the second head, on the nearest pole of the junction when one is near: as real corners carry both)
-        const host = side !== mastSide ? nearestPole() : null;
+        const host = side !== kerb ? nearestPole() : null;
         if (host) {
           shared++;
           props.push({ kind: 'signal_head', position: toWorld(host[0] - d[0] * HEAD_FORWARD_M, host[1] - d[1] * HEAD_FORWARD_M, HEAD_HEIGHT_M), yaw: faceTraffic, signalInstance: placement.instanceName });
@@ -1177,12 +1158,12 @@ function buildSignalProps({ placements = [], projector, roadFeatures = [] }, ter
         continue;
       }
       poles.push(spot);
-      if (isMast) arms.push([spot, [spot[0] + armDir[0] * SIGNAL_MAST.armTo, spot[1] + armDir[1] * SIGNAL_MAST.armTo]]);
+      if (isMast) arms.push([spot, [spot[0] - d[1] * SIGNAL_MAST.armTo, spot[1] + d[0] * SIGNAL_MAST.armTo]]);
       if (isMast) {
         // North America: a mast arm over the approach's lanes, a head above
         // each (one way: the whole carriageway; else the right half), and a
         // street light on top.
-        const left = armDir;
+        const left = [-d[1], d[0]];
         const kerbGap = fastHypot(spot[0] - (baseX + side[0] * a.halfWidth), spot[1] - (baseY + side[1] * a.halfWidth));
         const lanes = Math.max(1, Math.min(MAST_MAX_HEADS, a.lanesIn || 1));
         const laneW = (a.oneWay ? 2 * a.halfWidth : a.halfWidth) / Math.max(1, a.lanesIn || 1);
@@ -1211,7 +1192,7 @@ function buildSignalProps({ placements = [], projector, roadFeatures = [] }, ter
     }
   }
   if (props.length || dropped) {
-    console.log(`[BeamNG Signals] ${props.filter((p) => p.kind === 'signal_head').length} signal heads on ${poles.length} pole(s); ${shared} approach(es) whose heads hang on a pole already at the corner (a second head, or a mast whose arm would cross another's) (one pole a corner, ${POLE_SPACING_M} m apart at least); ${movedOffBuiltRoads} spot(s) passed over because a built carriageway covers them${isOnRoad ? '' : ' (no built carriageways given: the tags\' widths only)'}; ${keptOnBuiltRoad} pole(s) left by the tags' widths alone (no spot off the built road within ${POLE_SHIFT_BUILT_MAX_M} m: the approach keeps its signal); ${postsForMasts} plain post(s) where no mast arm fits; ${dropped} placements dropped (no clear spot off the road). Street photos (Mapillary, ${detections.length} traffic lights seen in the area): ${seenPlans} approach(es) placed by them, ${seenLeft} of them on the left kerb where the photos show the pole; the rest by the far-side rule.`);
+    console.log(`[BeamNG Signals] ${props.filter((p) => p.kind === 'signal_head').length} signal heads on ${poles.length} pole(s); ${shared} approach(es) whose heads hang on a pole already at the corner (a second head, or a mast whose arm would cross another's) (one pole a corner, ${POLE_SPACING_M} m apart at least); ${movedOffBuiltRoads} spot(s) passed over because a built carriageway covers them${isOnRoad ? '' : ' (no built carriageways given: the tags\' widths only)'}; ${keptOnBuiltRoad} pole(s) left by the tags' widths alone (no spot off the built road within ${POLE_SHIFT_BUILT_MAX_M} m: the approach keeps its signal); ${postsForMasts} plain post(s) where no mast arm fits; ${dropped} placements dropped (no clear spot off the road).`);
   }
   return props;
 }
