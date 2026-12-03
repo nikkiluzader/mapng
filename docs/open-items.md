@@ -280,6 +280,13 @@ Each was open when its section moved. Detail in the H section named.
   park were tried and taken out the same day (too many triangles; decision in refs/output/decisions.md). Checked in
   game on St. Augustine (`scratch/discord/2026-12-03/staug_lots/game_paint_*.jpg`) and the coverage scene `pavedLots`.
   Open: bare ground where an OSM car park outline stops short of the street (the aisle decal bridges it, as before).
+- **Grass on model ground** (glitter_shitter, Discord 2026-12-03: a road-mode level had no 3D grass; road mode and
+  several tiles always export model ground). Forest clumps from the GroundCover types, on by default for model
+  ground (`services/grassClumps.js`; decision 2026-12-03; measurements in backlog "ground as models"). Open:
+  - a coverage scene on model ground with Lawn, Grass and DirtGrass side by side (owed under the test-levels rule);
+  - thinner than a terrain level from above, above all on DirtGrass; a higher budget on small maps could close it;
+  - the model ground's own material looks pale and sandy beside the terrain's grass detail on the same layer;
+  - checked on one fast PC only; a weaker GPU wants a look.
 
 ## Checks owed on shipped work
 

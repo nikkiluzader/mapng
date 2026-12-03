@@ -16,6 +16,7 @@ import {
   GROUND_ANCHOR_SIZE, GROUND_ANCHOR_SQUARE_M, GROUND_ANCHOR_DEPTH_M, groundAnchorPosition, GROUND_MODEL_DIR,
   groundModelMaterialDefs,
 } from './beamngGroundModels.js';
+import { GRASS_CLUMP_DIR } from './grassClumps.js';
 import { ZIP_FILE_COST_S, ZIP_MB_COST_S } from './beamngExportReport.js';
 
 export async function exportSceneTree(ex) {
@@ -559,6 +560,11 @@ export async function exportSceneTree(ex) {
       zip.file(`${base}/art/forest/managedItemData.json`, JSON.stringify(rewrittenManagedForestItemData, null, 2));
       for (const forestFile of forestFiles) {
         zip.file(`${base}/${forestFile.path}`, forestFile.contents);
+      }
+      // grass on models: the clump models and their materials (services/grassClumps.js)
+      if (ex.grassClumps?.daes?.length) {
+        for (const d of ex.grassClumps.daes) zip.file(`${base}/${GRASS_CLUMP_DIR}/${d.name}.dae`, await toZipBinary(d.data));
+        zip.file(`${base}/${GRASS_CLUMP_DIR}/main.materials.json`, JSON.stringify(ex.grassClumps.materialDefs, null, 2));
       }
     }
   }

@@ -71,6 +71,8 @@ import { buildingTileSize } from './beamngBuildingModels.js';
 import { findHighestTerrainPoint } from './beamngLidarDecks.js';
 import { loadMapngFlagAsset, loadMapngCubemapAsset } from './beamngLevelAssets.js';
 import { wingWallSameRoad } from './beamngDecalRoads.js';
+import { GRASS_CLUMP_CULL_M, GRASS_CLUMP_BUDGET, GRASS_CLUMP_MAX_INSTANCES, clumpDetailPx, densifyKind, clumpKindsFromGroundCover, generateClumpDAE, clumpPlacements, clumpItemData, clumpMaterialDefs } from './grassClumps.js';
+import { getBiomeRuntimeMaterialDefs } from './beamngRuntimeMaterialCatalog.js';
 
 export async function exportStreetProps(ex) {
   const {
@@ -1021,10 +1023,41 @@ export async function exportVegetation(ex) {
   vegLap('forest files written');
   // (grass and ground cover switched off in What to build: none)
   const groundCoverObjects = built('groundCover') && !groundAsModels ? buildGroundCoverObjects(exportTerrainData, squareSize, includeTrees, biome) : [];
-  if (groundAsModels && built('groundCover')) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Ground cover: skipped (the ground is models; ground cover grows on TerrainBlock layers only).`);
+  if (groundAsModels && built('groundCover')) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Ground cover: no GroundCover objects (the ground is models; GroundCover grows on TerrainBlock layers only): its grass is placed as Forest clumps instead (below).`);
   const managedForestItemData = cloneManagedItemData(Array.from(forestPlacements.keys()), biome);
+  // grass on models (services/grassClumps.js): the ground cover a terrain level gets, as Forest clumps. On by default
+  // where the ground is models (an option, and always for a shaped level) and grass is built; grassClumps sets the
+  // budget in clumps per m² (0: none), and also adds clumps to a terrain level when asked.
+  let grassClumps = null;
+  const clumpAsked = options?.grassClumps;
+  const clumpBudget = !built('groundCover') || !includeTrees ? 0
+    : clumpAsked != null && clumpAsked !== '' ? Math.max(0, Number(clumpAsked) || 0)
+      : groundAsModels ? GRASS_CLUMP_BUDGET : 0;
+  if (groundAsModels && !clumpBudget) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Grass clumps: none (${!built('groundCover') ? 'grass is off in What to build' : !includeTrees ? 'trees and plants are off' : 'grassClumps is 0'}); the model ground has no 3D grass.`);
+  if (clumpBudget > 0) {
+    const c0 = performance.now();
+    const covers = groundAsModels || !groundCoverObjects.length ? buildGroundCoverObjects(exportTerrainData, squareSize, true, biome) : groundCoverObjects;
+    const kinds = clumpKindsFromGroundCover(covers);
+    const placed = clumpPlacements(exportTerrainData, squareSize, {
+      layerMap: ex.terLayerMap, materialNames: ex.pbrResult?.materialNames, kinds, budget: clumpBudget, keepSquare: footprint?.keepSquare || ex.groundKeepSquare || null,
+    });
+    const used = placed.files.filter((f) => f.count > 0);
+    const daes = [];
+    for (const f of used) {
+      f.kind = densifyKind(f.kind, placed.scale);
+      const dae = await generateClumpDAE(f.kind);
+      daes.push({ name: f.kind.name, data: dae.data });
+      forestFiles.push({ path: `forest/${f.kind.name}.forest4.json`, contents: f.lines });
+      managedForestItemData[f.kind.name] = { ...clumpItemData(f.kind, ex.levelName), persistentId: generatePersistentId() };
+      f.triangles = dae.triangles;
+    }
+    grassClumps = { daes, materialDefs: clumpMaterialDefs(used.map((f) => f.kind), getBiomeRuntimeMaterialDefs(biome)) };
+    const total = used.reduce((a, f) => a + f.count, 0); const bytes = used.reduce((a, f) => a + f.lines.length, 0);
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Grass clumps: ${total} Forest instance(s) of ${used.length} kind(s) from ${covers.length} ground cover(s) (${kinds.length} type(s) with a layer), on ${placed.squares} square(s) of their layers; ${clumpBudget}/m² asked${placed.capped ? `, held to ${placed.perM2.toFixed(3)}/m² by the ${GRASS_CLUMP_MAX_INSTANCES} instance cap (fewer, fuller clumps)` : ''}, ${(100 * placed.scale).toFixed(1)}% of a terrain level's ${placed.fullPerM2.toFixed(2)} clumps/m² there; no collision, each kind culled at its own size on screen (~${GRASS_CLUMP_CULL_M} m away); ${(bytes / 1e6).toFixed(1)} MB of placements; ${((performance.now() - c0) / 1000).toFixed(1)} s.`);
+    for (const f of placed.files) console.log(`${BEAMNG_EXPORT_SERVICE_LOG}   ${f.kind.name}: ${f.count} on ${f.kind.layer} (${f.kind.material}, ${f.kind.cards} card(s) ${f.kind.sizeMin}-${f.kind.sizeMax} m tall within ${f.kind.clumpRadius} m${f.triangles ? `, ${f.triangles} triangles, culled under ${clumpDetailPx(f.kind)} px` : ''})${f.count ? '' : ': none, its layer is not here'}.`);
+  }
   vegLap('ground cover and item data done');
-  Object.assign(ex, { treeMix, forestPlacements, forestFiles, groundCoverObjects, managedForestItemData });
+  Object.assign(ex, { treeMix, forestPlacements, forestFiles, groundCoverObjects, managedForestItemData, grassClumps });
 }
 
 export async function exportBundledAssets(ex) {
