@@ -375,6 +375,28 @@ export function buildCoverage(regionKey) {
       placed.push({ what: 'mapped trees where unmapped ones are left out (in the sidewalk, at the kerb, on a pitch)', kind: 'scene', at: [Math.round(cx), Math.round(cy)], plot: [Math.round(cx), Math.round(cy)], rule: 'mappedTrees' });
     } else console.warn('coverage: no plot left for the mapped trees');
   }
+  // Car parks laid in stone, and trees of mapped size (added 2026-12-03 after thecoachtoma: "amenity=parking
+  // parking=surface surface=paving_stones should generate something like what pedestrian area does"; "height=*,
+  // diameter_crown=* ... should let you dictate the size of the trees"). In the plot after the mapped trees: a
+  // pedestrian square with a paving-stone car park overlapping its east side by 4 m (plazas.js isPavedLot: the car park
+  // cut round the square), a sett car park with a parking aisle and bays east of it (its stall lines on the stones,
+  // overObjects); along the plot street's sidewalk three trees tagged one size (10 m, crown 6 m: one model, one size),
+  // a broad low one (7 m, crown 10 m) and one with only a crown (4 m).
+  {
+    const i = wanted.length + 3;
+    if (i < cols * rows) {
+      const x0 = PLOT_X0 + (i % cols) * PW; const y0 = PLOT_Y0 + Math.floor(i / cols) * PLOT;
+      const cx = x0 + PW / 2; const cy = y0 + PLOT / 2 + 4;
+      area(cx - 15, cy + 4, 18, 16, { highway: 'pedestrian', area: 'yes', surface: 'paving_stones', name: 'cov square beside a stone car park' });
+      area(cx + 1, cy + 4, 18, 16, { amenity: 'parking', parking: 'surface', surface: 'paving_stones', name: 'cov paving-stone car park' });
+      area(cx + 21, cy + 4, 17, 24, { amenity: 'parking', parking: 'surface', surface: 'sett', name: 'cov sett car park with bays' });
+      way([[cx + 21, cy - 8], [cx + 21, cy + 16]], { highway: 'service', service: 'parking_aisle', name: 'cov aisle in the sett car park' });
+      for (const x of [cx - 22, cx - 14, cx - 6]) node(x, y0 + 6.5, { natural: 'tree', height: '10', diameter_crown: '6', name: 'cov street tree tagged 10 m, crown 6 m' });
+      node(cx + 4, y0 + 6.5, { natural: 'tree', height: '7', diameter_crown: '10', name: 'cov broad tree 7 m, crown 10 m' });
+      node(cx + 14, y0 + 6.5, { natural: 'tree', diameter_crown: '4', name: 'cov tree with a crown of 4 m' });
+      placed.push({ what: 'car parks laid in stone (paving stones against a square, sett with bays) and trees of mapped height and crown', kind: 'scene', at: [Math.round(cx), Math.round(cy)], plot: [Math.round(cx), Math.round(cy)], rule: 'pavedLots' });
+    } else console.warn('coverage: no plot left for the stone car parks');
+  }
   return { region: regionKey, label: R.label, center: { lat: R.lat, lng: R.lng }, bounds, elements, placed };
 }
 

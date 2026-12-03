@@ -174,6 +174,20 @@ const close = (r) => [...r, r[0]];
 const inRing = (x, y, r) => { let k = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (((r[i][1] > y) !== (r[j][1] > y)) && (x < ((r[j][0] - r[i][0]) * (y - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0])) k = !k; return k; };
 
 /** Is this OSM feature a courtyard (man_made=courtyard, an area)? */
+/**
+ * A surface car park laid in stone or brick (amenity=parking, parking=surface or untagged, surface=paving_stones / sett /
+ * bricks ...): paved as a pedestrian square is, in its own stones, not painted grey on the ground (thecoachtoma,
+ * 2026-12-03, Kaunas). Asphalt, concrete and untagged car parks stay the ground's paint, as do decks and garages.
+ */
+const LAID_LOT_SURFACE = /^(paving_stones(:.*)?|sett|cobblestone(:flattened)?|unhewn_cobblestone|stone|bricks?|flagstone|concrete:plates)$/;
+export function isPavedLot(f) {
+  const t = f?.tags || {};
+  if (t.amenity !== 'parking' || !(f?.geometry?.length >= 4)) return false;
+  if (t.parking && t.parking !== 'surface') return false;
+  if ((t.layer && t.layer !== '0') || t.indoor === 'yes' || t.location === 'underground' || t.building) return false;
+  return LAID_LOT_SURFACE.test(String(t.surface ?? '').trim().toLowerCase());
+}
+
 export function isCourtyard(f) {
   return f?.tags?.man_made === 'courtyard' && f.geometry?.length >= 4 && f.tags.indoor !== 'yes';
 }
@@ -257,6 +271,7 @@ export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], wa
   let triangles = 0;
   let count = 0;
   let waterCut = 0;
+  let lots = 0;
   const variants = new Map(); let ownSquares = 0;
   const builder = {
     tri(mat, a, b, c) {
@@ -288,6 +303,8 @@ export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], wa
       roadQuads.push({ r: q, box: boxOf(q) });
     }
   }
+  // (a car park overlapping a square: cut round it, the square laid as mapped; two surfaces in one place flickered)
+  const squareBoxes = plazas.filter((p) => !p.lot && p.ring?.length >= 3).map((p) => ({ r: p.ring, box: boxOf(p.ring) }));
   for (const plaza of plazas) {
     const ring = open(plaza.ring);
     const a = Math.abs(area2(ring));
@@ -298,7 +315,7 @@ export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], wa
     const encloses = (c) => ring.every(([x, y]) => inRing(x, y, c.r));
     const wet = waterBoxes.filter((c) => overlaps(c.box, box) && !encloses(c));
     if (wet.length) waterCut++;
-    const cuts = [...buildingBoxes.filter((c) => overlaps(c.box, box) && !encloses(c)), ...waterBoxes.filter((c) => overlaps(c.box, box) && !encloses(c)), ...roadQuads.filter((c) => overlaps(c.box, box))].map((c) => [close(open(c.r))]);
+    const cuts = [...buildingBoxes.filter((c) => overlaps(c.box, box) && !encloses(c)), ...waterBoxes.filter((c) => overlaps(c.box, box) && !encloses(c)), ...roadQuads.filter((c) => overlaps(c.box, box)), ...(plaza.lot ? squareBoxes.filter((c) => overlaps(c.box, box)) : [])].map((c) => [close(open(c.r))]);
     let shape = [[close(ring)]];
     try {
       if (cuts.length) shape = polygonClipping.difference(shape, ...cuts);
@@ -324,7 +341,7 @@ export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], wa
         laid = true;
       }
     }
-    if (laid) count++;
+    if (laid) { count++; if (plaza.lot) lots++; }
   }
   const meshes = [];
   for (const [set, p] of Object.entries(parts)) {
@@ -342,5 +359,5 @@ export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], wa
     mesh.name = `plazas_${own ? `pack_${own.id}_set` : set}`;
     meshes.push(mesh);
   }
-  return { meshes, count, triangles, waterCut, ownSquares };
+  return { meshes, count, lots, triangles, waterCut, ownSquares };
 }

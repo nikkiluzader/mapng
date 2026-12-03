@@ -28,8 +28,10 @@ import { kindFromMix, speciesKind } from './treeSpecies.js';
 
 export const TREE_GROUP_NAMES = Object.keys(TREE_GROUPS);
 
-const SCALE_MIN = 0.7;
-const SCALE_MAX = 1.4;
+// a tree whose size is mapped (height=*, diameter_crown=*): the mapper's measure wins over the models' range, within
+// what still reads as a tree of that model (thecoachtoma, 2026-12-02: street trees tagged one size, built one size)
+const MAPPED_SCALE_MIN = 0.5;
+const MAPPED_SCALE_MAX = 1.6;
 
 export function hash01(...parts) {
   let h = 2166136261;
@@ -152,13 +154,51 @@ export function treeHintFromTags(tags = {}) {
   return null;
 }
 
-function parseHeight(tags = {}) {
-  const raw = String(tags.height ?? tags.est_height ?? '').trim().toLowerCase();
+// a length tag in metres (feet when it says so: "30 ft", 30'); null outside lo..hi
+function parseMetres(value, lo, hi) {
+  const raw = String(value ?? '').trim().toLowerCase();
   if (!raw) return null;
   const n = Number.parseFloat(raw);
   if (!Number.isFinite(n) || n <= 0) return null;
   const m = /ft|'/.test(raw) ? n * 0.3048 : n;
-  return m >= 0.5 && m <= 120 ? m : null;
+  return m >= lo && m <= hi ? m : null;
+}
+function parseHeight(tags = {}) {
+  return parseMetres(tags.height ?? tags.est_height, 0.5, 120);
+}
+// diameter_crown=* (OSM wiki Tag:natural=tree: the foliage's width, metres when no unit)
+function parseCrown(tags = {}) {
+  return parseMetres(tags.diameter_crown, 0.3, 60);
+}
+
+/**
+ * A model and scale for a tree of mapped size (height=* and/or diameter_crown=*), or null when neither is mapped.
+ * With both, the model whose shape (crown over height) is nearest, scaled to the mean of the two fits; with one, the
+ * model nearest that measure. list: [{ type, height, crown }]; a model with no measured crown is judged by height.
+ */
+export function fitMappedSize(list, tags = {}) {
+  const height = parseHeight(tags); const crown = parseCrown(tags);
+  if (height == null && crown == null) return null;
+  let best = null;
+  for (const it of list) {
+    // (a model with no measured height, a biome's own with a guessed one, is never fitted: a 10 m tag matched the
+    // 10 m guess exactly and kept scale 1, coverage level 2026-12-03)
+    if (it.guess) continue;
+    const c = it.crown ?? treeItemCrown(it.type);
+    let err; let scale;
+    if (height != null && crown != null && c) {
+      // (one scale for the whole model: the geometric mean of the height's and the crown's, and the error both leave)
+      scale = Math.sqrt((height / it.height) * (crown / c));
+      err = Math.abs(Math.log((scale * it.height) / height)) + Math.abs(Math.log((scale * c) / crown));
+    } else if (height != null) {
+      scale = height / it.height; err = Math.abs(Math.log(scale));
+    } else if (c) {
+      scale = crown / c; err = Math.abs(Math.log(scale));
+    } else continue;
+    if (!best || err < best.err) best = { type: it.type, scale, err };
+  }
+  if (!best) return null;
+  return { type: best.type, scale: Math.min(MAPPED_SCALE_MAX, Math.max(MAPPED_SCALE_MIN, best.scale)), mappedSize: true };
 }
 
 // ── Group choice ─────────────────────────────────────────────────────────────
@@ -297,7 +337,7 @@ const DERIVED_GROUPS = {
 function candidates(group, { lat, lon, extra = [] }) {
   const c = treeClimate(lat, lon);
   const source = TREE_GROUPS[group] || DERIVED_GROUPS[group]?.() || TREE_GROUPS.deciduous;
-  let list = (source.length ? source : TREE_GROUPS.deciduous).map(([type, height]) => ({ type, height }));
+  let list = (source.length ? source : TREE_GROUPS.deciduous).map(([type, height, crown]) => ({ type, height, crown }));
   // Redwoods only where they grow (Northern California's coast); firs stay out
   // of hot desert towns (their pines: the radiata / scots pine models).
   if (!c.norCal) list = list.filter(({ type }) => !type.includes('redwood'));
@@ -306,7 +346,7 @@ function candidates(group, { lat, lon, extra = [] }) {
 }
 
 /**
- * { type, scale } for one tree: the model nearest its height when known,
+ * { type, scale } for one tree: the model nearest its mapped size when known (fitMappedSize),
  * else a hashed model with a small scale jitter.
  * extra: biome signature models [{ type, height }] joining the candidates.
  */
@@ -315,13 +355,8 @@ export function chooseTreeItem(group, { tags = {}, lat, lon, seed = '', extra = 
   // (models the user leaves out in Fine-tuning; a kind is never left with none)
   if (modelsOff?.size) { const kept = list.filter(({ type }) => !modelsOff.has(type)); if (kept.length) list = kept; }
   if (list.length === 0) return null;
-  const height = parseHeight(tags);
-  if (height != null) {
-    let best = list[0];
-    for (const it of list) if (Math.abs(it.height - height) < Math.abs(best.height - height)) best = it;
-    const scale = Math.min(SCALE_MAX, Math.max(SCALE_MIN, height / best.height));
-    return { type: best.type, scale };
-  }
+  const fit = fitMappedSize(list, tags);
+  if (fit) return fit;
   const pick = list[Math.min(list.length - 1, Math.floor(hash01(seed, 'item') * list.length))];
   return { type: pick.type, scale: 0.85 + 0.3 * hash01(seed, 'scale') };
 }
@@ -329,12 +364,15 @@ export function chooseTreeItem(group, { tags = {}, lat, lon, seed = '', extra = 
 /** Every model a kind can be drawn as here: [{ type, height }] (Fine-tuning lists them to switch on and off). */
 export const treeModelsOf = (group, { lat, lon } = {}) => candidates(group, { lat, lon });
 
-/** Height of a library item (m), or null. */
-export const treeItemHeight = (type) => {
-  for (const members of Object.values(TREE_GROUPS)) {
-    for (const [name, h] of members) if (name === type) return h;
-  }
+/** Crown diameter of a library item (m, measured from its mesh), or null. */
+// (a biome's own item names the same shape as the library's "mapng_tree_<shape>": its measures are that one's)
+const libraryRow = (type) => {
+  for (const members of Object.values(TREE_GROUPS)) for (const row of members) if (row[0] === type || row[0] === `mapng_tree_${type}`) return row;
   return null;
 };
+export const treeItemCrown = (type) => libraryRow(type)?.[2] ?? null;
+
+/** Height of a library item (m), or null. */
+export const treeItemHeight = (type) => libraryRow(type)?.[1] ?? null;
 
 export const isTreeLibraryItem = (type) => Object.prototype.hasOwnProperty.call(TREE_ITEMS, type);

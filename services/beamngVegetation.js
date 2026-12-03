@@ -3,7 +3,7 @@
 // Moved out of exportBeamNGLevel.js unchanged.
 import { frameUV, isTurned } from './mapFrame.js';
 import {
-  chooseTreeGroupAllowed, chooseTreeItem, sanitizeTreeKindsOff, sanitizeTreeModelsOff, treeHintFromTags,
+  chooseTreeGroupAllowed, chooseTreeItem, fitMappedSize, sanitizeTreeKindsOff, sanitizeTreeModelsOff, treeHintFromTags,
   treeItemHeight, treeSwapMap, understoryGroup,
 } from './beamngTrees.js';
 import { plantAllowed, WC, WORLDCOVER_ATTRIBUTION } from './worldCover.js';
@@ -434,7 +434,7 @@ export async function buildForestPlacements(terrainData, squareSize, { includeTr
   // tidal marsh, lidar under the sea plane: 119,531 ferns and bushes under
   // the water). A tree OSM maps by itself always stands.
   const underwater = { dropped: 0, kept: 0 };
-  const mappedTrees = { placed: 0, noModel: 0, onOpenGround: 0 };
+  const mappedTrees = { placed: 0, noModel: 0, onOpenGround: 0, sized: 0, sizeClamped: 0 };
   const pushPlacement = (placement, { priority = false, mapped = false } = {}) => {
     if (!getManagedForestTemplate(biome, placement.type)) { if (mapped) mappedTrees.noModel++; return; }
     if (mapped) {
@@ -472,7 +472,9 @@ export async function buildForestPlacements(terrainData, squareSize, { includeTr
     };
     const signature = (group) => {
       const type = getOwnVegetationSelector(biome, SIGNATURE_SELECTORS[group]);
-      return type ? [{ type, height: treeItemHeight(type) ?? (group.includes('shrub') ? 2.5 : 10) }] : [];
+      if (!type) return [];
+      const height = treeItemHeight(type);
+      return [height != null ? { type, height } : { type, height: group.includes('shrub') ? 2.5 : 10, guess: true }];
     };
     // What really covers the ground (services/worldCover.js, ESA WorldCover,
     // 10 m): trees from a mapped wood only where there is tree cover, bushes
@@ -502,14 +504,22 @@ export async function buildForestPlacements(terrainData, squareSize, { includeTr
     const baseZ = Number.isFinite(terrainData.minHeight) ? terrainData.minHeight : 0;
     const elevationOf = (placement) => placement.pos[2] + baseZ;
     landCover = { used: !!coverGrid, dropped: coverDropped, attribution: WORLDCOVER_ATTRIBUTION };
+    // (the biome's own olive or cypress: its mapped size when it has one, else a small jitter)
+    const ownSpecies = (type, tags, seed) => (treeItemHeight(type) != null && fitMappedSize([{ type, height: treeItemHeight(type) }], tags))
+      || { type, scale: 0.85 + 0.3 * seededRandom(hashString(`${seed}:s`)) };
     const pickTree = ({ kind, tags, point, urban, area, seed, elevation = null }) => {
       const hint = treeHintFromTags(tags);
       // exact species the biome ships (Italy: olive, cypress)
       if (kind === 'tree' && (hint === 'olive' || hint === 'cypress')) {
         const type = getOwnVegetationSelector(biome, hint);
-        if (type) return { type, scale: 0.85 + 0.3 * seededRandom(hashString(`${seed}:s`)) };
+        if (type) return ownSpecies(type, tags, seed);
       }
-      const group = chooseTreeGroupAllowed({ kind, tags, lat: point.lat, lon: point.lng, urban, area, seed, mix: treeMix, elevation }, kindsOff, kindSwaps);
+      // (trees mapped with a size and no species: the kind drawn from that size, so a row tagged alike is one kind of tree
+      // at one size; drawn from each tree's own seed, three street trees tagged 10 m came out an oak, a big oak and an
+      // aspen, coverage level 2026-12-03)
+      const sized = !hint && (tags.height != null || tags.diameter_crown != null);
+      const groupSeed = sized ? `mapped-size:${tags.height ?? ''}:${tags.diameter_crown ?? ''}` : seed;
+      const group = chooseTreeGroupAllowed({ kind, tags, lat: point.lat, lon: point.lng, urban, area, seed: groupSeed, mix: treeMix, elevation }, kindsOff, kindSwaps);
       // (an olive or cypress drawn from the local mix: the biome's own, if it ships one)
       if (kind === 'tree' && (group === 'olive' || group === 'cypress')) {
         const type = getOwnVegetationSelector(biome, group);
@@ -556,7 +566,7 @@ export async function buildForestPlacements(terrainData, squareSize, { includeTr
           const choice = pickTree({
             kind: isBush ? 'shrub' : 'tree',
             // copies are neighbours, not the same tree: only the original keeps the mapped height
-            tags: i === 0 ? tags : { ...tags, height: undefined, est_height: undefined },
+            tags: i === 0 ? tags : { ...tags, height: undefined, est_height: undefined, diameter_crown: undefined },
             point: sampledPoint, urban, area: false, seed: `${feature.id}:${i}`,
           });
           if (!choice) continue;
@@ -568,6 +578,8 @@ export async function buildForestPlacements(terrainData, squareSize, { includeTr
           if (i > 0 && inBuildingOrWater(placement.pos[0], placement.pos[1])) continue;
           if (i === 0 && inOpenOrWater(placement.pos[0], placement.pos[1])) mappedTrees.onOpenGround++;
           placement.scale = roundTo(choice.scale, 6);
+          // (sized as mapped: height=* / diameter_crown=*; clamped where no model of its kind comes near)
+          if (i === 0 && choice.mappedSize) { mappedTrees.sized++; if (choice.scale === 0.5 || choice.scale === 1.6) mappedTrees.sizeClamped++; }
           pushPlacement(placement, { priority: isTreeRow, mapped: i === 0 });
         }
       }
@@ -817,7 +829,7 @@ export async function buildForestPlacements(terrainData, squareSize, { includeTr
   if (landCover) placementsByType.landCover = landCover;
   if (underwater.dropped || underwater.kept) placementsByType.underwater = underwater;
   placementsByType.mappedTrees = mappedTrees;
-  console.log(`[BeamNG Export Service] Mapped trees (natural=tree points): ${mappedTrees.placed} built where they are mapped${mappedTrees.onOpenGround ? ` (${mappedTrees.onOpenGround} on a court, pitch or pool, kept: mapped trees always stand)` : ''}${mappedTrees.noModel ? `; ${mappedTrees.noModel} with no model in this biome` : ''}.`);
+  console.log(`[BeamNG Export Service] Mapped trees (natural=tree points): ${mappedTrees.placed} built where they are mapped${mappedTrees.onOpenGround ? ` (${mappedTrees.onOpenGround} on a court, pitch or pool, kept: mapped trees always stand)` : ''}${mappedTrees.noModel ? `; ${mappedTrees.noModel} with no model in this biome` : ''}; ${mappedTrees.sized} sized from their mapped height or crown diameter (height=*, diameter_crown=*)${mappedTrees.sizeClamped ? `, ${mappedTrees.sizeClamped} held at half or 1.6 times their model, the nearest a model of their kind comes` : ''}, the rest a model of their kind at random.`);
   return placementsByType;
 }
 

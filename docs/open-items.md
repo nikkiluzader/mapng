@@ -275,6 +275,13 @@ Each was open when its section moved. Detail in the H section named.
 - **Reminder, 2028-11-16:** the Azure secret `mapng-client-secret` expires; replace it and `AZURE_CLIENT_SECRET`
   before then, or Windows tag builds fail. H > Now: security pass 2026-11-23.
 
+- **Stone car parks and tree sizes** (thecoachtoma, Discord 2026-12-03; his report algirdo_g, area `toma_algirdo`):
+  amenity=parking laid in paving_stones / sett / bricks paved like a square (`plazas.js isPavedLot`), cut round squares;
+  natural=tree height=* and diameter_crown=* pick and scale the model (`beamngTrees.js fitMappedSize`, crowns measured in
+  `scripts/build-tree-library.py`). Coverage scene `pavedLots`. Top view `scratch/discord/2026-12-03/toma_lot/topview.png`.
+  Open: in-game check (game was in use); bays in stone car parks unpainted (the sidewalk tiles take no decals:
+  a separate decal-taking object would be needed if wanted).
+
 ## Checks owed on shipped work
 
 1. "Extremely heavy" card, the Mapterhorn base tile and the new size selector looked at in the running app.

@@ -216,7 +216,9 @@ export async function exportLevelData(ex) {
   const parkingLines = roadType !== 'none' ? buildParkingMarkings(parkingSpots, exportTerrainData, squareSize) : [];
   if (parkingLines.length) {
     decalRoads.push({ class: 'SimGroup', name: 'parking_markings', persistentId: generatePersistentId(), __parent: 'Decal_Roads', __items: parkingLines });
-    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Parking: ${parkingSpots.length} spaces, ${parkingLines.length} stall lines.`);
+  }
+  if (parkingSpots.length) {
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Parking: ${parkingSpots.length} spaces, ${parkingLines.length} stall lines${parkingLines.inStone ? `; ${parkingLines.inStone} left unpainted in car parks laid in stone (their stones take no decals)` : ''}.`);
   }
   zip.file(`${base}/city.sites.json`, JSON.stringify({
     description: 'Description of these Sites. Contains Locations and Zones.',

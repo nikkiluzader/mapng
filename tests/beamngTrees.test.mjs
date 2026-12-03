@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { chooseTreeGroup, chooseTreeItem, treeHintFromTags } from '../services/beamngTrees.js';
+import { chooseTreeGroup, chooseTreeItem, fitMappedSize, treeHintFromTags } from '../services/beamngTrees.js';
 import { TREE_GROUPS, TREE_ITEMS } from '../services/beamngTreeLibrary.js';
 
 const pick = (opts, n = 300) => {
@@ -60,8 +60,30 @@ test('a mapped height picks the nearest model and scales to it', () => {
   const t = chooseTreeItem('palm', { tags: { height: '20' }, lat: 33.5, lon: -112, seed: 'h' });
   assert.equal(t.type, 'mapng_tree_fanpalm_slim');
   assert.ok(Math.abs(t.scale - 20 / 20.8) < 1e-9);
-  assert.equal(chooseTreeItem('palm', { tags: { height: '60' }, lat: 33.5, lon: -112, seed: 'h' }).scale, 1.4, 'clamped');
+  assert.equal(chooseTreeItem('palm', { tags: { height: '60' }, lat: 33.5, lon: -112, seed: 'h' }).scale, 1.6, 'clamped');
   assert.equal(chooseTreeItem('palm', { tags: { height: '30 ft' }, lat: 33.5, lon: -112, seed: 'h' }).type, 'mapng_tree_palm_small');
+});
+
+test('a mapped crown diameter, with or without a height, picks and scales the model (diameter_crown=*)', () => {
+  const list = TREE_GROUPS.deciduous.map(([type, height, crown]) => ({ type, height, crown }));
+  // every library tree has its crown measured
+  for (const members of Object.values(TREE_GROUPS)) for (const [type, h, c] of members) assert.ok(c > 0 && c < h * 4, `${type}: crown ${c} m for ${h} m`);
+  // crown alone: the model whose crown is nearest, scaled to it
+  const crownOnly = fitMappedSize(list, { diameter_crown: '8' });
+  const [, , c] = TREE_GROUPS.deciduous.find(([t]) => t === crownOnly.type);
+  assert.ok(Math.abs(crownOnly.scale * c - 8) < 1e-9);
+  // both: a broad low tree takes a broad model, a slim tall one a slim model (crown over height nearest)
+  const shape = (r) => { const [, h, cr] = TREE_GROUPS.deciduous.find(([t]) => t === r.type); return cr / h; };
+  const broad = fitMappedSize(list, { height: '12', diameter_crown: '9' });
+  const slim = fitMappedSize(list, { height: '18', diameter_crown: '5' });
+  assert.ok(shape(broad) > shape(slim), `${broad.type} broader than ${slim.type}`);
+  // the same tags, the same tree: a row of street trees tagged one size comes out one size
+  assert.deepEqual(fitMappedSize(list, { height: '10', diameter_crown: '6' }), fitMappedSize(list, { height: '10', diameter_crown: '6' }));
+  // nothing mapped: no fit; nonsense ignored; clamped where no model comes near
+  assert.equal(fitMappedSize(list, {}), null);
+  assert.equal(fitMappedSize(list, { diameter_crown: 'big' }), null);
+  assert.equal(fitMappedSize(list, { diameter_crown: '40' }).scale, 1.6);
+  assert.equal(chooseTreeItem('deciduous', { tags: { diameter_crown: '8' }, lat: 54.9, lon: 23.9, seed: 'c' }).mappedSize, true);
 });
 
 test('deterministic, and every grouped model has a template', () => {
