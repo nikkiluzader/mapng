@@ -56,8 +56,10 @@ export const SIGNAL_MAST = part('SIGNAL_MAST');
 // USA's own materials file, ships with the export.
 export const SIGNAL_POLE = part('SIGNAL_POLE');
 
-// West Coast USA's pedestrian signal head (front: local +Y), on the corner's pole or a post of its own
-// (beamngSignals.js pedestrian signals).
+// East Coast USA's pedestrian signal head (front: local -Y; its body reaches -X from the pole), on the corner's pole or
+// a post of its own (beamngSignals.js pedestrian signals). Its walk figure lights on the lamp slot a vehicle head's
+// green uses (instanceColor2), so linked to the signal of the traffic alongside the crosswalk it shows walk on that
+// green and stays dark otherwise (checked in game, 2026-12-03).
 export const PED_SIGNAL_HEAD = part('PED_SIGNAL_HEAD');
 
 // Traffic calming (services/trafficCalming.js). Driver Training's bolt-down

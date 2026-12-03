@@ -3247,7 +3247,7 @@
     {"shape":"/levels/italy/art/shapes/buildings/italy_traffic_light_ew_pd_right.dae","region":"europe","usedToday":false,"is":"Complete traffic light pole, Italian","from":"catalogue"},
     {"shape":"/levels/italy/art/shapes/buildings/italy_traffic_light_ns_pd_left.dae","region":"europe","usedToday":false,"is":"Complete traffic light pole, Italian","from":"catalogue"},
     {"shape":"/levels/italy/art/shapes/buildings/italy_traffic_light_ns_pd_right.dae","region":"europe","usedToday":false,"is":"Complete traffic light pole, Italian","from":"catalogue"},
-    {"shape":"/levels/west_coast_usa/art/shapes/objects/crosswalklight.dae","region":"north-america","usedToday":true}
+    {"shape":"/levels/east_coast_usa/art/shapes/buildings/eca_traffic_pedestrian_ns.dae","region":"north-america","usedToday":true}
    ],
    "code": "services/beamngSignals.js"
   },

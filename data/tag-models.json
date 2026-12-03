@@ -1660,7 +1660,7 @@
   },
   "PED_SIGNAL_HEAD": {
    "tag": "crossing=traffic_signals",
-   "shape": "/levels/west_coast_usa/art/shapes/objects/crosswalklight.dae",
+   "shape": "/levels/east_coast_usa/art/shapes/buildings/eca_traffic_pedestrian_ns.dae",
    "ship": true
   },
   "CARPORT_SHAPE": {

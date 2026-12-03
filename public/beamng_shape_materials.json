@@ -6084,6 +6084,30 @@
       "persistentId": "a9822729-f1f3-4df6-b564-b762cf7d273d",
       "specularMapUV1": "1",
       "specularStrength0": "1.37255"
+    },
+    "eca_traffic_lights": {
+      "Stages": [
+        {
+          "colorMap": "/assets/materials/baked_props/eca_traffic_lights/eca_traffic_lights_d.dds",
+          "normalMap": "/assets/materials/baked_props/eca_traffic_lights/eca_traffic_lights_n.dds",
+          "specularMap": "/assets/materials/baked_props/eca_traffic_lights/eca_traffic_lights_s.dds",
+          "useAnisotropic": true,
+          "vertColor": true
+        },
+        {},
+        {},
+        {}
+      ],
+      "annotation": "TRAFFIC_SIGNALS",
+      "class": "Material",
+      "groundType": "METAL",
+      "mapTo": "eca_traffic_lights",
+      "materialTag0": "beamng",
+      "materialTag1": "building",
+      "materialTag2": "east_coast_usa",
+      "name": "eca_traffic_lights",
+      "persistentId": "24e2c4d5-f87e-4139-9c2f-676c0755e7f9",
+      "translucentBlendOp": "None"
     }
   },
   "small_island": {

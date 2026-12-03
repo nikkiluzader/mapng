@@ -245,18 +245,38 @@ export function buildTrafficSignalObjects(props = []) {
         roundTo(prop.position[1] + Math.sin(prop.yaw) * SIGNAL_MAST.lightForward, 3),
         roundTo(prop.position[2] + SIGNAL_MAST.lightHeight - 0.2, 3),
       ], SIGNAL_MAST.lightHeight));
-    } else if (prop.kind === 'ped_post' || prop.kind === 'ped_head') {
-      // (a pedestrian signal: its own short post, or the head on a pole at the crosswalk's end; static, showing the hand)
+    } else if (prop.kind === 'ped_post') {
+      // (a pedestrian signal's own short post)
       objects.push({
         __parent: 'traffic_signals',
         class: 'TSStatic',
-        name: `${prop.kind}_${i}`,
+        name: `ped_post_${i}`,
         persistentId: generatePersistentId(),
         position: prop.position,
         rotationMatrix: rotationMatrixFromYaw(prop.yaw),
-        shapeName: prop.kind === 'ped_post' ? SIGNAL_POLE_SHAPE : PED_SIGNAL_HEAD.shapeFile,
+        shapeName: SIGNAL_POLE_SHAPE,
         annotation: 'TRAFFIC_SIGNALS',
         useInstanceRenderData: true,
+      });
+    } else if (prop.kind === 'ped_head') {
+      // (a pedestrian head, lit as a vehicle head is: linked to the signal of the traffic alongside its crosswalk, its
+      // walk figure on that signal's green; none to link, it stays dark)
+      objects.push({
+        __parent: 'traffic_signals',
+        class: 'TSStatic',
+        name: `ped_head_${i}`,
+        persistentId: generatePersistentId(),
+        position: prop.position,
+        rotationMatrix: rotationMatrixFromYaw(prop.yaw),
+        shapeName: PED_SIGNAL_HEAD.shapeFile,
+        annotation: 'TRAFFIC_SIGNALS',
+        ...(prop.signalInstance ? { internalName: 'trafficLight', dynamic: true, signalInstance: prop.signalInstance } : {}),
+        useInstanceRenderData: false,
+        instanceColor: 'black',
+        instanceColor1: 'black',
+        instanceColor2: 'black',
+        collisionType: 'None',
+        decalType: 'None',
       });
     } else if (prop.kind === 'signal_head') {
       objects.push({

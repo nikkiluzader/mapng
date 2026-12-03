@@ -975,7 +975,7 @@ const POLE_SPACING_M = 6;
 const POLE_SHARE_M = 9;
 const PED_RADIUS_M = 30;   // crosswalks this near a signalled junction's centre get pedestrian signals
 const PED_SHARE_M = 4;     // a pedestrian head goes on a pole this near the crosswalk's end
-const PED_HEAD_Z = 2.7;
+const PED_HEAD_Z = 2.4;
 const ARM_CLEAR_M = 3;   // (two arms side by side over the same lanes, 1.5 m apart, read as the same tangle as crossed ones)
 const MAST_MAX_HEADS = 3;
 // North America hangs signals on the far side of the junction; elsewhere
@@ -1256,11 +1256,12 @@ function buildSignalProps({ placements = [], projector, roadFeatures = [] }, ter
       if (pmt.kind !== 'traffic_light') continue;
       const c = pmt.center || [pmt.approach.x, pmt.approach.y];
       const key = c.map((v) => v.toFixed(1)).join(',');
-      if (!groups.has(key)) groups.set(key, { c, approaches: [], midblock: !!pmt.midblock });
+      if (!groups.has(key)) groups.set(key, { c, approaches: [], placements: [], midblock: !!pmt.midblock });
       groups.get(key).approaches.push(pmt.approach);
+      groups.get(key).placements.push(pmt);
     }
     const done = [];
-    for (const { c, approaches, midblock } of groups.values()) {
+    for (const { c, approaches, placements: groupPlacements, midblock } of groups.values()) {
       const pts = midblock ? [c, ...walks.filter((w) => fastHypot(w[0] - c[0], w[1] - c[1]) < 6)] : walks.filter((w) => fastHypot(w[0] - c[0], w[1] - c[1]) < PED_RADIUS_M);
       for (const w of pts) {
         // (the road it crosses: the approach whose line passes nearest, within its half width; one crosswalk once)
@@ -1273,6 +1274,11 @@ function buildSignalProps({ placements = [], projector, roadFeatures = [] }, ter
         }
         if (!best) continue;
         const across = [best.dd[1], -best.dd[0]];
+        // (the walk phase: the signal of the traffic alongside the crosswalk, the approach most nearly at right angles to
+        // the road it crosses; at a mid-block crossing, the crossed road's own, whose red lets people cross)
+        const along = groupPlacements.map((pmt) => { const L = fastHypot(pmt.approach.dir[0], pmt.approach.dir[1]) || 1; return [pmt, Math.abs((pmt.approach.dir[0] * best.dd[0] + pmt.approach.dir[1] * best.dd[1]) / L)]; })
+          .sort((p1, p2) => p1[1] - p2[1])[0];
+        const walkInstance = !midblock && along && along[1] < 0.5 ? along[0].instanceName : null;
         const mid = [w[0] - across[0] * ((w[0] - best.ap.x) * across[0] + (w[1] - best.ap.y) * across[1]), w[1] - across[1] * ((w[0] - best.ap.x) * across[0] + (w[1] - best.ap.y) * across[1])];
         const k = mid.map((v) => Math.round(v / 3)).join(',');
         if (done.includes(k)) continue;
@@ -1282,10 +1288,13 @@ function buildSignalProps({ placements = [], projector, roadFeatures = [] }, ter
           let t = best.ap.halfWidth;
           while (t < best.ap.halfWidth + 10 && !clearOfBuiltRoads(mid[0] + across[0] * sgn * t, mid[1] + across[1] * sgn * t)) t += 0.5;
           const end = [mid[0] + across[0] * sgn * (t + 0.6), mid[1] + across[1] * sgn * (t + 0.6)];
-          const face = Math.atan2(-across[1] * sgn, -across[0] * sgn) - Math.PI / 2;   // (its front, local +Y, across the road)
+          // (its front, local -Y, across the road towards the walkers at the other end; its body reaching -X from the pole)
+          const fx = -across[0] * sgn; const fy = -across[1] * sgn;
+          const face = Math.atan2(fx, -fy);
+          const bodyOff = (q) => [q[0] - Math.cos(face) * 0.18, q[1] - Math.sin(face) * 0.18];
           const host = poles.map((q) => [q, fastHypot(q[0] - end[0], q[1] - end[1])]).filter(([, dist]) => dist <= PED_SHARE_M).sort((p1, p2) => p1[1] - p2[1])[0]?.[0];
           if (host) {
-            props.push({ kind: 'ped_head', position: toWorld(host[0] - across[0] * sgn * 0.25, host[1] - across[1] * sgn * 0.25, PED_HEAD_Z), yaw: face });
+            { const q = bodyOff(host); props.push({ kind: 'ped_head', position: toWorld(q[0], q[1], PED_HEAD_Z), yaw: face, signalInstance: walkInstance }); }
             pedOnPoles++;
             continue;
           }
@@ -1302,7 +1311,7 @@ function buildSignalProps({ placements = [], projector, roadFeatures = [] }, ter
           if (!spot) { pedDropped++; continue; }
           poles.push(spot);
           props.push({ kind: 'ped_post', position: toWorld(spot[0], spot[1]), yaw: face });
-          props.push({ kind: 'ped_head', position: toWorld(spot[0] - across[0] * sgn * 0.25, spot[1] - across[1] * sgn * 0.25, PED_HEAD_Z), yaw: face });
+          { const q = bodyOff(spot); props.push({ kind: 'ped_head', position: toWorld(q[0], q[1], PED_HEAD_Z), yaw: face, signalInstance: walkInstance }); }
           pedOnPosts++;
         }
       }
