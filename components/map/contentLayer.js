@@ -9,6 +9,15 @@ import { GROUP_COLOURS } from '../../services/buildContentColours.js';
 const AREA_TYPES = new Set(['building', 'water', 'vegetation', 'parking', 'landuse', 'leisure', 'amenity_area']);
 const MAX_FEATURES = 250000;
 
+// Drawing weight by zoom: full size from zoom 16 in (a street or two on screen), halving every two zoom levels
+// out, so a whole 16 km level's trees read as separate specks instead of one green blot. Never below 0.3.
+export const FULL_WEIGHT_ZOOM = 16;
+export function featureWeight(zoom) {
+  if (!Number.isFinite(zoom) || zoom >= FULL_WEIGHT_ZOOM) return 1;
+  return Math.max(0.3, 2 ** ((zoom - FULL_WEIGHT_ZOOM) / 2));
+}
+const POINT_RADIUS = 2.5;
+
 const mercX = (lng) => ((lng + 180) / 360) * 256;
 const mercY = (lat) => {
   const s = Math.sin((Math.max(-85.05, Math.min(85.05, lat)) * Math.PI) / 180);
@@ -92,6 +101,9 @@ const ContentCanvas = L.Layer.extend({
     const origin = map.getPixelBounds().min;   // (world pixels at this zoom, top-left of the view)
     const ox = origin.x; const oy = origin.y;
     const isOn = this._isOn || (() => true);
+    const w = featureWeight(map.getZoom());
+    const radius = Math.max(0.8, POINT_RADIUS * w);
+    const outline = Math.max(0.4, 0.8 * w);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     for (const p of parts) {
       const on = isOn(p.item);
@@ -102,7 +114,7 @@ const ContentCanvas = L.Layer.extend({
       if (p.kind === 'point') {
         const x = xy[0] * scale - ox; const y = xy[1] * scale - oy;
         if (x < -4 || y < -4 || x > size.x + 4 || y > size.y + 4) continue;
-        ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
         ctx.fillStyle = colour; ctx.fill();
         continue;
       }
@@ -113,9 +125,9 @@ const ContentCanvas = L.Layer.extend({
       if (p.kind === 'area') {
         ctx.closePath();
         ctx.globalAlpha = on ? 0.45 : 0.06; ctx.fillStyle = colour; ctx.fill();
-        ctx.globalAlpha = on ? 0.9 : 0.1; ctx.lineWidth = 0.8; ctx.strokeStyle = colour; ctx.stroke();
+        ctx.globalAlpha = on ? 0.9 : 0.1; ctx.lineWidth = outline; ctx.strokeStyle = colour; ctx.stroke();
       } else {
-        ctx.lineWidth = p.width; ctx.strokeStyle = colour; ctx.stroke();
+        ctx.lineWidth = Math.max(0.5, p.width * w); ctx.strokeStyle = colour; ctx.stroke();
       }
     }
     ctx.globalAlpha = 1;
