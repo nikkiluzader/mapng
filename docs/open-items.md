@@ -281,7 +281,9 @@ Each was open when its section moved. Detail in the H section named.
   slabStallLines`), aisle decals inside dropped, their nav roads kept (`beamngPedestrian.js outsideSlabs`); trees
   sized from height=* / diameter_crown=* (`beamngTrees.js fitMappedSize`). Checked in game: stone car parks and the
   tree row (coverage scene `pavedLots`), St. Augustine before the slabs. Plots `scratch/discord/2026-12-03/`.
-  Open: the slabs in game (St. Augustine); triangles on staug 46k -> 422k (the slabs follow the ground at 1 m).
+  Slabs checked in game on St. Augustine 2026-12-03 (`staug_lots/game_after_*.jpg`). Open: the user's verdict;
+  triangles on staug 46k -> 422k (the slabs follow the ground at 1 m); bare ground where an OSM car park outline
+  stops short of the street (the aisle decal bridges it, as before).
 
 ## Checks owed on shipped work
 
