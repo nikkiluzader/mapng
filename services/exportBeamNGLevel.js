@@ -30,7 +30,8 @@ import { exportSceneTree } from './beamngStageScene.js';
 // a level built in pieces: the pieces (each generated and exported) and then the merge and its zip
 const CHUNKED_PHASE_WEIGHTS = { prepare: 90, zip: 10 };
 export const EXPORT_STEP_GROUPS = [
-  { key: 'prepare', members: ['prepare', 'detail', 'lidar'] },
+  // (downloads: the export's data step still running when the export starts, the app's own phase: ExportPanel.vue)
+  { key: 'prepare', members: ['downloads', 'prepare', 'detail', 'lidar'] },
   { key: 'roads', members: ['roads', 'sidewalks', 'props'] },
   { key: 'terrain', members: ['texture', 'materials', 'ter', 'heightmap', 'thumbnail', 'ground', 'backdrop'] },
   { key: 'buildings', members: ['buildings', 'water', 'furniture'] },

@@ -6,6 +6,7 @@
     variant="primary"
     size="lg"
     prominent
+    data-testid="generate-button"
     :disabled="isGenerating || (useGPXZ && !gpxzApiKey) || nothingToGenerate"
     @click="isCached ? $emit('ready') : $emit('generate', false)"
   >

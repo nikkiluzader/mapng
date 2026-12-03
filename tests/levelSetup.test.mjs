@@ -52,3 +52,18 @@ test('the Game texture slider: its release counts, for the Export step to repain
   s.commitGameTextureBlend();
   assert.equal(s.blendCommit.value, before + 1);
 });
+
+test("Modify (a level's saved options) reaches the Setup step, newer options too", async () => {
+  const { applyExportSettings } = await import('../services/exportSettings.js');
+  const s = useLevelSetup();
+  applyExportSettings({ forestDensity: 'veryDense', buildingTextures: '2k', roadSurface: 'hero', groundAsModels: true, backdropImagery: 'fine', includeBackdrop: true, backdropElevationSource: 'mapterhorn', safeCaps: false }, 'lvl');
+  assert.equal(s.forestDensity.value, 'veryDense');
+  assert.equal(s.buildingTextures.value, '2k');
+  assert.equal(s.roadSurface.value, 'hero');
+  assert.equal(s.groundModels.value, true);
+  assert.equal(s.backdropSource.value, 'mapterhorn');
+  assert.equal(s.safeCaps.value, false);
+  applyExportSettings({}, 'old level');
+  assert.equal(s.buildingTextures.value, 'off', 'a level saved before the option: the default');
+  assert.equal(s.groundModels.value, false);
+});

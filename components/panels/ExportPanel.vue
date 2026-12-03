@@ -662,6 +662,7 @@ import { exportGeoTiff } from '../../services/exportGeoTiff';
 import { buildCommonTraceMetadata, downloadJsonFile } from '../../services/traceability';
 import { createWGS84ToLocal } from '../../services/geoUtils';
 import { exportBeamNGLevel, EXPORT_STEP_GROUPS } from '../../services/exportBeamNGLevel';
+import { exportPhaseWeights } from '../../services/beamngExportReport.js';
 import { terrainMode, terrainShapingOptions, terrainGenerationOptions } from '../../composables/useTerrainMode.js';
 import { desktopApp, exportLevelOnDesktop, prefetchExportDataOnDesktop } from '../../services/platform/desktop.js';
 import { downloadExportData, ensureExportData, exportDataNeeds, exportDataState, forgetExportData, onExportDataChange } from '../../services/exportData.js';
@@ -803,6 +804,17 @@ const exportSteps = computed(() => EXPORT_STEP_GROUPS.map((g) => ({
   // (before the first report every stage counts, so all six show)
   members: g.members.map((m) => [m, beamNGPhase.value ? Number(beamNGPhaseWeights.value[m]) || 0 : 1]),
 })));
+// The export's weights while it waits for its downloads (the exporter's own come with its first report): the
+// downloads' expected seconds in front of the exporter's estimate for this map.
+const waitingPhaseWeights = (td) => {
+  const features = Array.isArray(td?.osmFeatures) ? td.osmFeatures : [];
+  const count = (type) => features.reduce((n, f) => n + (f?.type === type ? 1 : 0), 0);
+  const o = exportDataOptions.value;
+  const size = Math.max(Number(td?.width) || 0, Number(td?.height) || 0);
+  const px = (size / 4096) ** 2;
+  const downloads = (o.includeBackdrop ? 4 + 15 * px : 0) + (o.lidarDecks && o.includeBridges ? 3 : 0) + (o.buildingTextures && o.buildingTextures !== 'off' ? 5 : 0);
+  return { downloads: Math.max(1, downloads), ...exportPhaseWeights({ size, osmFeatureCount: features.length, roadCount: o.roadType === 'none' ? 0 : count('road'), buildingCount: o.includeBuildings ? count('building') : 0, includeBackdrop: o.includeBackdrop }) };
+};
 const beamNGElapsedMs = ref(0);
 const formatStepDuration = (ms) => {
   if (!Number.isFinite(ms)) return '';
@@ -2504,7 +2516,8 @@ const handleBeamNGLevelExport = async ({ keepCheck = false } = {}) => {
         beamNGProgressStep.value = step;
         beamNGProgressPct.value  = pct;
         if (phase) { beamNGPhase.value = phase; beamNGPhaseFraction.value = phaseFraction ?? 0; }
-        if (phaseWeights) beamNGPhaseWeights.value = phaseWeights;
+        // (the downloads waited for before the exporter began keep their place at the front)
+        if (phaseWeights) beamNGPhaseWeights.value = beamNGPhaseWeights.value.downloads ? { downloads: beamNGPhaseWeights.value.downloads, ...phaseWeights } : phaseWeights;
         if (Number.isFinite(elapsedMs)) beamNGElapsedMs.value = elapsedMs;
         if (completed) beamNGProgressDone.value = [...beamNGProgressDone.value, completed];
         console.log(`${BEAMNG_EXPORT_UI_LOG} Progress:`, { step, pct });
@@ -2526,9 +2539,17 @@ const handleBeamNGLevelExport = async ({ keepCheck = false } = {}) => {
     if (desktopApp) desktopExportAbort = new AbortController();
     if (dataTd && exportDataNeeds(dataTd, exportDataOptions.value)) {
       beamNGProgressStep.value = t('exportPanel.ui.dataWaiting');
+      // (the wait is the card's first phase, weighted by what is still to download, with the whole export's
+      // weights behind it, so the bar moves through it and goes on from there: it sat at 0 % with no stage for
+      // as long as a backdrop took, 18 to 45 s in the desktop app's tests, 2026-12-03)
+      const waitWeights = waitingPhaseWeights(dataTd);
+      beamNGPhaseWeights.value = waitWeights; beamNGPhase.value = 'downloads'; beamNGPhaseFraction.value = exportDataState(dataTd, exportDataOptions.value)?.fraction || 0;
       const waiting = ensureExportData(dataTd, exportDataOptions.value, {
         run: runExportData,
-        onProgress: (text) => { beamNGProgressStep.value = `${t('exportPanel.ui.dataWaiting')} ${text}`; },
+        onProgress: (text) => {
+          beamNGProgressStep.value = `${t('exportPanel.ui.dataWaiting')} ${text}`;
+          beamNGPhaseFraction.value = Math.max(beamNGPhaseFraction.value, Number(exportDataState(dataTd, exportDataOptions.value)?.fraction) || 0);
+        },
       }).catch((err) => { console.warn(`${BEAMNG_EXPORT_UI_LOG} Downloading ahead failed; the export fetches what it needs:`, err?.message || err); return null; });
       const cancelled = desktopExportAbort ? new Promise((resolve) => desktopExportAbort.signal.addEventListener('abort', () => resolve(CANCELLED), { once: true })) : null;
       dataResult = await (cancelled ? Promise.race([waiting, cancelled]) : waiting);

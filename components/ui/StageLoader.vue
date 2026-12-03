@@ -6,7 +6,7 @@
        Nothing is cut off (user, 2026-11-23): the stage's name and every line wrap, whatever the window's width; the
        finished lines are all kept in a list that scrolls and stays on its newest line; the card is as wide as the
        window allows up to 40rem and never taller than the window (it scrolls inside). -->
-  <div class="stage-loader w-[min(40rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl bg-white border border-gray-200 dark:bg-gray-950/95 dark:border-white/10 shadow-2xl p-4 sm:p-6 text-left text-gray-900 dark:text-white">
+  <div :data-stage="activeStage" :data-fraction="Number(activeFraction || 0).toFixed(2)" class="stage-loader w-[min(40rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl bg-white border border-gray-200 dark:bg-gray-950/95 dark:border-white/10 shadow-2xl p-4 sm:p-6 text-left text-gray-900 dark:text-white">
     <div class="flex items-center justify-between gap-3 mb-4">
       <span class="font-display text-caption font-semibold uppercase tracking-[0.12em] text-gray-500 dark:text-white/50">{{ title }}</span>
       <span class="font-mono text-caption text-brand dark:text-brand-300 tabular-nums">{{ shownPct }}%</span>

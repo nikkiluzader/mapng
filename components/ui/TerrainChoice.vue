@@ -3,10 +3,8 @@
        touches the elevation. One place for what used to be "Raw terrain"
        here and "Terrain edits" in the export panel. -->
   <div class="space-y-1.5" role="radiogroup" :aria-label="t('terrainChoice.title')">
-    <div class="flex items-baseline justify-between gap-2">
-      <span class="text-xs font-semibold text-gray-700 dark:text-gray-200">{{ t('terrainChoice.title') }}</span>
-      <span class="text-micro text-gray-400 dark:text-gray-500">{{ t('terrainChoice.subtitle') }}</span>
-    </div>
+    <!-- (its title is the Setup section's: components/panels/SetupStep.vue) -->
+    <p class="text-caption text-gray-500 dark:text-gray-400 first-letter:uppercase">{{ t('terrainChoice.subtitle') }}</p>
     <label
       v-for="option in options"
       :key="option.value"

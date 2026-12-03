@@ -6,6 +6,7 @@
 import { setBaseTexture } from '../composables/useBaseTexture.js';
 import { reloadTerrainSettings } from '../composables/useTerrainMode.js';
 import { reloadContentSettings } from '../composables/useBuildContent.js';
+import { reloadLevelSetup } from '../composables/useLevelSetup.js';
 import { sanitizeContentOff, sanitizeExcludeTags } from './buildContent.js';
 import { viewDistanceChoice } from './viewDistance.js';
 import { sanitizeTreeKindsOff, sanitizeTreeModelsOff, sanitizeTreeSwaps } from './beamngTrees.js';
@@ -43,6 +44,11 @@ export function exportSettingsFor(options = {}) {
     mapng_beamNGIncludeBridges: on(options.includeBridges),
     mapng_beamNGIncludeTunnels: on(options.includeTunnels),
     mapng_beamNGLidarDecks: on(options.lidarDecks),
+    // (newer options: a level saved before them keeps the defaults)
+    mapng_beamNGBuildingTextures: ['1k', '2k'].includes(options.buildingTextures) ? options.buildingTextures : 'off',
+    mapng_beamNGRoadSurface: options.roadSurface === 'hero' ? 'hero' : 'decal',
+    mapng_beamNGGroundModels: String(options.groundAsModels === true),
+    mapng_beamNGBackdropImagery: typeof options.backdropImagery === 'string' && options.backdropImagery ? options.backdropImagery : 'standard',
   };
   // What to build: the features off beyond the seven above, and the OSM tags left out one by one
   const OWN_KEYS = new Set(['roadSurfaces', 'buildings', 'trees', 'rocks', 'bridges', 'tunnels']);
@@ -77,6 +83,8 @@ export function applyExportSettings(options = {}, levelName = '') {
   // (the level's terrain edits: the Terrain choice reads them back)
   reloadTerrainSettings();
   reloadContentSettings();
+  // (the Setup step's choices are one shared state: read back from what was just stored, composables/useLevelSetup.js)
+  reloadLevelSetup();
   // (a touched-up texture isn't kept with the level: its source look instead)
   const base = options.baseTexture === 'painted' ? 'hybrid' : options.baseTexture;
   if (base) setBaseTexture(base);
