@@ -1648,7 +1648,8 @@
     "rowMapData": "Dane mapy",
     "exportStale": "Ustawienia zmieniły się od wygenerowania tego terenu. Eksport teraz użyje starego terenu (z jego źródłem wysokości i wyborem terenu). Wygeneruj ponownie, aby użyć nowych ustawień.",
     "generateAgain": "Wygeneruj ponownie",
-    "exportStaleShort": "Ten eksport używa terenu wygenerowanego z wcześniejszymi ustawieniami."
+    "exportStaleShort": "Ten eksport używa terenu wygenerowanego z wcześniejszymi ustawieniami.",
+    "setup": "Ustawienia"
   },
   "exportSettings": {
     "title": "Użyte ustawienia",
@@ -2292,5 +2293,16 @@
     "turn": "Obrót",
     "turnUnit": "° od północy",
     "turnHandle": "Obróć obszar ({deg}°): przeciągnij wokół środka"
+  },
+  "setup": {
+    "making": "Co tworzysz",
+    "terrain": "Teren",
+    "look": "Wygląd poziomu",
+    "roads": "Drogi i linie mapy",
+    "baseTextureMore": "Obraz namalowany na ziemi. Tekstura gry maluje go własnymi kolorami gry z danych mapy i zdjęcia satelitarnego; po wygenerowaniu możesz go poprawić w Eksporcie.",
+    "viewDistanceAuto": "Auto (według mapy)",
+    "backdropRoadOff": "Brak tła wzdłuż drogi: za dużo terenu do pobrania.",
+    "backdropTurnedOff": "Na razie brak tła dla obróconego obszaru.",
+    "groundModelsForced": "Zawsze włączone w trybie drogi i przy kilku kafelkach."
   }
 }

@@ -30,42 +30,10 @@
                 class="w-44 text-xs bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded px-1.5 py-0.5 text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand"
               />
             </SettingRow>
-            <SettingRow v-if="advancedMode" :label="t('exportPanel.viewDistance')" :hint="t('exportPanel.ui.viewDistanceShort')" :more="t('exportPanel.ui.viewDistanceHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')">
-              <select v-model="beamNGViewDistance" :class="SELECT_XS">
-                <option :value="AUTO_VIEW_DISTANCE">{{ t('exportPanel.ui.viewDistanceAuto', { km: autoViewDistanceKm }) }}</option>
-                <option v-for="m in VIEW_DISTANCES_M" :key="m" :value="m">{{ m / 1000 }} km</option>
-              </select>
-            </SettingRow>
-            <!-- the optional texture pack (services/buildingTexturePackStore.js): downloaded once by the data step, kept -->
-            <SettingRow v-if="hasOsmData" :label="t('exportPanel.ui.buildingTextures')" :hint="t('exportPanel.ui.buildingTexturesShort')" :more="t('exportPanel.ui.buildingTexturesHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')">
-              <select v-model="beamNGBuildingTextures" :class="SELECT_XS" data-testid="building-textures">
-                <option value="off">{{ t('exportPanel.ui.buildingTexturesOff') }}</option>
-                <option value="1k">{{ t('exportPanel.ui.buildingTextures_1k') }}</option>
-                <option value="2k">{{ t('exportPanel.ui.buildingTextures_2k') }}</option>
-              </select>
-            </SettingRow>
-            <!-- whom the chosen pack is by -->
-            <p v-if="hasOsmData && texturePackCredits.length" class="pl-4 text-caption leading-snug text-gray-500 dark:text-gray-400" data-testid="building-textures-credit">
-              <i18n-t keypath="exportPanel.ui.buildingTexturesCredit" tag="span">
-                <template #names>
-                  <template v-for="(c, i) in texturePackCredits" :key="c.url"><span v-if="i">, </span><a :href="c.url" target="_blank" rel="noopener noreferrer" class="underline hover:text-brand">{{ c.name }}</a> ({{ c.licence }})</template>
-                </template>
-              </i18n-t>
-            </p>
-            <!-- the pack's download, said here: a failed one would otherwise leave the level on the game's textures unsaid -->
-            <p v-if="hasOsmData && beamNGBuildingTextures !== 'off' && texturePackLine" class="pl-4 text-caption leading-snug" :class="texturePackLine.failed ? 'text-amber-700 dark:text-amber-300' : 'text-gray-500 dark:text-gray-400'" data-testid="building-textures-status">
-              {{ texturePackLine.text }}
-              <button v-if="texturePackLine.failed" type="button" class="ml-1 underline" data-testid="building-textures-retry" @click="retryTexturePack">{{ t('exportPanel.ui.buildingTexturesRetry') }}</button>
-            </p>
+            <!-- the base texture is chosen in Setup (components/panels/SetupStep.vue); touching it up is done here, on
+                 the generated one -->
             <SettingRow :label="t('exportPanel.baseTexture')">
-              <select v-model="beamNGBaseTexture" :class="SELECT_XS" @change="handleBeamNGBaseTextureChange">
-                <option value="none">{{ t('exportPanel.none') }}</option>
-                <option value="hybrid">{{ t('exportPanel.satelliteHybrid') }}</option>
-                <option value="satellite" :disabled="!terrainData?.satelliteTextureUrl">{{ t('exportPanel.satellite') }}</option>
-                <option v-if="hasOsmData" value="osm">{{ t('exportPanel.osm') }}</option>
-                <option v-if="hasOsmData" value="game">{{ t('exportPanel.gameTexture') }}</option>
-                <option v-if="hasPaintedTexture" value="painted">{{ t('exportPanel.touchedUp') }}</option>
-              </select>
+              <span class="text-caption text-gray-700 dark:text-gray-200" data-testid="export-base-texture">{{ baseTextureName }}</span>
               <button
                 @click="openTexturePaint"
                 :disabled="!canPaintTexture || isPreparingTexturePaint"
@@ -80,48 +48,11 @@
                 <Paintbrush v-else :size="12" />
               </button>
             </SettingRow>
-            <SettingRow
-              v-if="beamNGBaseTexture === 'game'"
-              indent
-              :label="t('exportPanel.gameTextureBlend')"
-              :hint="isRepaintingGameTexture ? t('exportPanel.gameTextureBlendRepainting') : isPreparingBlend ? t('exportPanel.gameTextureBlendPreparing') : t('exportPanel.gameTextureBlendShort')"
-              :more="t('exportPanel.gameTextureBlendHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')"
-            >
-              <input
-                type="range" min="0" max="100" step="1"
-                v-model.number="gameTextureBlend"
-                :disabled="isRepaintingGameTexture || isAnyExporting"
-                :aria-label="t('exportPanel.gameTextureBlend')"
-                class="w-28 accent-brand disabled:opacity-50"
-                @pointerdown="prepareLiveBlend"
-                @focus="prepareLiveBlend"
-                @input="onGameTextureBlendInput"
-                @change="applyGameTextureBlend"
-              />
-              <Loader2 v-if="isRepaintingGameTexture || isPreparingBlend" :size="12" class="animate-spin text-brand" />
-              <span v-else class="w-9 text-right text-xs tabular-nums text-gray-600 dark:text-gray-300">{{ gameTextureBlend }}%</span>
-            </SettingRow>
-            <!-- where the ground under mapped areas comes from (services/gameTextureBlend.js, osmTexture.js groundPaintedAsMapped) -->
-            <SettingRow
-              v-if="beamNGBaseTexture === 'game'"
-              indent
-              :label="t('exportPanel.gameTextureGround')"
-              :hint="t('exportPanel.gameTextureGroundShort')"
-              :more="t('exportPanel.gameTextureGroundHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')"
-            >
-              <select v-model="gameTextureGroundChoice" :class="SELECT_XS" :disabled="isRepaintingGameTexture || isAnyExporting" data-testid="game-texture-ground" @change="applyGameTextureGround">
-                <option v-for="g in GAME_TEXTURE_GROUNDS" :key="g" :value="g">{{ t(`exportPanel.gameTextureGround_${g}`) }}</option>
-              </select>
-            </SettingRow>
-            <SettingRow
-              check
-              :model-value="beamNGPbrSource === 'osm'"
-              @update:model-value="beamNGPbrSource = $event ? 'osm' : 'none'"
-              :label="t('exportPanel.pbrMaterials')"
-              :hint="t('exportPanel.ui.pbrHint')"
-              :disabled="!hasOsmData"
-              :disabled-reason="t('exportPanel.ui.needsOsm')"
-            />
+            <!-- the texture pack's download (the data step): a failed one would otherwise leave the level on the game's textures unsaid -->
+            <p v-if="hasOsmData && beamNGBuildingTextures !== 'off' && texturePackLine" class="text-caption leading-snug" :class="texturePackLine.failed ? 'text-amber-700 dark:text-amber-300' : 'text-gray-500 dark:text-gray-400'" data-testid="building-textures-status">
+              {{ texturePackLine.text }}
+              <button v-if="texturePackLine.failed" type="button" class="ml-1 text-brand hover:underline" data-testid="building-textures-retry" @click="retryTexturePack">{{ t('exportPanel.ui.buildingTexturesRetry') }}</button>
+            </p>
             <SettingRow :label="t('exportPanel.seaLevelOffset')" :hint="terrainData?.flat ? t('exportPanel.ui.seaLevelFlat') : t('exportPanel.ui.seaLevelHint')">
               <input
                 :value="terrainData?.flat ? -1 : beamNGSeaLevelOffset"
@@ -139,64 +70,21 @@
 
           <!-- What to build: presets, features in groups, (Advanced) Fine-tuning: WhatToBuild.vue -->
           <WhatToBuild
+            v-if="advancedMode"
             :advanced="advancedMode"
             :has-osm-data="hasOsmData"
             :osm-features="osmFeaturesRaw"
-            v-model:forest-density="beamNGForestDensity"
-            v-model:lidar-decks="beamNGLidarDecks"
-            v-model:safe-caps="beamNGSafeCaps"
-            v-model:assume-parking="beamNGAssumeParking"
-            v-model:follow-survey="beamNGFollowSurvey"
-            v-model:bundle-osm="beamNGBundleOsm"
-            v-model:ground-models="beamNGGroundModels"
-            v-model:decal-sidewalks="beamNGDecalSidewalks"
-            v-model:road-surface="beamNGRoadSurface"
-            v-model:curb-height="beamNGCurbHeight"
             v-model:tree-kinds-off="beamNGTreeKindsOff"
             v-model:tree-swaps="beamNGTreeSwaps"
             v-model:tree-models-off="beamNGTreeModelsOff"
           />
 
-          <!-- Terrain: chosen once, in the elevation section (TerrainChoice); here only what this level gets -->
-          <SettingCard v-if="advancedMode" :title="t('exportPanel.ui.cardTerrain')">
-            <p class="text-caption leading-snug text-gray-700 dark:text-gray-200">{{ t(`exportPanel.ui.terrainSummary_${terrainMode}`) }}</p>
-            <p v-if="terrainChoiceChangedSinceGenerate" class="text-caption leading-snug text-amber-700 dark:text-amber-300">{{ t('exportPanel.ui.terrainRegenerate') }}</p>
-            <ShortHint :more="`${t('exportPanel.ui.terrainChangeHere')} ${t('exportPanel.ui.reportNote')}`" />
-          </SettingCard>
-
-          <!-- Elevation around the map, beyond its edges -->
-          <SettingCard :title="t('exportPanel.ui.cardSurroundings')">
-            <p v-if="isRoadLevel" data-testid="backdrop-road-off" class="text-caption leading-snug text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.backdropRoadOff') }}</p>
-            <!-- (nor for a turned area yet: the tiles round it are fetched north-up, services/surroundingTiles.js) -->
-            <p v-else-if="isTurnedLevel" data-testid="backdrop-turned-off" class="text-caption leading-snug text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.backdropTurnedOff') }}</p>
-            <SettingRow v-else :label="t('exportPanel.includeBackdrop')" :hint="backdropNotHere ? t('exportPanel.ui.backdropNotHere') : t(`exportPanel.ui.backdropHint_${beamNGBackdropSource}`)">
-              <select v-model="beamNGBackdropSource" :class="SELECT_XS">
-                <option value="off">{{ t('exportPanel.ui.backdropOff') }}</option>
-                <option value="global30m">{{ t('exportPanel.ui.backdropGlobal') }}</option>
-                <!-- (a source with no data for this map is listed, greyed: services/backdropSources.js) -->
-                <option value="mapterhorn">{{ t('exportPanel.ui.backdropMapterhorn') }}</option>
-                <option value="usgs1m" :disabled="!backdropCovers('usgs1m')">{{ t('exportPanel.ui.backdropUsgs') }}</option>
-                <option value="kron86" :disabled="!backdropCovers('kron86')">{{ t('exportPanel.ui.backdropKron86') }}</option>
-                <option value="gpxz" :disabled="!canUseGpxzBackdrop">GPXZ</option>
-              </select>
-            </SettingRow>
-            <!-- how fine a satellite picture the backdrop gets (services/backdropImagery.js) -->
-            <SettingRow
-              v-if="!isRoadLevel && beamNGBackdropSource !== 'off'"
-              indent
-              :label="t('exportPanel.ui.backdropImagery')"
-              :hint="backdropImageryHint"
-              :disabled="beamNGBackdropSource !== 'global30m'"
-              :disabled-reason="t('exportPanel.ui.backdropImageryOwn')"
-            >
-              <select v-model="beamNGBackdropImagery" :class="SELECT_XS" :disabled="beamNGBackdropSource !== 'global30m'">
-                <option v-for="id in BACKDROP_IMAGERY_IDS" :key="id" :value="id">{{ t(`exportPanel.ui.backdropImagery_${id}`) }}</option>
-              </select>
-            </SettingRow>
-            <p v-if="!isRoadLevel && beamNGBackdropSource === 'global30m' && backdropPlan.limited" class="pl-4 text-caption leading-snug text-amber-700 dark:text-amber-300">
+          <!-- the downloads the export needs (backdrop chosen in Setup, bridge survey, texture pack): how they go -->
+          <div class="space-y-1 px-1">
+            <p v-if="!isRoadLevel && beamNGBackdropSource === 'global30m' && backdropPlan.limited" class="text-caption leading-snug text-amber-700 dark:text-amber-300">
               {{ t(desktopApp ? 'exportPanel.ui.backdropImageryLimitedDesktop' : 'exportPanel.ui.backdropImageryLimitedWeb', { mpp: backdropPlan.metresPerPixel.toFixed(1) }) }}
             </p>
-            <p v-else-if="!isRoadLevel && beamNGBackdropSource === 'global30m' && backdropPlan.tiles > BACKDROP_MANY_TILES" class="pl-4 text-caption leading-snug text-amber-700 dark:text-amber-300">
+            <p v-else-if="!isRoadLevel && beamNGBackdropSource === 'global30m' && backdropPlan.tiles > BACKDROP_MANY_TILES" class="text-caption leading-snug text-amber-700 dark:text-amber-300">
               {{ t('exportPanel.ui.backdropImagerySlow', { n: backdropPlan.tiles.toLocaleString() }) }}
             </p>
             <p v-if="exportDataStatus && exportDataStatus.status !== 'idle'" class="text-caption leading-snug" :class="exportDataStatus.status === 'failed' ? 'text-amber-700 dark:text-amber-300' : 'text-gray-500 dark:text-gray-400'">
@@ -204,7 +92,7 @@
                 ? t('exportPanel.ui.dataRunning', { pct: Math.round((exportDataStatus.fraction || 0) * 100) })
                 : exportDataStatus.status === 'done' ? t('exportPanel.ui.dataDone') : t('exportPanel.ui.dataFailed') }}
             </p>
-          </SettingCard>
+          </div>
 
           <!-- How heavy the level will be (services/levelWeight.js): warnings, never a block -->
           <SettingCard :title="t('exportPanel.weight.title')">
@@ -783,7 +671,7 @@ import { openHotspotPrivacy, reportExport, useExportHotspots } from '../../compo
 import SettingSection from '../base/SettingSection.vue';
 import SettingCard from '../base/SettingCard.vue';
 import SettingRow from '../base/SettingRow.vue';
-import { BACKDROP_APPLIED_KEY } from '../../services/exportSettings.js';
+import { useLevelSetup } from '../../composables/useLevelSetup.js';
 import { BACKDROP_IMAGERY_IDS, backdropImageryId, backdropImageryPlan, WEB_STITCH_LIMIT_PX, DESKTOP_STITCH_LIMIT_PX } from '../../services/backdropImagery.js';
 import { readGameTextureBlend, writeGameTextureBlend, repaintGameTexture, canBlendLive, prepareBlendAnchors, composeBlend, commitGameTextureCanvas, readGameTextureGround, writeGameTextureGround, GAME_TEXTURE_GROUNDS } from '../../services/gameTextureBlend.js';
 import WhatToBuild from './WhatToBuild.vue';
@@ -947,7 +835,12 @@ const resolveBeamNGBaseTexture = (terrainData, preferred = 'game') => {
 // (e.g. 'painted' only exists after a touch-up).
 // (shared with the 3D preview's texture buttons: composables/useBaseTexture.js)
 const { baseTexture: beamNGBaseTexturePreference, setBaseTexture } = useBaseTexture();
+// (the choices made once for the level live in the Setup step: composables/useLevelSetup.js)
+const setup = useLevelSetup();
 const beamNGBaseTexture = ref(resolveBeamNGBaseTexture(props.terrainData, beamNGBaseTexturePreference.value));
+// (its name, for the line that says what the level gets: chosen in Setup)
+const BASE_TEXTURE_LABELS = { none: 'exportPanel.none', hybrid: 'exportPanel.satelliteHybrid', satellite: 'exportPanel.satellite', osm: 'exportPanel.osm', game: 'exportPanel.gameTexture', painted: 'exportPanel.touchedUp' };
+const baseTextureName = computed(() => t(BASE_TEXTURE_LABELS[beamNGBaseTexture.value] || 'exportPanel.none'));
 const handleBeamNGBaseTextureChange = () => {
   setBaseTexture(beamNGBaseTexture.value);
 };
@@ -959,9 +852,11 @@ watch(beamNGBaseTexturePreference, (preferred) => {
 // Game texture: how much of the satellite image it takes (services/gameTextureBlend.js).
 // Released, the slider repaints the texture in place: the 3D preview shows it,
 // the export uses it, and the next Generate paints at the same setting.
-const gameTextureBlend = ref(readGameTextureBlend());
+const gameTextureBlend = setup.gameTextureBlend;
 const paintedGameTextureBlend = ref(gameTextureBlend.value);
 const exportFinished = ref(false);
+// (the Game texture is repainted only while it is the level's texture and nothing exports)
+const canPaintGameTexture = () => beamNGBaseTexture.value === 'game' && !isAnyExporting.value;
 const isRepaintingGameTexture = ref(false);
 // Live: the texture painted once at 0, 50 and 100 % (the first time the slider
 // is touched), then cross-faded as it moves, so it follows the hand. Larger
@@ -1021,9 +916,15 @@ const applyGameTextureBlend = async () => {
   }
 };
 onUnmounted(() => { if (blendFrame) cancelAnimationFrame(blendFrame); });
+// (the slider is in the Setup step: it moves the shared value, and its release counts in blendCommit)
+watch(gameTextureBlend, (v) => { if (v !== paintedGameTextureBlend.value && canPaintGameTexture()) onGameTextureBlendInput(); });
+watch(setup.blendCommit, () => { if (canPaintGameTexture()) applyGameTextureBlend(); });
+watch(setup.gameTextureGround, (v, was) => { if (v !== was && canPaintGameTexture()) applyGameTextureGround(); });
+watch([isRepaintingGameTexture, isPreparingBlend], ([r, p]) => { setup.textureBusy.value = r ? 'repainting' : p ? 'preparing' : ''; }, { immediate: true });
+onUnmounted(() => { setup.textureBusy.value = ''; });
 // (the ground under mapped areas: a repaint at the blend as it stands; the live-blend anchors were painted with the
 // old choice, so they go)
-const gameTextureGroundChoice = ref(readGameTextureGround());
+const gameTextureGroundChoice = setup.gameTextureGround;
 const applyGameTextureGround = async () => {
   writeGameTextureGround(gameTextureGroundChoice.value);
   blendAnchors.value = null;
@@ -1033,30 +934,13 @@ const applyGameTextureGround = async () => {
     if (await repaintGameTexture(props.terrainData, gameTextureBlend.value, { from: toRaw(props.terrainData) })) { paintedGameTextureBlend.value = gameTextureBlend.value; store.textureRevision++; }
   } catch (err) { console.error('[Game Texture] repaint failed:', err); } finally { isRepaintingGameTexture.value = false; }
 };
-const legacyIncludeBackdrop = localStorage.getItem('mapng_beamNGIncludeBackdrop');
-// The backdrop starts Off with every terrain: choosing one starts its download
-// at once, so it is never chosen for the user. The one exception: settings
-// just applied that ask for it (a level being modified, a share code), which
-// leave BACKDROP_APPLIED_KEY for the next terrain.
-const takeAppliedBackdrop = () => {
-  try {
-    if (localStorage.getItem(BACKDROP_APPLIED_KEY) !== '1') return 'off';
-    return localStorage.getItem('mapng_beamNGBackdropSource') || (legacyIncludeBackdrop === 'true' ? 'global30m' : 'off');
-  } catch { return 'off'; }
-};
-const beamNGBackdropSource = ref(takeAppliedBackdrop());
-// (the panel opens with its terrain: the applied settings were for this one)
-if (props.terrainData) { try { localStorage.removeItem(BACKDROP_APPLIED_KEY); } catch { /* private mode */ } }
-watch(() => props.terrainData, (td, was) => {
-  if (!td || td === was) return;
-  beamNGBackdropSource.value = takeAppliedBackdrop();
-  try { localStorage.removeItem(BACKDROP_APPLIED_KEY); } catch { /* private mode */ }
-});
+// The backdrop: chosen in the Setup step and remembered (composables/useLevelSetup.js); its tiles download
+// in the export's data step, right after Generate.
+const beamNGBackdropSource = setup.backdropSource;
 // The backdrop's satellite imagery: Standard is what it has always been; finer
 // costs downloads and memory. A browser tab is held to a smaller stitched
 // picture than the desktop app (services/backdropImagery.js).
-const beamNGBackdropImagery = ref(backdropImageryId(localStorage.getItem('mapng_beamNGBackdropImagery')));
-watch(beamNGBackdropImagery, (v) => localStorage.setItem('mapng_beamNGBackdropImagery', v));
+const beamNGBackdropImagery = setup.backdropImagery;
 const backdropStitchLimit = desktopApp ? DESKTOP_STITCH_LIMIT_PX : WEB_STITCH_LIMIT_PX;
 const BACKDROP_MANY_TILES = 600;
 const backdropPlan = computed(() => backdropImageryPlan({ quality: beamNGBackdropImagery.value, bounds: props.terrainData?.bounds, stitchLimit: backdropStitchLimit, mapSize: props.terrainData?.width }));
@@ -1070,41 +954,38 @@ const beamNGIncludeBuildings = legacyOn.buildings;
 const beamNGIncludeWater = computed(() => ['rivers', 'lakes', 'sea'].map((id) => (built(id) ? 1 : 0)).join(''));
 // Structures and the export's terrain shaping (advanced mode; basic builds
 // and shapes everything). Off, the export leaves those heights as generated.
-const storedOn = (key) => localStorage.getItem(key) !== 'false';
 const beamNGIncludeBridges = legacyOn.bridges;
 const beamNGIncludeTunnels = legacyOn.tunnels;
-const beamNGLidarDecks = ref(storedOn('mapng_beamNGLidarDecks'));
+const beamNGLidarDecks = setup.lidarDecks;
 const beamNGSeaLevelOffset = ref(normalizeBeamNGSeaLevelOffset(localStorage.getItem('mapng_beamNGSeaLevelOffset')));
 const beamNGIncludeTrees = legacyOn.trees;
 // how thick woods stand (advanced; basic: normal): exportBeamNGLevel FOREST_DENSITY
 const FOREST_DENSITY_KEYS = ['light', 'normal', 'dense', 'veryDense'];
-const storedForestDensity = localStorage.getItem('mapng_beamNGForestDensity');
-const beamNGForestDensity = ref(FOREST_DENSITY_KEYS.includes(storedForestDensity) ? storedForestDensity : 'normal');
+const beamNGForestDensity = setup.forestDensity;
 // (the optional texture pack: off, 1k or 2k; services/buildingTexturePackStore.js)
-const beamNGBuildingTextures = ref(textureQuality(localStorage.getItem('mapng_beamNGBuildingTextures')) || 'off');
-watch(beamNGBuildingTextures, (v) => localStorage.setItem('mapng_beamNGBuildingTextures', v));
+const beamNGBuildingTextures = setup.buildingTextures;
 // (how far the game draws: services/viewDistance.js)
-const beamNGViewDistance = ref(viewDistanceChoice(localStorage.getItem('mapng_beamNGViewDistance')));
+const beamNGViewDistance = setup.viewDistance;
 // (what Auto comes to for this map: its width, 4 km at least, 16 km at most)
 const autoViewDistanceKm = computed(() => autoViewDistance((Number(props.terrainData?.width) || 0) * resolveProcessingMetersPerPixel(props.terrainData)) / 1000);
 const beamNGIncludeRocks = legacyOn.rocks;
 // content caps (buildings, fences, lamps, trees ...): off builds everything the map has
-const beamNGSafeCaps = ref(storedOn('mapng_beamNGSafeCaps'));
+const beamNGSafeCaps = setup.safeCaps;
 // (Fine-tuning: a parking lane a side on town streets with no parking tags; services/roadWidth.js)
 // (off unless switched on: since 0.3.1 a town street with no parking tags is built at its driving width; a
 // tester's 6 m streets came out 10.6 m wide and over where the sidewalks belong)
-const beamNGAssumeParking = ref(localStorage.getItem('mapng_beamNGAssumeParking') === 'true');
+const beamNGAssumeParking = setup.assumeParking;
 // every road follows the slope the lidar survey measured, main roads too (off: tertiary and smaller only)
-const beamNGFollowSurvey = ref(localStorage.getItem('mapng_beamNGFollowSurvey') !== 'false');   // (on unless switched off)
-const beamNGBundleOsm = ref(localStorage.getItem('mapng_beamNGBundleOsm') !== 'false');
+const beamNGFollowSurvey = setup.followSurvey;
+const beamNGBundleOsm = setup.bundleOsm;
 // (experimental, off unless switched on: the ground as models, no TerrainBlock: exportBeamNGLevel.js groundAsModels)
-const beamNGGroundModels = ref(localStorage.getItem('mapng_beamNGGroundModels') === 'true');   // (on unless switched off: the map data in the level for bug reports)
+const beamNGGroundModels = setup.groundModels;
 // (Fine-tuning: sidewalks as flat decals instead of raised meshes; exportBeamNGLevel.js sidewalkStyle)
-const beamNGDecalSidewalks = ref(localStorage.getItem('mapng_beamNGDecalSidewalks') === 'true');
+const beamNGDecalSidewalks = setup.decalSidewalks;
 // (Fine-tuning: road surfaces as MapNG's decal roads, or experimental Hero Roads; exportBeamNGLevel.js roadSurface)
-const beamNGRoadSurface = ref(localStorage.getItem('mapng_beamNGRoadSurface') === 'hero' ? 'hero' : 'decal');
+const beamNGRoadSurface = setup.roadSurface;
 // (Fine-tuning: the raised sidewalks' height over the road; beamngSidewalks.js CURB_HEIGHTS_M)
-const beamNGCurbHeight = ref(['standard', 'low', 'flush'].includes(localStorage.getItem('mapng_beamNGCurbHeight')) ? localStorage.getItem('mapng_beamNGCurbHeight') : 'standard');
+const beamNGCurbHeight = setup.curbHeight;
 // (Fine-tuning: tree kinds left out of the area's mix; services/beamngTrees.js)
 const storedList = (key) => { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; } };
 const beamNGTreeKindsOff = ref(sanitizeTreeKindsOff(storedList('mapng_beamNGTreeKindsOff')));
@@ -1391,6 +1272,7 @@ const handleTexturePaintSave = ({ compositeBlob, paintLayerBlob }) => {
     td.paintedTextureSource = texturePaintSourceKind.value;
     paintedTick.value++;
     beamNGBaseTexture.value = 'painted';
+    setBaseTexture('painted');   // (the Setup step shows it too)
   }
   closeTexturePaint();
 };
@@ -1462,10 +1344,7 @@ const showExport2D = ref(localStorage.getItem('mapng_showExport2D') !== 'false')
 const showExport3D = ref(localStorage.getItem('mapng_showExport3D') !== 'false');
 const showExportBeamNG = ref(localStorage.getItem('mapng_showExportBeamNG') !== 'false');
 // Migrate legacy boolean value from old 'mapng_beamNGGeneratePbr' key.
-const _legacyPbr = localStorage.getItem('mapng_beamNGGeneratePbr');
-const _defaultPbrSource = localStorage.getItem('mapng_beamNGPbrSource')
-  ?? (_legacyPbr === 'false' ? 'none' : 'osm');
-const beamNGPbrSource = ref(_defaultPbrSource);
+const beamNGPbrSource = setup.pbrSource;
 const showExportGeo = ref(localStorage.getItem('mapng_showExportGeo') !== 'false');
 
 // ---- "Level up to date": nothing changed since the last export --------------
@@ -1609,9 +1488,6 @@ const updatePreviewUrl = async (sourceUrl, targetRef, nextToken) => {
 watch(showExport2D, (v) => localStorage.setItem('mapng_showExport2D', String(v)));
 watch(showExport3D, (v) => localStorage.setItem('mapng_showExport3D', String(v)));
 watch(showExportBeamNG, (v) => localStorage.setItem('mapng_showExportBeamNG', String(v)));
-watch(beamNGPbrSource, (v) => localStorage.setItem('mapng_beamNGPbrSource', v));
-watch(beamNGBackdropSource, (v) => localStorage.setItem('mapng_beamNGBackdropSource', v));
-watch(beamNGLidarDecks, (v) => localStorage.setItem('mapng_beamNGLidarDecks', String(v)));
 watch(beamNGSeaLevelOffset, (v) => {
   const normalized = normalizeBeamNGSeaLevelOffset(v);
   if (normalized !== v) {
@@ -1620,16 +1496,6 @@ watch(beamNGSeaLevelOffset, (v) => {
   }
   localStorage.setItem('mapng_beamNGSeaLevelOffset', String(normalized));
 });
-watch(beamNGForestDensity, (v) => localStorage.setItem('mapng_beamNGForestDensity', v));
-watch(beamNGViewDistance, (v) => localStorage.setItem('mapng_beamNGViewDistance', String(viewDistanceChoice(v))));
-watch(beamNGSafeCaps, (v) => localStorage.setItem('mapng_beamNGSafeCaps', String(v)));
-watch(beamNGAssumeParking, (v) => localStorage.setItem('mapng_beamNGAssumeParking', String(v)));
-watch(beamNGFollowSurvey, (v) => localStorage.setItem('mapng_beamNGFollowSurvey', String(v)));
-watch(beamNGBundleOsm, (v) => localStorage.setItem('mapng_beamNGBundleOsm', String(v)));
-watch(beamNGGroundModels, (v) => localStorage.setItem('mapng_beamNGGroundModels', String(v)));
-watch(beamNGDecalSidewalks, (v) => localStorage.setItem('mapng_beamNGDecalSidewalks', String(v)));
-watch(beamNGRoadSurface, (v) => localStorage.setItem('mapng_beamNGRoadSurface', v === 'hero' ? 'hero' : 'decal'));
-watch(beamNGCurbHeight, (v) => localStorage.setItem('mapng_beamNGCurbHeight', v));
 watch(beamNGTreeKindsOff, (v) => localStorage.setItem('mapng_beamNGTreeKindsOff', JSON.stringify(sanitizeTreeKindsOff(v))));
 watch(beamNGTreeSwaps, (v) => localStorage.setItem('mapng_beamNGTreeSwaps', JSON.stringify(sanitizeTreeSwaps(v))));
 watch(beamNGTreeModelsOff, (v) => localStorage.setItem('mapng_beamNGTreeModelsOff', JSON.stringify(sanitizeTreeModelsOff(v))));

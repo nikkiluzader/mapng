@@ -1648,7 +1648,8 @@
     "rowMapData": "Kartendaten",
     "exportStale": "Deine Einstellungen haben sich seit dem Erzeugen dieses Geländes geändert. Ein Export jetzt verwendet das alte Gelände (mit seiner Höhenquelle und Geländewahl). Erzeuge es erneut, um die neuen Einstellungen zu verwenden.",
     "generateAgain": "Erneut erzeugen",
-    "exportStaleShort": "Dieser Export verwendet das mit deinen früheren Einstellungen erzeugte Gelände."
+    "exportStaleShort": "Dieser Export verwendet das mit deinen früheren Einstellungen erzeugte Gelände.",
+    "setup": "Einrichtung"
   },
   "exportSettings": {
     "title": "Verwendete Einstellungen",
@@ -2292,5 +2293,16 @@
     "turn": "Drehung",
     "turnUnit": "° von Norden",
     "turnHandle": "Bereich drehen ({deg}°): um die Mitte ziehen"
+  },
+  "setup": {
+    "making": "Was du erstellst",
+    "terrain": "Gelände",
+    "look": "Aussehen des Levels",
+    "roads": "Straßen und Kartenlinien",
+    "baseTextureMore": "Das Bild auf dem Boden. Die Spieltextur malt es in den eigenen Farben des Spiels aus den Kartendaten und dem Satellitenbild; nach dem Generieren kannst du es im Export nachbearbeiten.",
+    "viewDistanceAuto": "Auto (folgt der Karte)",
+    "backdropRoadOff": "Kein Hintergrund entlang einer Straße: zu viel Land zum Herunterladen.",
+    "backdropTurnedOff": "Für einen gedrehten Bereich noch kein Hintergrund.",
+    "groundModelsForced": "Im Straßenmodus und mit mehreren Kacheln immer an."
   }
 }

@@ -1,6 +1,6 @@
 <template>
   <div class="flex-1 min-h-0 flex flex-col">
-  <WizardLayout v-model="step" :steps="wizardSteps">
+  <WizardLayout v-model="step" :steps="wizardSteps" :first="0">
     <!-- Basic / Advanced: advanced restores the map-maker tools (2D/3D asset
          downloads, Surrounding Tiles, per-category level export options). -->
     <template #bar>
@@ -17,6 +17,17 @@
     </template>
 
     <!-- 1. Where: the place, how big and how detailed -->
+    <!-- 0. Setup: the choices made once for the whole map (components/panels/SetupStep.vue) -->
+    <div v-show="step === 0">
+      <SetupStep
+        :elevation-source="elevationSource"
+        :upload="!!uploadedElevationFile && (!Array.isArray(uploadedElevationFile) || uploadedElevationFile.length > 0)"
+        :fetch-o-s-m="fetchOSM"
+        :gpxz-ok="elevationSource === 'gpxz' && !!gpxzApiKey"
+        v-model:osm-lines-as-drawn="osmLinesAsDrawn"
+        v-model:paved-areas-rounded="pavedAreasRounded"
+      />
+    </div>
     <div v-show="step === 1" class="space-y-5">
       <SettingSection v-model:open="showCoordinates" :title="t('controlPanel.ui.location')" :icon="MapPin">
         <fieldset :disabled="store.boxLocked" :class="store.boxLocked ? 'opacity-60' : ''" :title="store.boxLocked ? (store.boxLockedByBackground ? t('backgroundAreas.lockedField') : t('map.lockedField')) : null">
@@ -265,11 +276,6 @@
           :meta="uploadedElevationMeta"
           :vertical-unit-override="elevationUnitOverride"
         />
-          <!-- Terrain: how much MapNG shapes the elevation (advanced; basic is always Ready to drive) -->
-          <p v-if="!store.advancedMode" class="text-caption leading-snug text-gray-500 dark:text-gray-400 px-1">{{ t('terrainChoice.basicNote') }}</p>
-          <SettingCard v-else>
-            <TerrainChoice :elevation-source="elevationSource" :upload="!!uploadedElevationFile && (!Array.isArray(uploadedElevationFile) || uploadedElevationFile.length > 0)" />
-          </SettingCard>
         </ElevationSourceSelector>
 
       <!-- every elevation source this place has, side by side (its own section, after the choice) -->
@@ -315,39 +321,6 @@
             :disabled="!fetchOSM"
             :disabled-reason="t('controlPanel.ui.needsOsmOn')"
           />
-          <!-- (services/satRoadWidth.js: off unless chosen; it downloads fine satellite tiles along the roads) -->
-          <SettingRow
-            check
-            data-testid="measure-road-widths"
-            v-model="measureRoadWidths"
-            :label="t('controlPanel.measureRoadWidths')"
-            :hint="t('controlPanel.measureRoadWidthsShort')"
-            :more="t('controlPanel.measureRoadWidthsHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')"
-            :disabled="!fetchOSM"
-            :disabled-reason="t('controlPanel.ui.needsOsmOn')"
-          />
-          <!-- (services/roadCurves.js: off, Generate rounds the corners of roads, railways and paths) -->
-          <SettingRow
-            check
-            data-testid="osm-lines-as-drawn"
-            v-model="osmLinesAsDrawn"
-            :label="t('controlPanel.osmLinesAsDrawn')"
-            :hint="t('controlPanel.osmLinesAsDrawnShort')"
-            :more="t('controlPanel.osmLinesAsDrawnHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')"
-            :disabled="!fetchOSM"
-            :disabled-reason="t('controlPanel.ui.needsOsmOn')"
-          />
-          <!-- (services/areaCurves.js: on, Generate rounds the curve corners of paved areas) -->
-          <SettingRow
-            check
-            data-testid="paved-areas-rounded"
-            v-model="pavedAreasRounded"
-            :label="t('controlPanel.pavedAreasRounded')"
-            :hint="t('controlPanel.pavedAreasRoundedShort')"
-            :more="t('controlPanel.pavedAreasRoundedHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')"
-            :disabled="!fetchOSM"
-            :disabled-reason="t('controlPanel.ui.needsOsmOn')"
-          />
         </SettingCard>
 
       </SettingSection>
@@ -356,19 +329,6 @@
 
     <!-- 3. Generate: the whole setup at a glance, then the buttons below -->
     <div v-show="step === 3" class="space-y-4">
-      <!-- what is being made (Advanced): the Export step shows only what it needs (composables/useWorkflow.js) -->
-      <div v-if="store.advancedMode" class="space-y-1.5" data-testid="workflow-choice">
-        <div class="text-micro font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">{{ t('wizard.making') }}</div>
-        <div role="radiogroup" :aria-label="t('wizard.making')" class="grid grid-cols-3 gap-1 p-1 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
-          <button
-            v-for="w in WORKFLOWS" :key="w" type="button" role="radio" :aria-checked="workflow === w" :data-testid="`workflow-${w}`"
-            class="px-2 py-1 rounded text-caption transition-colors"
-            :class="workflow === w ? 'bg-brand text-white shadow-sm font-medium' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-white dark:hover:bg-gray-700'"
-            @click="workflow = w"
-          >{{ t(`wizard.flow_${w}`) }}</button>
-        </div>
-        <p class="text-caption leading-snug text-gray-500 dark:text-gray-400">{{ t(`wizard.flowHint_${workflow}`) }}</p>
-      </div>
       <div class="space-y-1.5">
         <div class="text-micro font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">{{ t('wizard.review') }}</div>
         <GenerateSummary rows :items="summaryItems" @step="(n) => step = n" />
@@ -513,6 +473,8 @@ import { useRoadMode } from '../../composables/useRoadMode.js';
 import { estimateGenerateMemory, memoryFit } from '../../services/memoryEstimate.js';
 import { CHUNK_PX } from '../../services/chunkLayout.js';
 import ExportPanel from './ExportPanel.vue';
+import SetupStep from './SetupStep.vue';
+import { reloadLevelSetup } from '../../composables/useLevelSetup.js';
 import { useMainStore } from '../../stores/mainStore';
 import GenerateActions from '../controls/GenerateActions.vue';
 import ElevationUploadControl from '../controls/ElevationUploadControl.vue';
@@ -622,9 +584,9 @@ const { on: osmLinesAsDrawn } = useOsmLinesAsDrawn();
 const { on: pavedAreasRounded } = usePavedAreasRounded();
 const { workflow } = useWorkflow();
 watch(showMeasureRoadWidths, async () => {
-  step.value = 2;
+  step.value = 0;
   await nextTick();
-  const section = document.getElementById('mapng-sec-mapdata');
+  const section = document.getElementById('mapng-sec-setup-roads');
   section?.querySelector('button[aria-expanded="false"]')?.click();
   await nextTick();
   const row = document.querySelector('[data-testid="measure-road-widths"]') || section;
@@ -699,10 +661,11 @@ const summaryItems = computed(() => {
   const mode = store.advancedMode ? terrainMode.value : 'ready';
   const fromFile = fetchOSM.value && osmFile.value && osmFileCoverage(osmFile.value.bounds, selectionArea.value).coverage !== 'none';
   return [
+    ...(store.advancedMode ? [{ key: 'making', rowLabel: t('setup.making'), label: t(`wizard.flow_${workflow.value}`), target: 'mapng-sec-making', step: 0 }] : []),
     { key: 'area', rowLabel: t('wizard.rowArea'), label: noRoad ? t('road.noneYet') : t('genSummary.area', { w: kmOf(wPx), h: kmOf(hPx) }), target: 'mapng-sec-area', step: 1, warn: noRoad },
     ...(noRoad ? [] : [{ key: 'px', rowLabel: t('wizard.rowResolution'), label: t('genSummary.px', { px: shape ? `${wPx} × ${hPx}` : props.resolution }), target: 'mapng-sec-area', step: 1 }]),
     { key: 'source', rowLabel: t('wizard.rowElevation'), label: t(`genSummary.source_${upload ? 'upload' : elevationSource.value}`), target: 'mapng-sec-elevation', step: 2 },
-    { key: 'terrain', rowLabel: t('wizard.rowTerrain'), label: t(`terrainChoice.${mode}`), target: 'mapng-sec-elevation', step: 2, warn: mode === 'untouched' },
+    { key: 'terrain', rowLabel: t('wizard.rowTerrain'), label: t(`terrainChoice.${mode}`), target: 'mapng-sec-terrain', step: 0, warn: mode === 'untouched' },
     { key: 'osm', rowLabel: t('wizard.rowMapData'), label: t(!fetchOSM.value ? 'genSummary.osmOff' : fromFile ? 'genSummary.osmFile' : 'genSummary.osmOn'), target: 'mapng-sec-mapdata', step: 2, warn: !fetchOSM.value },
   ];
 });
@@ -710,13 +673,14 @@ const summaryItems = computed(() => {
 // The wizard (components/ui/WizardLayout.vue): Where, Built from, Generate,
 // and Export once there is terrain to export. After generating it moves on
 // to Export by itself.
-const step = ref(1);
+const step = ref(0);
 // (a step stays ticked once moved past, wherever the user goes after: going
 // back to look at Location doesn't untick it; with terrain made, Location and
 // Sources are done; Generate is ticked while the terrain matches the settings)
-const furthestStep = ref(1);
+const furthestStep = ref(0);
 watch(step, (n) => { furthestStep.value = Math.max(furthestStep.value, n); store.exportStepOpen = n === 4; }, { immediate: true });
 const wizardSteps = computed(() => [
+  { key: 'setup', label: t('wizard.setup'), done: furthestStep.value > 0 || !!props.terrainData },
   { key: 'where', label: t('panelSteps.where'), done: furthestStep.value > 1 || !!props.terrainData },
   { key: 'built', label: t('panelSteps.builtFrom'), done: furthestStep.value > 2 || !!props.terrainData },
   { key: 'generate', label: t('wizard.generate'), done: !!props.terrainData && isCached.value },
@@ -1030,6 +994,7 @@ const applyPendingConfig = () => {
       // (the code's terrain edits went into the old keys: the Terrain choice reads them back)
       reloadTerrainSettings();
       reloadContentSettings();
+      reloadLevelSetup();
       fallbackSource.value = normalizeFallbackSource(localStorage.getItem('mapng_elevationFallback'));
       if (config.export.baseTexture) setBaseTexture(config.export.baseTexture);
       exportPanelKey.value += 1;

@@ -1648,7 +1648,8 @@
     "rowMapData": "Datos de mapa",
     "exportStale": "Tus ajustes cambiaron desde que se generó este terreno. Exportar ahora usa el terreno antiguo (su fuente de elevación y su elección de terreno). Vuelve a generar para usar los nuevos ajustes.",
     "generateAgain": "Generar de nuevo",
-    "exportStaleShort": "Esta exportación usa el terreno generado con tus ajustes anteriores."
+    "exportStaleShort": "Esta exportación usa el terreno generado con tus ajustes anteriores.",
+    "setup": "Configuración"
   },
   "exportSettings": {
     "title": "Ajustes usados",
@@ -2292,5 +2293,16 @@
     "turn": "Rotación",
     "turnUnit": "° desde el norte",
     "turnHandle": "Girar el área ({deg}°): arrastra alrededor del centro"
+  },
+  "setup": {
+    "making": "Qué estás creando",
+    "terrain": "Terreno",
+    "look": "Aspecto del nivel",
+    "roads": "Carreteras y líneas del mapa",
+    "baseTextureMore": "La imagen pintada en el suelo. La textura del juego la pinta con los colores propios del juego a partir de los datos del mapa y el satélite; puedes retocarla en Exportar después de Generar.",
+    "viewDistanceAuto": "Auto (sigue el mapa)",
+    "backdropRoadOff": "Sin fondo a lo largo de una carretera: demasiado terreno para descargar.",
+    "backdropTurnedOff": "Todavía sin fondo para un área girada.",
+    "groundModelsForced": "Siempre activado en modo carretera y con varias teselas."
   }
 }

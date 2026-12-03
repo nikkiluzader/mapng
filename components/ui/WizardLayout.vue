@@ -22,28 +22,28 @@
         :key="step.key || i"
         type="button"
         role="tab"
-        :aria-selected="modelValue === i + 1"
+        :aria-selected="modelValue === i + first"
         :disabled="step.locked"
         :title="step.locked ? step.lockedReason : step.label"
         class="flex flex-col items-center gap-0.5 px-1 pt-2 pb-1.5 border-b-[3px] text-caption font-semibold transition-colors min-w-0"
-        :class="modelValue === i + 1
+        :class="modelValue === i + first
           ? 'border-brand text-brand'
           : step.locked
             ? 'border-transparent text-gray-300 dark:text-gray-600 cursor-not-allowed'
             : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-100'"
-        @click="go(i + 1)"
+        @click="go(i + first)"
       >
         <span
           class="w-5 h-5 rounded-full border-2 flex items-center justify-center font-display text-micro font-bold"
-          :class="modelValue === i + 1
+          :class="modelValue === i + first
             ? 'bg-brand border-brand text-white'
             : step.done
               ? 'border-brand text-brand'
               : step.locked ? 'border-gray-200 dark:border-gray-700' : 'border-gray-300 dark:border-gray-600'"
         >
-          <Check v-if="step.done && modelValue !== i + 1" :size="11" :stroke-width="3" />
+          <Check v-if="step.done && modelValue !== i + first" :size="11" :stroke-width="3" />
           <Lock v-else-if="step.locked" :size="10" />
-          <template v-else>{{ i + 1 }}</template>
+          <template v-else>{{ i + first }}</template>
         </span>
         <span class="truncate max-w-full">{{ step.label }}</span>
       </button>
@@ -58,7 +58,7 @@
         <button
           type="button"
           class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:border-brand hover:text-brand transition-colors"
-          :class="{ invisible: modelValue <= 1 }"
+          :class="{ invisible: modelValue <= first }"
           @click="go(modelValue - 1)"
         ><ChevronLeft :size="14" />{{ t('wizard.back') }}</button>
         <button
@@ -87,20 +87,22 @@ import { Check, ChevronLeft, ChevronRight, Lock } from 'lucide-vue-next';
 const props = defineProps({
   // [{ key, label, done?, locked?, lockedReason? }]
   steps: { type: Array, required: true },
-  // the step shown, from 1
+  // the step shown, from `first`
   modelValue: { type: Number, default: 1 },
+  // the first step's number (0: the Setup step comes before step 1)
+  first: { type: Number, default: 1 },
 });
 const emit = defineEmits(['update:modelValue']);
 const { t } = useI18n({ useScope: 'global' });
 
 const scroller = ref(null);
 const go = (n) => {
-  const step = props.steps[n - 1];
+  const step = props.steps[n - props.first];
   if (!step || step.locked) return;
   emit('update:modelValue', n);
 };
 const nextOpen = computed(() => {
-  const next = props.steps[props.modelValue];
+  const next = props.steps[props.modelValue + 1 - props.first];
   return !!next && !next.locked;
 });
 // (a new step starts at its top)

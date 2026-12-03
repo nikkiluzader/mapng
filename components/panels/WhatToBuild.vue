@@ -5,36 +5,12 @@
        composables/useBuildContent.js. -->
   <SettingCard :title="t('build.title')" :note="!hasOsmData ? t('exportPanel.ui.noOsmNote') : ''" note-tone="warn">
     <template #header>
-      <div v-if="advanced" role="tablist" :aria-label="t('build.title')" class="flex rounded border border-gray-300 dark:border-gray-600 overflow-hidden text-micro">
-        <button
-          v-for="tab in ['features', 'tune']" :key="tab" type="button" role="tab"
-          :aria-selected="contentTab === tab" @click="contentTab = tab"
-          class="px-2 py-0.5 transition-colors"
-          :class="contentTab === tab ? 'bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900' : 'bg-white text-gray-700 hover:bg-gray-100 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700'"
-        >{{ t(`build.tab_${tab}`) }}</button>
-      </div>
-      <span v-else class="text-micro text-gray-500 dark:text-gray-400">{{ t(`build.preset_${basicPreset}`) }}</span>
+      <!-- (the quick select is in the Setup step: components/controls/ContentPreset.vue) -->
+      <span class="text-micro text-gray-500 dark:text-gray-400">{{ t(`build.preset_${activePreset}`) }}</span>
     </template>
 
-    <!-- Quick select (Basic: all there is) -->
-    <div v-if="!advanced || contentTab === 'features'" class="space-y-1">
-      <div class="flex flex-wrap gap-1" role="radiogroup" :aria-label="t('build.quickSelect')">
-        <button
-          v-for="p in PRESET_IDS" :key="p" type="button" role="radio"
-          :aria-checked="activePreset === p" :disabled="!hasOsmData"
-          @click="pickPreset(p)"
-          class="px-2 py-0.5 rounded-full border text-caption transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          :class="activePreset === p
-            ? 'border-brand bg-brand-50/60 text-brand-800 font-semibold dark:bg-brand/15 dark:text-brand-200'
-            : 'border-gray-300 text-gray-700 hover:border-brand dark:border-gray-600 dark:text-gray-200'"
-        >{{ t(`build.preset_${p}`) }}</button>
-        <span v-if="advanced && activePreset === 'custom'" class="px-2 py-0.5 rounded-full border border-dashed border-gray-400 text-caption text-gray-600 dark:text-gray-300">{{ t('build.preset_custom') }}</span>
-      </div>
-      <p class="text-caption leading-snug text-gray-500 dark:text-gray-400">{{ t(`build.presetHint_${activePreset}`) }}</p>
-    </div>
-
     <!-- Features (Advanced) -->
-    <template v-if="advanced && contentTab === 'features'">
+    <template v-if="advanced">
       <SectionToggleAll @set="setAllGroups" />
       <div class="divide-y divide-gray-100 dark:divide-gray-700/60 -mx-1">
         <div v-for="g in groups" :key="g.id" class="px-1">
@@ -115,33 +91,18 @@
       </p>
     </template>
 
-    <!-- Fine-tuning (Advanced): groups that fold, each setting one short line with the rest behind its info button -->
-    <template v-if="advanced && contentTab === 'tune'">
-      <div class="rounded border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700" data-testid="tune-groups">
-        <!-- trees and ground -->
-        <section :class="treesBuilt ? '' : 'opacity-60'">
-          <button type="button" class="w-full flex items-center gap-2 px-2 py-2 text-left hover:bg-gray-50 dark:hover:bg-gray-800/60" :aria-expanded="tuneOpen.green" data-testid="tune-group-green" @click="toggleTune('green')">
-            <ChevronRight :size="14" class="shrink-0 text-gray-400 transition-transform" :class="tuneOpen.green ? 'rotate-90' : ''" />
-            <span class="text-xs font-semibold text-gray-800 dark:text-gray-100">{{ t('build.group_green') }}</span>
-            <span class="ml-auto text-micro text-gray-500 dark:text-gray-400 truncate">{{ treesBuilt ? tuneSummary.green : t('build.off') }}</span>
-          </button>
-          <div v-if="tuneOpen.green" class="px-2 pb-2.5 space-y-2.5">
-            <TuneRow :title="t('exportPanel.ui.forestDensity')" :short="treesBuilt ? t(`exportPanel.ui.forestDensityHint_${forestDensity}`) : t('build.offInFeatures', { what: t('build.item_trees') })">
-              <div role="radiogroup" :aria-label="t('exportPanel.ui.forestDensity')" class="grid grid-cols-4 gap-1 p-1 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
-                <button
-                  v-for="k in FOREST_DENSITY_KEYS" :key="k" type="button" role="radio"
-                  :aria-checked="forestDensity === k" :disabled="!treesBuilt || !hasOsmData"
-                  @click="$emit('update:forestDensity', k)"
-                  class="px-1 py-1 rounded text-caption transition-colors disabled:cursor-not-allowed"
-                  :class="forestDensity === k ? 'bg-brand text-white shadow-sm font-medium' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-white dark:hover:bg-gray-700'"
-                >{{ t(`exportPanel.ui.forestDensity_${k}`) }}</button>
-              </div>
-            </TuneRow>
+    <!-- Which trees this area gets (Advanced; from the generated area): folded, its kinds counted on the row -->
+    <section v-if="advanced && hasOsmData" class="rounded border border-gray-200 dark:border-gray-700" :class="treesBuilt ? '' : 'opacity-60'">
+      <button type="button" class="w-full flex items-center gap-2 px-2 py-2 text-left hover:bg-gray-50 dark:hover:bg-gray-800/60" :aria-expanded="tuneOpen.green" data-testid="tune-group-green" @click="toggleTune('green')">
+        <ChevronRight :size="14" class="shrink-0 text-gray-400 transition-transform" :class="tuneOpen.green ? 'rotate-90' : ''" />
+        <span class="text-xs font-semibold text-gray-800 dark:text-gray-100">{{ t('build.trees.title') }}</span>
+        <span class="ml-auto text-micro text-gray-500 dark:text-gray-400 truncate">{{ treesBuilt ? tuneSummary.green : t('build.off') }}</span>
+      </button>
+      <div v-if="tuneOpen.green" class="px-2 pb-2.5 space-y-2.5">
             <!-- Which trees this area gets (services/treeTable.js): one row a kind; its models open on a click -->
             <div v-if="trees && trees.rows.length" data-testid="tree-table">
               <TuneRow
-                :title="t('build.trees.title')" :more="`${t('build.trees.switchHint')} ${t('build.trees.note')}`" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')"
-                :short="trees.source === 'records' ? t('build.trees.fromRecords', { count: trees.records }) : t('build.trees.fromClimate')"
+                :title="trees.source === 'records' ? t('build.trees.fromRecords', { count: trees.records }) : t('build.trees.fromClimate')" :more="`${t('build.trees.switchHint')} ${t('build.trees.note')}`" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')"
               >
                 <template #control>
                   <!-- every kind back to Keep, every model back on: what the data picked -->
@@ -192,99 +153,9 @@
                 </ul>
               </TuneRow>
             </div>
-          </div>
-        </section>
-        <!-- roads and markings -->
-        <section :class="roadsBuilt ? '' : 'opacity-60'">
-          <button type="button" class="w-full flex items-center gap-2 px-2 py-2 text-left hover:bg-gray-50 dark:hover:bg-gray-800/60" :aria-expanded="tuneOpen.roads" data-testid="tune-group-roads" @click="toggleTune('roads')">
-            <ChevronRight :size="14" class="shrink-0 text-gray-400 transition-transform" :class="tuneOpen.roads ? 'rotate-90' : ''" />
-            <span class="text-xs font-semibold text-gray-800 dark:text-gray-100">{{ t('build.group_roads') }}</span>
-            <span class="ml-auto text-micro text-gray-500 dark:text-gray-400 truncate">{{ roadsBuilt ? tuneSummary.roads : t('build.off') }}</span>
-          </button>
-          <div v-if="tuneOpen.roads" class="px-2 pb-2.5 space-y-2.5">
-            <p v-if="!roadsBuilt" class="text-caption leading-snug text-gray-500 dark:text-gray-400">{{ t('build.offInFeatures', { what: t('build.item_roadSurfaces') }) }}</p>
-            <!-- road surfaces: MapNG's decal roads, or (experimental) Mesh Roads / Hero Roads; only the chosen one is described -->
-            <TuneRow :title="t('exportPanel.ui.roadSurface')" :short="t(`build.tune.surface_${roadSurface}`)">
-              <template #control>
-                <select
-                  data-testid="road-surface" :value="roadSurface" :disabled="!roadsBuilt || !hasOsmData" :aria-label="t('exportPanel.ui.roadSurface')"
-                  :class="[SELECT_XS, 'max-w-[9.5rem]']"
-                  @change="$emit('update:roadSurface', $event.target.value)"
-                >
-                  <option value="decal">{{ t('exportPanel.ui.roadSurface_decal') }}</option>
-                  <option value="mesh">{{ t('exportPanel.ui.roadSurface_mesh') }}</option>
-                  <option value="hero">{{ t('exportPanel.ui.roadSurface_hero') }}</option>
-                </select>
-              </template>
-            </TuneRow>
-            <!-- every road at the slope the lidar survey measured along it (structures/profileSolve.js); off: tertiary roads and smaller only -->
-            <TuneRow :title="t('exportPanel.ui.followSurvey')" :short="t('build.tune.followShort')" :more="t('exportPanel.ui.followSurveyHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')">
-              <template #control><BaseSwitch :on="followSurvey && roadsBuilt" :label="t('exportPanel.ui.followSurvey')" :disabled="!roadsBuilt || !hasOsmData" data-testid="follow-survey" @toggle="$emit('update:followSurvey', !followSurvey)" /></template>
-            </TuneRow>
-            <TuneRow :title="t('exportPanel.ui.assumeParking')" :short="t('build.tune.parkingShort')" :more="t('exportPanel.ui.assumeParkingHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')">
-              <template #control><BaseSwitch :on="assumeParking && roadsBuilt" :label="t('exportPanel.ui.assumeParking')" :disabled="!roadsBuilt || !hasOsmData" @toggle="$emit('update:assumeParking', !assumeParking)" /></template>
-            </TuneRow>
-            <!-- road widths measured from the satellite picture: set before Generate (it downloads), so only pointed to here -->
-            <TuneRow :title="t('exportPanel.ui.measuredWidths')" :short="measuredWidthsShort" :more="measuredWidthsShort === measuredWidthsNote ? '' : measuredWidthsNote" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')" data-testid="measured-widths-note">
-              <button type="button" class="block text-caption font-medium text-brand hover:underline" @click="showMeasureSetting">{{ t('exportPanel.ui.measuredWidthsChange') }}</button>
-            </TuneRow>
-            <!-- sidewalks as flat decals on the ground instead of raised meshes (exportBeamNGLevel.js sidewalkStyle) -->
-            <TuneRow :title="t('exportPanel.ui.decalSidewalks')" :short="t('build.tune.walksShort')" :more="t('exportPanel.ui.decalSidewalksHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')">
-              <template #control><BaseSwitch :on="decalSidewalks && roadsBuilt" :label="t('exportPanel.ui.decalSidewalks')" :disabled="!roadsBuilt || !hasOsmData" @toggle="$emit('update:decalSidewalks', !decalSidewalks)" /></template>
-            </TuneRow>
-            <!-- the raised sidewalks' height over the road (beamngSidewalks.js CURB_HEIGHTS_M); nothing to set for decals -->
-            <TuneRow :title="t('exportPanel.ui.curbHeight')" :short="t('build.tune.curbShort')" :more="t('exportPanel.ui.curbHeightHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')" :dim="decalSidewalks">
-              <div role="radiogroup" :aria-label="t('exportPanel.ui.curbHeight')" class="grid grid-cols-3 gap-1 p-1 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
-                <button
-                  v-for="k in CURB_HEIGHT_KEYS" :key="k" type="button" role="radio"
-                  :aria-checked="curbHeight === k" :disabled="!roadsBuilt || !hasOsmData || decalSidewalks"
-                  @click="$emit('update:curbHeight', k)"
-                  :aria-label="t(`exportPanel.ui.curbHeight_${k}`)"
-                  class="px-1 py-1 rounded text-caption leading-tight transition-colors disabled:cursor-not-allowed"
-                  :class="curbHeight === k ? 'bg-brand text-white shadow-sm font-medium' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-white dark:hover:bg-gray-700'"
-                ><span class="block truncate">{{ twoLines(t(`exportPanel.ui.curbHeight_${k}`))[0] }}</span><span class="block text-micro opacity-80 tabular-nums">{{ twoLines(t(`exportPanel.ui.curbHeight_${k}`))[1] }}</span></button>
-              </div>
-            </TuneRow>
-          </div>
-        </section>
-        <!-- bridges -->
-        <section :class="bridgesBuilt ? '' : 'opacity-60'">
-          <button type="button" class="w-full flex items-center gap-2 px-2 py-2 text-left hover:bg-gray-50 dark:hover:bg-gray-800/60" :aria-expanded="tuneOpen.bridges" data-testid="tune-group-bridges" @click="toggleTune('bridges')">
-            <ChevronRight :size="14" class="shrink-0 text-gray-400 transition-transform" :class="tuneOpen.bridges ? 'rotate-90' : ''" />
-            <span class="text-xs font-semibold text-gray-800 dark:text-gray-100">{{ t('build.group_bridges') }}</span>
-            <span class="ml-auto text-micro text-gray-500 dark:text-gray-400 truncate">{{ bridgesBuilt ? tuneSummary.bridges : t('build.off') }}</span>
-          </button>
-          <div v-if="tuneOpen.bridges" class="px-2 pb-2.5 space-y-2.5">
-            <TuneRow :title="t('exportPanel.lidarDecks')" :short="bridgesBuilt ? t('exportPanel.ui.lidarDecksHint') : t('build.offInFeatures', { what: t('build.item_bridges') })">
-              <template #control><BaseSwitch :on="lidarDecks && bridgesBuilt" :label="t('exportPanel.lidarDecks')" :disabled="!bridgesBuilt || !hasOsmData" @toggle="$emit('update:lidarDecks', !lidarDecks)" /></template>
-            </TuneRow>
-          </div>
-        </section>
-        <!-- limits -->
-        <section>
-          <button type="button" class="w-full flex items-center gap-2 px-2 py-2 text-left hover:bg-gray-50 dark:hover:bg-gray-800/60" :aria-expanded="tuneOpen.limits" data-testid="tune-group-limits" @click="toggleTune('limits')">
-            <ChevronRight :size="14" class="shrink-0 text-gray-400 transition-transform" :class="tuneOpen.limits ? 'rotate-90' : ''" />
-            <span class="text-xs font-semibold text-gray-800 dark:text-gray-100">{{ t('build.limits') }}</span>
-            <span class="ml-auto text-micro text-gray-500 dark:text-gray-400 truncate">{{ tuneSummary.limits }}</span>
-          </button>
-          <div v-if="tuneOpen.limits" class="px-2 pb-2.5 space-y-2.5">
-            <TuneRow :title="t('exportPanel.ui.buildEverything')" :short="t('build.tune.capsShort')" :more="t('exportPanel.ui.buildEverythingHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')">
-              <template #control><BaseSwitch :on="!safeCaps" :label="t('exportPanel.ui.buildEverything')" @toggle="$emit('update:safeCaps', !safeCaps)" /></template>
-            </TuneRow>
-            <!-- the map data the level was built from, in it for bug reports (exportBeamNGLevel.js addSourceData) -->
-            <TuneRow :title="t('exportPanel.ui.bundleOsm')" :short="t('build.tune.bundleOsmShort')" :more="t('exportPanel.ui.bundleOsmHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')">
-              <template #control><BaseSwitch :on="bundleOsm && hasOsmData" :label="t('exportPanel.ui.bundleOsm')" :disabled="!hasOsmData" data-testid="bundle-osm" @toggle="$emit('update:bundleOsm', !bundleOsm)" /></template>
-            </TuneRow>
-            <!-- (experimental) the ground as models, no TerrainBlock: any shape (exportBeamNGLevel.js generateGroundModelDAEs) -->
-            <TuneRow :title="t('exportPanel.ui.groundModels')" :short="t('build.tune.groundModelsShort')" :more="t('exportPanel.ui.groundModelsHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')">
-              <template #control><BaseSwitch :on="groundModels" :label="t('exportPanel.ui.groundModels')" data-testid="ground-models" @toggle="$emit('update:groundModels', !groundModels)" /></template>
-            </TuneRow>
-          </div>
-        </section>
       </div>
-    </template>
+    </section>
 
-    <p v-if="advanced" class="text-micro text-gray-500 dark:text-gray-400">{{ footer }}</p>
     <Teleport to="body">
       <div
         v-if="modelPeek" data-testid="model-peek" role="tooltip"
@@ -306,11 +177,9 @@
 </template>
 
 <script setup>
-import { useMeasureRoadWidths } from '../../composables/useMeasureRoadWidths.js';
 import { useAssetThumbs, modelsInUse, tagsPresent } from '../../composables/useAssetThumbs.js';
 import { resolveRegionalBiome } from '../../services/beamngRegion.js';
 import { regionOfBiome } from '../../services/tagModels.js';
-import { WIDTH_SOURCE_TAG } from '../../services/satRoadWidth.js';
 import { computed, reactive, ref, toRaw } from 'vue';
 import { treeTable, treeModelLabel, sampleElevations } from '../../services/treeTable.js';
 import { TREE_KIND_IDS } from '../../services/beamngTrees.js';
@@ -325,7 +194,7 @@ import { useMainStore } from '../../stores/mainStore';
 import { CONTENT_GROUPS, PRESET_IDS, osmTagCounts } from '../../services/buildContent.js';
 import { GROUP_COLOURS } from '../../services/buildContentColours.js';
 import {
-  advancedOff, advancedPreset, basicPreset, excludeTags, showOsmTags, colourMap, contentTab,
+  advancedOff, advancedPreset, basicPreset, excludeTags, showOsmTags, colourMap,
   setBuilt, applyPreset, setTagOn, isBuilt,
 } from '../../composables/useBuildContent.js';
 
@@ -333,52 +202,18 @@ const props = defineProps({
   advanced: { type: Boolean, default: false },
   hasOsmData: { type: Boolean, default: false },
   osmFeatures: { type: Array, default: () => [] },
-  forestDensity: { type: String, default: 'normal' },
-  lidarDecks: { type: Boolean, default: true },
-  safeCaps: { type: Boolean, default: true },
-  assumeParking: { type: Boolean, default: true },
-  followSurvey: { type: Boolean, default: true },
-  bundleOsm: { type: Boolean, default: true },
-  groundModels: { type: Boolean, default: false },
-  decalSidewalks: { type: Boolean, default: false },
-  roadSurface: { type: String, default: 'decal' },
-  curbHeight: { type: String, default: 'standard' },
   treeKindsOff: { type: Array, default: () => [] },
   treeSwaps: { type: Array, default: () => [] },
   treeModelsOff: { type: Array, default: () => [] },
 });
-const CURB_HEIGHT_KEYS = ['standard', 'low', 'flush'];
-const emit = defineEmits(['update:forestDensity', 'update:lidarDecks', 'update:safeCaps', 'update:assumeParking', 'update:followSurvey', 'update:bundleOsm', 'update:groundModels', 'update:decalSidewalks', 'update:roadSurface', 'update:curbHeight', 'update:treeKindsOff', 'update:treeSwaps', 'update:treeModelsOff']);
-// (Map data > Measure road widths: whether it is on, how many of this map's roads it measured, and the way there)
-const { on: measureWidthsOn, show: showMeasureSetting } = useMeasureRoadWidths();
-const measuredRoads = computed(() => {
-  const features = toRaw(useMainStore().terrainData)?.osmFeatures;
-  if (!Array.isArray(features)) return null;
-  let n = 0;
-  for (const f of features) if (f?.tags?.[WIDTH_SOURCE_TAG] === 'satellite') n++;
-  return n;
-});
-const roadPieces = computed(() => {
-  const features = toRaw(useMainStore().terrainData)?.osmFeatures;
-  if (!Array.isArray(features)) return 0;
-  let n = 0;
-  for (const f of features) if (f?.type === 'road') n++;
-  return n;
-});
-// (how many of how many, so a few measured roads do not read as all of them; and what a change of the switch
-// needs, which a tester found missing: "it doesnt say anything when i change setting")
-const measuredWidthsNote = computed(() => (measuredRoads.value > 0
-  ? t('exportPanel.ui.measuredWidthsUsedOf', { n: measuredRoads.value, total: roadPieces.value })
-    + (measureWidthsOn.value ? '' : ` ${t('exportPanel.ui.measuredWidthsNowOff')}`)
-  : measureWidthsOn.value ? t('exportPanel.ui.measuredWidthsOnNone') : t('exportPanel.ui.measuredWidthsOff')));
+const emit = defineEmits(['update:treeKindsOff', 'update:treeSwaps', 'update:treeModelsOff']);
 const { t, te } = useI18n();
 const store = useMainStore();
 // (a feature's small hint, where it has one: asking for a missing key logs a warning)
 const detailOf = (id) => { const k = `build.detail_${id}`; return te(k) || te(k, 'en') ? t(k) : ''; };
-const FOREST_DENSITY_KEYS = ['light', 'normal', 'dense', 'veryDense'];
 // (which trees this area gets: the export's own rules, counted; services/treeTable.js)
 const trees = computed(() => {
-  if (contentTab.value !== 'tune') return null;
+  if (!tuneOpen.green) return null;
   const td = toRaw(store.terrainData);
   const b = td?.bounds;
   if (!b || !props.hasOsmData) return null;
@@ -398,11 +233,6 @@ const setTreeChoice = (group, choice) => {
   emit('update:treeKindsOff', [...off]);
   emit('update:treeSwaps', swaps);
 };
-// (the note's first sentence on the row, the whole of it behind the info button)
-const measuredWidthsShort = computed(() => (measuredRoads.value > 0 ? t('exportPanel.ui.measuredWidthsUsedOf', { n: measuredRoads.value, total: roadPieces.value }) : measureWidthsOn.value ? firstSentence(t('exportPanel.ui.measuredWidthsOnNone')) : t('build.tune.widthsOffShort')));
-const firstSentence = (s0) => { const s = String(s0 || ''); const k = s.search(/[.。](\s|$)/); return k > 0 && k < s.length - 1 ? s.slice(0, k + 1) : s; };
-// (a choice's label in two lines: "Standard (15 cm)" is its name and, smaller, its measure)
-const twoLines = (label) => { const m = String(label).match(/^(.*?)\s*\(([^)]*)\)\s*$/); return m ? [m[1], m[2]] : [String(label), '']; };
 // Fine-tuning's groups fold; which are open is kept for the next visit (none at first: four rows, each with what is set)
 const TUNE_OPEN_KEY = 'mapng_tune_open';
 const tuneOpen = reactive({ green: false, roads: false, bridges: false, limits: false });
@@ -412,12 +242,7 @@ const toggleTune = (k) => { tuneOpen[k] = !tuneOpen[k]; try { localStorage.setIt
 const treeOpen = reactive(new Set());
 const toggleTreeOpen = (g) => { if (treeOpen.has(g)) treeOpen.delete(g); else treeOpen.add(g); };
 // what each folded group has set, in a few words
-const tuneSummary = computed(() => ({
-  green: [t(`exportPanel.ui.forestDensity_${props.forestDensity}`), trees.value?.rows?.length ? t('build.tune.kinds', { n: trees.value.rows.filter((r) => !r.off && !r.swappedTo).length }) : ''].filter(Boolean).join(' · '),
-  roads: [t(`exportPanel.ui.roadSurface_${props.roadSurface}`), props.decalSidewalks ? t('exportPanel.ui.decalSidewalks') : t(`exportPanel.ui.curbHeight_${props.curbHeight}`)].join(' · '),
-  bridges: `${t('exportPanel.lidarDecks')}: ${props.lidarDecks ? t('build.tune.on') : t('build.tune.off')}`,
-  limits: `${t('exportPanel.ui.buildEverything')}: ${props.safeCaps ? t('build.tune.off') : t('build.tune.on')}`,
-}));
+const tuneSummary = computed(() => ({ green: trees.value?.rows?.length ? t('build.tune.kinds', { n: treeKindsOn.value }) : '' }));
 const treeChoicesMade = computed(() => props.treeKindsOff.length + props.treeSwaps.length + props.treeModelsOff.length > 0);
 const resetTreeChoices = () => { emit('update:treeKindsOff', []); emit('update:treeSwaps', []); emit('update:treeModelsOff', []); };
 // (the kinds swapped into this one)
@@ -500,23 +325,4 @@ const groups = computed(() => {
 const toggleGroup = (g) => { const on = g.onCount === 0; for (const it of g.items) setBuilt(it.id, on); };
 
 const treesBuilt = computed(() => isBuilt(true, 'trees'));
-const bridgesBuilt = computed(() => isBuilt(true, 'bridges'));
-const roadsBuilt = computed(() => isBuilt(true, 'roadSurfaces'));
-const footer = computed(() => {
-  const all = groups.value.flatMap((g) => g.items);
-  const on = all.filter((i) => i.on).length;
-  const tuned = [
-    t(`exportPanel.ui.forestDensity_${props.forestDensity}`).toLowerCase() + ' ' + t('build.forest'),
-    props.lidarDecks ? t('build.measuredDecks') : null,
-    props.safeCaps ? t('build.capped') : t('build.noCaps'),
-    props.assumeParking ? null : t('build.noAssumedParking'),
-    props.followSurvey ? null : t('build.followSurvey'),
-    props.bundleOsm ? null : t('build.bundleOsm'),
-    props.groundModels ? t('build.groundModels') : null,
-    props.decalSidewalks ? t('build.decalSidewalks') : props.curbHeight !== 'standard' ? `${t('exportPanel.ui.curbHeight').toLowerCase()}: ${t(`exportPanel.ui.curbHeight_${props.curbHeight}`).toLowerCase()}` : null,
-  ].filter(Boolean).join(' · ');
-  return contentTab.value === 'features'
-    ? t('build.footerFeatures', { on, of: all.length, tuned })
-    : t('build.footerTune', { on, of: all.length });
-});
 </script>

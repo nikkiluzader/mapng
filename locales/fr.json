@@ -1648,7 +1648,8 @@
     "rowMapData": "Données cartographiques",
     "exportStale": "Vos réglages ont changé depuis la génération de ce terrain. Exporter maintenant utilise l'ancien terrain (sa source d'élévation et son choix de terrain). Générez à nouveau pour utiliser les nouveaux réglages.",
     "generateAgain": "Générer à nouveau",
-    "exportStaleShort": "Cet export utilise le terrain généré avec vos réglages précédents."
+    "exportStaleShort": "Cet export utilise le terrain généré avec vos réglages précédents.",
+    "setup": "Configuration"
   },
   "exportSettings": {
     "title": "Réglages utilisés",
@@ -2292,5 +2293,16 @@
     "turn": "Rotation",
     "turnUnit": "° depuis le nord",
     "turnHandle": "Tourner la zone ({deg}°) : faites glisser autour du centre"
+  },
+  "setup": {
+    "making": "Ce que vous créez",
+    "terrain": "Terrain",
+    "look": "Aspect du niveau",
+    "roads": "Routes et lignes de la carte",
+    "baseTextureMore": "L'image peinte au sol. La texture du jeu la peint aux couleurs du jeu à partir des données de la carte et du satellite ; vous pouvez la retoucher dans Exporter après Générer.",
+    "viewDistanceAuto": "Auto (suit la carte)",
+    "backdropRoadOff": "Pas d'arrière-plan le long d'une route : trop de terrain à télécharger.",
+    "backdropTurnedOff": "Pas encore d'arrière-plan pour une zone tournée.",
+    "groundModelsForced": "Toujours activé en mode route et avec plusieurs tuiles."
   }
 }

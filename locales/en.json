@@ -1653,7 +1653,8 @@
     "rowMapData": "Map data",
     "exportStale": "Your settings changed since this terrain was generated. Exporting now uses the old terrain (its elevation source and Terrain choice). Generate again to use the new settings.",
     "generateAgain": "Generate again",
-    "exportStaleShort": "This export uses the terrain generated with your earlier settings."
+    "exportStaleShort": "This export uses the terrain generated with your earlier settings.",
+    "setup": "Setup"
   },
   "exportSettings": {
     "title": "Settings used",
@@ -2292,5 +2293,16 @@
     "turn": "Rotation",
     "turnUnit": "° from north",
     "turnHandle": "Turn the area ({deg}°): drag round the centre"
+  },
+  "setup": {
+    "making": "What you are making",
+    "terrain": "Terrain",
+    "look": "Level look",
+    "roads": "Roads and map lines",
+    "baseTextureMore": "The picture painted on the ground. Game Texture paints it in the game's own colours from the map data and satellite; you can touch it up in Export after Generate.",
+    "viewDistanceAuto": "Auto (follows the map)",
+    "backdropRoadOff": "No backdrop along a road: too much land to download.",
+    "backdropTurnedOff": "No backdrop for a turned area yet.",
+    "groundModelsForced": "Always on for road mode and several tiles."
   }
 }
