@@ -56,6 +56,10 @@ export const SIGNAL_MAST = part('SIGNAL_MAST');
 // USA's own materials file, ships with the export.
 export const SIGNAL_POLE = part('SIGNAL_POLE');
 
+// West Coast USA's pedestrian signal head (front: local +Y), on the corner's pole or a post of its own
+// (beamngSignals.js pedestrian signals).
+export const PED_SIGNAL_HEAD = part('PED_SIGNAL_HEAD');
+
 // Traffic calming (services/trafficCalming.js). Driver Training's bolt-down
 // bump: speedbump1 is a module 1 m across the road (local y) and 0.55 m deep
 // (local x), 7.5 cm tall; speedbump2 / speedbump3 are its end caps, their

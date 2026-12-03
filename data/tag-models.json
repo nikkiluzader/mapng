@@ -1658,6 +1658,11 @@
    "shape": "/levels/west_coast_usa/art/shapes/objects/pole_traffic1.dae",
    "ship": true
   },
+  "PED_SIGNAL_HEAD": {
+   "tag": "crossing=traffic_signals",
+   "shape": "/levels/west_coast_usa/art/shapes/objects/crosswalklight.dae",
+   "ship": true
+  },
   "CARPORT_SHAPE": {
    "tag": "building=carport",
    "shape": "/levels/italy/art/shapes/buildings/dealerships/Italy_dealership_carport.dae",

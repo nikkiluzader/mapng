@@ -16,7 +16,7 @@
     "way"
    ],
    "count": 121000,
-   "group": "signs",
+   "group": "furniture",
    "item": "billboards",
    "status": "built",
    "fetched": true,
@@ -769,7 +769,7 @@
    "fetchedNote": "Areas are fetched; nodes are not",
    "builds": "Asphalt (or its mapped surface) painted on the ground, painted stall lines and parked cars; an unpaved one in its gravel or dirt with a wheel stop in each bay, no lines; aisles inside drawn by their AI roads only; stone ones laid like a square",
    "assets": [
-    {"shape":"/art/shapes/objects/s_curb_module.dae","region":"any","usedToday":true,"is":"Plain 2 m concrete kerb module, scaled to 1.8 m as a wheel stop in an unpaved car park's bays"},
+    {"shape":"/art/shapes/objects/s_curb_module.dae","region":"any","usedToday":true,"is":"Plain 2 m concrete kerb module, scaled to 1.8 m as a wheel stop in an unpaved car park's bays","picture":"Plain 2 m concrete kerb module"},
     {"shape":"/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_parking.dae","region":"europe","usedToday":false},
     {"shape":"/levels/italy/art/shapes/buildings/italy_clutter_parking_sign.dae","region":"europe","usedToday":false,"maybe":true},
     {"shape":"/levels/Industrial/art/shapes/buildings/big_lightpole.dae","region":"any","usedToday":false,"is":"Tall yard light pole with floodlights","from":"catalogue"},
@@ -3246,7 +3246,8 @@
     {"shape":"/levels/italy/art/shapes/buildings/italy_traffic_light_ew_pd_left.dae","region":"europe","usedToday":false,"is":"Complete traffic light pole, Italian","from":"catalogue"},
     {"shape":"/levels/italy/art/shapes/buildings/italy_traffic_light_ew_pd_right.dae","region":"europe","usedToday":false,"is":"Complete traffic light pole, Italian","from":"catalogue"},
     {"shape":"/levels/italy/art/shapes/buildings/italy_traffic_light_ns_pd_left.dae","region":"europe","usedToday":false,"is":"Complete traffic light pole, Italian","from":"catalogue"},
-    {"shape":"/levels/italy/art/shapes/buildings/italy_traffic_light_ns_pd_right.dae","region":"europe","usedToday":false,"is":"Complete traffic light pole, Italian","from":"catalogue"}
+    {"shape":"/levels/italy/art/shapes/buildings/italy_traffic_light_ns_pd_right.dae","region":"europe","usedToday":false,"is":"Complete traffic light pole, Italian","from":"catalogue"},
+    {"shape":"/levels/west_coast_usa/art/shapes/objects/crosswalklight.dae","region":"north-america","usedToday":true}
    ],
    "code": "services/beamngSignals.js"
   },
@@ -3651,7 +3652,7 @@
    "group": "roads",
    "item": "markings",
    "code": "services/miniRoundabouts.js",
-      "status": "built",
+   "status": "built",
    "fetched": true,
    "builds": "A white painted centre disc, domed 8 cm, on the junction node (diameter=* or 4 m)",
    "assets": [],
@@ -9069,7 +9070,7 @@
     "node"
    ],
    "count": 1540000,
-   "group": "signs",
+   "group": "furniture",
    "item": "infoBoards",
    "status": "built",
    "fetched": true,

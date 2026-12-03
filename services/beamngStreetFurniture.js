@@ -10,7 +10,7 @@ import {
 import { generateRoadLamps } from './streetLamps.js';
 import { POLE_LAMP_REACH_M, POLE_TYPES } from './streetProps.js';
 import { deckHeightAt } from './beamngBridges.js';
-import { PROP_SHAPES, STREET_LIGHT_SHAPES, SIGNAL_MAST } from './beamngPropLibrary.js';
+import { PROP_SHAPES, STREET_LIGHT_SHAPES, SIGNAL_MAST, PED_SIGNAL_HEAD } from './beamngPropLibrary.js';
 import { SIGNAL_HEAD_SHAPE, SIGNAL_POLE_SHAPE } from './beamngSignals.js';
 import { railHalfWidth, railKindOf } from './railways.js';
 import { POLE_SHAPE, POLE_SHAPE_HEIGHT_M, beamRotation } from './sportsLights.js';
@@ -245,6 +245,19 @@ export function buildTrafficSignalObjects(props = []) {
         roundTo(prop.position[1] + Math.sin(prop.yaw) * SIGNAL_MAST.lightForward, 3),
         roundTo(prop.position[2] + SIGNAL_MAST.lightHeight - 0.2, 3),
       ], SIGNAL_MAST.lightHeight));
+    } else if (prop.kind === 'ped_post' || prop.kind === 'ped_head') {
+      // (a pedestrian signal: its own short post, or the head on a pole at the crosswalk's end; static, showing the hand)
+      objects.push({
+        __parent: 'traffic_signals',
+        class: 'TSStatic',
+        name: `${prop.kind}_${i}`,
+        persistentId: generatePersistentId(),
+        position: prop.position,
+        rotationMatrix: rotationMatrixFromYaw(prop.yaw),
+        shapeName: prop.kind === 'ped_post' ? SIGNAL_POLE_SHAPE : PED_SIGNAL_HEAD.shapeFile,
+        annotation: 'TRAFFIC_SIGNALS',
+        useInstanceRenderData: true,
+      });
     } else if (prop.kind === 'signal_head') {
       objects.push({
         __parent: 'traffic_signals',
