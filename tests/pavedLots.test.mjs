@@ -34,3 +34,32 @@ test('a stone car park overlapping a pedestrian square is cut round it (no two s
   // the square 400 m², the car park 600 m² less the 200 m² it shares with the square
   assert.ok(Math.abs(area(both) - 800) < 1, `paved ${area(both).toFixed(1)} m²`);
 });
+
+test('surface car parks are built as slabs: asphalt untagged, concrete and stone as mapped, unpaved ones left as ground', async () => {
+  const { isSlabLot, slabLotSurface } = await import('../services/plazas.js');
+  assert.equal(isSlabLot(lot({})), true, 'untagged: asphalt, most car parks');
+  assert.equal(isSlabLot(lot({ parking: 'surface' })), true);
+  assert.equal(slabLotSurface({}), 'asphalt');
+  assert.equal(slabLotSurface({ surface: 'concrete' }), 'concrete');
+  assert.equal(slabLotSurface({ surface: 'paving_stones' }), 'pavers');
+  assert.equal(slabLotSurface({ surface: 'sett' }), 'sett');
+  for (const surface of ['gravel', 'unpaved', 'dirt', 'grass', 'grass_paver']) assert.equal(isSlabLot(lot({ surface })), false, surface);
+  for (const parking of ['multi-storey', 'underground', 'rooftop', 'street_side', 'lane']) assert.equal(isSlabLot(lot({ parking })), false, parking);
+  assert.equal(isSlabLot(lot({ covered: 'yes' })), false);
+});
+
+test('stall lines in a slab car park are painted on the slab, not as decals; aisles inside it are left invisible', async () => {
+  const { buildPlazaMeshes } = await import('../services/plazas.js');
+  const drape = { drapeAt: () => 2, grid: { sq: 1, ox: -512, oy: -512 } };
+  const res = buildPlazaMeshes([{ ring: [[0, 0], [30, 0], [30, 20], [0, 20]], surface: 'asphalt', lot: true }], {
+    drape, paint: [{ a: [5, 2], b: [5, 7.5], w: 0.12 }, { a: [7.5, 2], b: [7.5, 7.5], w: 0.12 }],
+  });
+  assert.equal(res.lots, 1); assert.equal(res.paintStrips, 2);
+  const paint = res.meshes.find((m) => m.name === 'plazas_paint');
+  assert.ok(paint, 'a paint mesh');
+  const z = paint.geometry.getAttribute('position').array;
+  for (let i = 2; i < z.length; i += 3) assert.ok(Math.abs(z[i] - (2 + 0.04 + 0.012)) < 1e-6, 'just over the slab');
+  // every strip faces up
+  const n = paint.geometry.getAttribute('normal').array;
+  for (let i = 2; i < n.length; i += 3) assert.ok(n[i] > 0.99);
+});

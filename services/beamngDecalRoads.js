@@ -1591,7 +1591,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
     if (turningCircles.length) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Cul-de-sacs: ${turningCircles.length} of ${points.length} mapped turning circle(s) built at a street's dead end (${turningCircles.filter((r) => r.tc.loop).length} loop(s) round an island).`);
   }
   const pedestrianStreets = buildPedestrianStreetDecals(terrainData, squareSize, carriageways, { raisedFootways: !!opts.raisedFootways, sidewalkStrips: !!opts.sidewalkStrips });
-  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Service roads: ${pedestrianStreets.services.count} piece(s) drawn, ${pedestrianStreets.services.nav} invisible nav road(s) along them put the service roads in the AI road graph (drivability 0.6, below the streets; driveways and access=private gated and hidden from the navigation display).`);
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Service roads: ${pedestrianStreets.services.count} piece(s) drawn, ${pedestrianStreets.services.nav} invisible nav road(s) along them put the service roads in the AI road graph (drivability 0.6, below the streets; driveways and access=private gated and hidden from the navigation display); ${Math.round(pedestrianStreets.services.slabHiddenM || 0)} m of them inside car parks built as slabs left to their invisible AI road (the slab is their surface).`);
   yield 'junctions';
   // A service road, a path or a pedestrian street along a dam's crest rides on it, as a road for traffic does
   // (splitAtDams, the pins above): these follow the ground everywhere else, and across a dam the survey left out

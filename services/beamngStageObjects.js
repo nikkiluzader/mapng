@@ -26,9 +26,10 @@ import { buildMiniRoundaboutMeshes, miniRoundaboutDiameter } from './miniRoundab
 import { appendAll } from './keepInPlace.js';
 import { buildRoadSignProps } from './roadSigns.js';
 import {
-  buildPlazaMeshes, courtyardPathHalf, courtyardPaved, isCourtyard, isPavedLot, isPlaza, unpavedSurface, plazaSurface,
+  buildPlazaMeshes, courtyardPathHalf, courtyardPaved, isCourtyard, isPlaza, isSlabLot, slabLotSurface, unpavedSurface, plazaSurface,
   PLAZA_MATERIAL, plazaTileM,
 } from './plazas.js';
+import { slabStallLines } from './beamngParking.js';
 import { cornerPatches, buildWallDeckMesh, gutterLines } from './beamngSidewalks.js';
 import { placeStreetProps, hash01 as propHash, roadsidePolesRegion } from './streetProps.js';
 import { alongDeck } from './beamngBridges.js';
@@ -426,11 +427,13 @@ export async function exportFurniture(ex) {
     const unpavedSquares = allSquares.filter((f) => unpavedSurface(f.tags.surface));
     const squares = allSquares.filter((f) => !unpavedSurface(f.tags.surface))
       .map((f) => ({ ring: f.geometry.map(toW), surface: plazaSurface(f.tags.surface) }));
-    // car parks laid in stone or brick: paved as the squares are (isPavedLot; asphalt and concrete ones stay painted)
+    // car parks built as slabs (plazas.js isSlabLot: asphalt untagged, concrete, stone as mapped), their stall lines
+    // painted on them and their aisles there invisible (beamngPedestrian.js); unpaved ones stay ground
     const allParking = (exportTerrainData.osmFeatures || []).filter((f) => f.tags?.amenity === 'parking' && f.geometry?.length >= 4);
-    const pavedLots = allParking.filter(isPavedLot);
-    for (const f of pavedLots) squares.push({ ring: f.geometry.map(toW), surface: plazaSurface(f.tags.surface), lot: true });
-    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Car parks laid in stone or brick: ${pavedLots.length} of ${allParking.length} mapped car park(s) paved in their surface like a square${pavedLots.length ? ` (${[...new Set(pavedLots.map((f) => f.tags.surface))].join(', ')})` : ''}; the rest (asphalt, concrete, gravel, untagged, decks and garages) left to the ground's paint or their building.`);
+    const pavedLots = allParking.filter(isSlabLot);
+    for (const f of pavedLots) squares.push({ ring: f.geometry.map(toW), surface: slabLotSurface(f.tags), lot: true });
+    const lotSets = {}; for (const f of pavedLots) { const k = slabLotSurface(f.tags); lotSets[k] = (lotSets[k] || 0) + 1; }
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Car parks built as slabs: ${pavedLots.length} of ${allParking.length} mapped car park(s)${pavedLots.length ? ` (${Object.entries(lotSets).map(([k, n]) => `${n} ${k}`).join(', ')})` : ''}; the rest (gravel, dirt and grass car parks, decks, garages, rooftops, underground and street-side parking) left to the ground's paint or their building.`);
     const squareCount = squares.length - pavedLots.length;
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Pedestrian squares: ${squareCount} paved in their surface; ${unpavedSquares.length} mapped unpaved left as ground${unpavedSquares.length ? ` (${[...new Set(unpavedSquares.map((f) => f.tags.surface))].join(', ')})` : ''}.`);
     // courtyards: flagstone, their footways laid as bordered brick paths
@@ -452,7 +455,10 @@ export async function exportFurniture(ex) {
       squares.push({ ring, surface: f.tags.surface ? plazaSurface(f.tags.surface) : 'flagstone', paved: courtyardPaved(f.tags, green), paths: footways.filter((w) => w.nodes.some(inside)) });
     }
     if (squares.length) {
+      // (the stall lines in the slab car parks: painted strips on the slab, which takes no decals)
+      const paint = pavedLots.length ? slabStallLines(ex.parkingSpots || [], exportTerrainData, squareSize) : [];
       const plazas = buildPlazaMeshes(squares, {
+        paint,
         drape: terrainDrape(exportTerrainData, squareSize),
         buildings: (exportTerrainData.osmFeatures || [])
           .filter((f) => f.type === 'building' && f.geometry?.length > 2 && !isRaisedBuildingPart(f.tags))
@@ -464,7 +470,7 @@ export async function exportFurniture(ex) {
           .map((f) => f.geometry.map(toW)),
       });
       appendAll(sidewalks.meshes, plazas.meshes);
-      console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Plazas: ${plazas.count - plazas.lots} of ${squares.length - pavedLots.length} pedestrian square(s) and courtyard(s) and ${plazas.lots} of ${pavedLots.length} stone car park(s) paved (each car park cut round the squares it overlaps), ${plazas.triangles} triangles; ${plazas.waterCut} cut round the water drawn inside them.`);
+      console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Plazas: ${plazas.count - plazas.lots} of ${squares.length - pavedLots.length} pedestrian square(s) and courtyard(s) and ${plazas.lots} of ${pavedLots.length} car park slab(s) laid (each cut round the squares it overlaps${plazas.lotsSkipped ? `; ${plazas.lotsSkipped} too small or over 25 ha left painted` : ''}), ${plazas.paintStrips} stall line(s) painted on the slabs, ${plazas.triangles} triangles; ${plazas.waterCut} cut round the water drawn inside them.`);
     }
     // railway platforms, raised beside their track (platforms.js)
     if (built('platforms') && built('railways')) {

@@ -275,12 +275,13 @@ Each was open when its section moved. Detail in the H section named.
 - **Reminder, 2028-11-16:** the Azure secret `mapng-client-secret` expires; replace it and `AZURE_CLIENT_SECRET`
   before then, or Windows tag builds fail. H > Now: security pass 2026-11-23.
 
-- **Stone car parks and tree sizes** (thecoachtoma, Discord 2026-12-03; his report algirdo_g, area `toma_algirdo`):
-  amenity=parking laid in paving_stones / sett / bricks paved like a square (`plazas.js isPavedLot`), cut round squares;
-  natural=tree height=* and diameter_crown=* pick and scale the model (`beamngTrees.js fitMappedSize`, crowns measured in
-  `scripts/build-tree-library.py`). Coverage scene `pavedLots`. Top view `scratch/discord/2026-12-03/toma_lot/topview.png`.
-  Open: in-game check (game was in use); bays in stone car parks unpainted (the sidewalk tiles take no decals:
-  a separate decal-taking object would be needed if wanted).
+- **Car park slabs and tree sizes** (thecoachtoma, Discord 2026-12-03, report algirdo_g, area `toma_algirdo`; the
+  user 2026-12-03: every car park a real asphalt slab, lines on top, aisles invisible): paved surface car parks built
+  as slabs (`plazas.js isSlabLot`, `slabLotSurface`), stall lines as paint strips on them (`beamngParking.js
+  slabStallLines`), aisle decals inside dropped, their nav roads kept (`beamngPedestrian.js outsideSlabs`); trees
+  sized from height=* / diameter_crown=* (`beamngTrees.js fitMappedSize`). Checked in game: stone car parks and the
+  tree row (coverage scene `pavedLots`), St. Augustine before the slabs. Plots `scratch/discord/2026-12-03/`.
+  Open: the slabs in game (St. Augustine); triangles on staug 46k -> 422k (the slabs follow the ground at 1 m).
 
 ## Checks owed on shipped work
 

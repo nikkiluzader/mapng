@@ -7,7 +7,7 @@ import { fastHypot } from './fastMath.js';
 import { roundTo, getTerrainHeightAtWorldXY, sanitizeBeamNGObjectName } from './beamngExportBase.js';
 import { GLOBAL_DECAL_MATERIALS } from './beamngRoadStyles.js';
 import { makeRoadDecal } from './beamngRoadNodes.js';
-import { isPavedLot } from './plazas.js';
+import { inAnyRing, slabLotRings } from './plazas.js';
 
 /**
  * Build grouped BeamNG forest placements for trees, bushes, and optional rocks.
@@ -34,13 +34,11 @@ const PARKING_OLD_ID_BASE = 100000;
 // aisle, the full bay depth (a side shared by two neighbours drawn once).
 const PARKING_LINE_W = 0.12;     // 4-6 in stall lines
 
-export function buildParkingMarkings(spots, terrainData, squareSize) {
+/** The stall lines of the marked bays: each bay's two sides, square to its aisle, the full depth (a side two
+ * neighbours share drawn once). [{ a: [x, y], b: [x, y], w }] in level coordinates. */
+export function stallLines(spots) {
   const seen = new Set();
-  const decals = [];
-  // (a car park laid in stone is a mesh over the ground (plazas.js isPavedLot) that takes no decals (the sidewalk
-  // tiles' decalType None): its bays left unpainted, their parking spots kept; a line on the ground lay under the stones)
-  const stoneLots = (terrainData.osmFeatures || []).filter(isPavedLot).map((f) => f.geometry.map((p) => geoToWorldPoint(p.lat, p.lng, terrainData, squareSize, 0)));
-  const inStoneLot = (x, y) => stoneLots.some((r) => { let k = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (((r[i][1] > y) !== (r[j][1] > y)) && (x < ((r[j][0] - r[i][0]) * (y - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0])) k = !k; return k; });
+  const out = [];
   for (const sp of spots) {
     if (sp.unmarked) continue;
     const [x, y] = sp.pos;
@@ -53,14 +51,31 @@ export function buildParkingMarkings(spots, terrainData, squareSize) {
       const key = `${Math.round(cx / 0.4)},${Math.round(cy / 0.4)}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      if (stoneLots.length && inStoneLot(cx, cy)) { decals.inStone = (decals.inStone || 0) + 1; continue; }
-      const node = (px, py) => [roundTo(px, 3), roundTo(py, 3), roundTo(getTerrainHeightAtWorldXY(px, py, terrainData, squareSize) + 0.1, 3), PARKING_LINE_W];
-      const decal = makeRoadDecal([node(cx - dx * halfL, cy - dy * halfL), node(cx + dx * halfL, cy + dy * halfL)],
-        sanitizeBeamNGObjectName(`parking_line_${decals.length + 1}`), 'parking_markings', {
-          material: GLOBAL_DECAL_MATERIALS.lineWhite, renderPriority: 1, breakAngle: 1, textureLength: 6.4,
-        });
-      if (decal) decals.push(decal);
+      out.push({ a: [cx - dx * halfL, cy - dy * halfL], b: [cx + dx * halfL, cy + dy * halfL], mid: [cx, cy], w: PARKING_LINE_W });
     }
+  }
+  return out;
+}
+
+/** Stall lines in a car park built as a slab (plazas.js isSlabLot): painted on the slab with it (beamngStageObjects). */
+export function slabStallLines(spots, terrainData, squareSize) {
+  const rings = slabLotRings(terrainData.osmFeatures, (p) => geoToWorldPoint(p.lat, p.lng, terrainData, squareSize, 0));
+  return rings.length ? stallLines(spots).filter((l) => inAnyRing(l.mid[0], l.mid[1], rings)) : [];
+}
+
+export function buildParkingMarkings(spots, terrainData, squareSize) {
+  const decals = [];
+  // (a car park built as a slab (plazas.js isSlabLot) has its lines painted on the slab, a mesh that takes no decals:
+  // a decal on the ground lay under it; slabStallLines)
+  const rings = slabLotRings(terrainData.osmFeatures, (p) => geoToWorldPoint(p.lat, p.lng, terrainData, squareSize, 0));
+  for (const { a, b, mid } of stallLines(spots)) {
+    if (rings.length && inAnyRing(mid[0], mid[1], rings)) { decals.onSlab = (decals.onSlab || 0) + 1; continue; }
+    const node = (px, py) => [roundTo(px, 3), roundTo(py, 3), roundTo(getTerrainHeightAtWorldXY(px, py, terrainData, squareSize) + 0.1, 3), PARKING_LINE_W];
+    const decal = makeRoadDecal([node(a[0], a[1]), node(b[0], b[1])],
+      sanitizeBeamNGObjectName(`parking_line_${decals.length + 1}`), 'parking_markings', {
+        material: GLOBAL_DECAL_MATERIALS.lineWhite, renderPriority: 1, breakAngle: 1, textureLength: 6.4,
+      });
+    if (decal) decals.push(decal);
   }
   return decals;
 }
