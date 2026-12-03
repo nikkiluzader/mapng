@@ -655,6 +655,9 @@ import { buildRunConfiguration as buildRunConfigurationBase } from '../../servic
 import { generateHeightmapBlob, generateTerBlob } from '../../services/assetExports.js';
 import { exportToGLB, exportToDAE } from '../../services/export3d';
 import { useWorkflow } from '../../composables/useWorkflow.js';
+import { osmLinesAsDrawn } from '../../services/roadCurves.js';
+import { measureWidthsEnabled } from '../../services/satRoadWidth.js';
+import { pavedAreasRounded } from '../../services/areaCurves.js';
 import { ensureTexture, hasTexture } from '../../services/textureOnDemand.js';
 import { MESH_STRIDES, meshPlan, autoStride, strideOf, maxMeshResolutionFor } from '../../services/modelMesh.js';
 import { TILE_COUNTS, clampArea, tileRects, tilesNeeded, partOffset } from '../../services/modelArea.js';
@@ -717,7 +720,7 @@ const showExportOutcome = (id) => nextTick(() => document.getElementById(id)?.sc
 const store = useMainStore();
 const advancedMode = computed(() => store.advancedMode);
 // (what the Generate step said is being made: which halves of this panel show)
-const { showLevel, showAssets } = useWorkflow();
+const { showLevel, showAssets, active: workflowActive } = useWorkflow();
 
 const emit = defineEmits(['fetchOsm', 'exportSuccess']);
 const BEAMNG_EXPORT_UI_LOG = '[BeamNG Export UI]';
@@ -2485,6 +2488,15 @@ const handleBeamNGLevelExport = async ({ keepCheck = false } = {}) => {
       backdropStitchLimit,
       includeBuildings: effectiveIncludeBuildings,
       buildingTextures: effectiveIncludeBuildings ? beamNGBuildingTextures.value : 'off',
+      // (the Setup step's choices made before Generate, for the export report: the terrain was made with them;
+      // composables/useLevelSetup.js and the map-line switches, services/roadCurves.js, areaCurves.js, satRoadWidth.js)
+      terrainMode: advancedMode.value ? terrainMode.value : 'ready',
+      gameTextureBlend: paintedGameTextureBlend.value,
+      gameTextureGround: gameTextureGroundChoice.value,
+      measureRoadWidths: measureWidthsEnabled(),
+      osmLinesAsDrawn: osmLinesAsDrawn(),
+      pavedAreasRounded: pavedAreasRounded(),
+      workflow: workflowActive.value,
       pbrSource: effectivePbrSource,
       includeWater: effectiveIncludeWater,
       seaLevelOffset: effectiveSeaLevelOffset,

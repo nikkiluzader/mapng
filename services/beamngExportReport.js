@@ -925,10 +925,16 @@ export function buildBeamNGExportReport({
     `- Terrain sample warning: ${terrainSampleSummary.allInvalid ? 'ALL_ELEVATION_SAMPLES_INVALID (export likely unreliable)' : 'none'}`,
     '',
     'Selected Export Options',
+    // (the Setup step's choices made before Generate: the terrain and the map data were made with them)
+    ...(options?.workflow ? [`- Made for: ${{ level: 'a BeamNG level', assets: 'assets for creators', both: 'a BeamNG level and assets' }[options.workflow] || options.workflow}`] : []),
+    ...(options?.terrainMode ? [`- Terrain choice: ${{ ready: 'Ready to drive', custom: 'Custom', untouched: 'Untouched' }[options.terrainMode] || options.terrainMode}`] : []),
+    ...(typeof options?.measureRoadWidths === 'boolean' ? [`- Road widths measured from the satellite picture (at Generate): ${formatBool(options.measureRoadWidths)}`] : []),
+    ...(typeof options?.osmLinesAsDrawn === 'boolean' ? [`- Map lines kept as drawn (at Generate): ${options.osmLinesAsDrawn ? 'Yes (every line point to point)' : 'No (road, railway and path corners rounded)'}`] : []),
+    ...(typeof options?.pavedAreasRounded === 'boolean' ? [`- Paved area outlines rounded (at Generate): ${formatBool(options.pavedAreasRounded)}`] : []),
     `- Base texture: ${options?.baseTexture ?? 'n/a'}`,
     // (how the Game texture painted the ground under mapped areas; it is painted at Generate, so its own log line is in
     // the browser's console, not here: services/gameTextureBlend.js, osmTexture.js groundPaintedAsMapped)
-    ...(options?.baseTexture === 'game' ? [`- Game texture, ground under mapped areas: ${readGameTextureGround() === 'map' ? 'OSM only (every mapped area as mapped)' : 'OSM and satellite (green areas and small or narrow ones as mapped; large woods, fields and land use from the satellite picture)'}; satellite detail ${readGameTextureBlend()} %`] : []),
+    ...(options?.baseTexture === 'game' ? [`- Game texture, ground under mapped areas: ${(options?.gameTextureGround || readGameTextureGround()) === 'map' ? 'OSM only (every mapped area as mapped)' : 'OSM and satellite (green areas and small or narrow ones as mapped; large woods, fields and land use from the satellite picture)'}; satellite detail ${Number.isFinite(Number(options?.gameTextureBlend)) ? Number(options.gameTextureBlend) : readGameTextureBlend()} %`] : []),
     `- Include buildings: ${formatBool(options?.includeBuildings)}`,
     `- Include bridges & overpasses: ${formatBool(options?.includeBridges !== false)}`,
     `- Include tunnels: ${formatBool(options?.includeTunnels !== false)}`,
