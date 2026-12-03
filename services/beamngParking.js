@@ -8,6 +8,7 @@ import { roundTo, getTerrainHeightAtWorldXY, sanitizeBeamNGObjectName } from './
 import { GLOBAL_DECAL_MATERIALS } from './beamngRoadStyles.js';
 import { makeRoadDecal } from './beamngRoadNodes.js';
 import { isPavedLot } from './plazas.js';
+import { inAnyRing, unpavedLotRings } from './carParks.js';
 
 /**
  * Build grouped BeamNG forest placements for trees, bushes, and optional rocks.
@@ -40,6 +41,8 @@ export function buildParkingMarkings(spots, terrainData, squareSize) {
   // (a car park laid in stone is a mesh over the ground (plazas.js isPavedLot) that takes no decals (the sidewalk
   // tiles' decalType None): its bays left unpainted, their parking spots kept; a line on the ground lay under the stones)
   const stoneLots = (terrainData.osmFeatures || []).filter(isPavedLot).map((f) => f.geometry.map((p) => geoToWorldPoint(p.lat, p.lng, terrainData, squareSize, 0)));
+  // (nor on gravel, dirt or grass: an unpaved car park has no painted bays; St. Augustine's white lines on dirt)
+  const dirtLots = unpavedLotRings(terrainData.osmFeatures, (p) => geoToWorldPoint(p.lat, p.lng, terrainData, squareSize, 0));
   const inStoneLot = (x, y) => stoneLots.some((r) => { let k = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (((r[i][1] > y) !== (r[j][1] > y)) && (x < ((r[j][0] - r[i][0]) * (y - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0])) k = !k; return k; });
   for (const sp of spots) {
     if (sp.unmarked) continue;
@@ -54,6 +57,7 @@ export function buildParkingMarkings(spots, terrainData, squareSize) {
       if (seen.has(key)) continue;
       seen.add(key);
       if (stoneLots.length && inStoneLot(cx, cy)) { decals.inStone = (decals.inStone || 0) + 1; continue; }
+      if (dirtLots.length && inAnyRing(cx, cy, dirtLots)) { decals.onDirt = (decals.onDirt || 0) + 1; continue; }
       const node = (px, py) => [roundTo(px, 3), roundTo(py, 3), roundTo(getTerrainHeightAtWorldXY(px, py, terrainData, squareSize) + 0.1, 3), PARKING_LINE_W];
       const decal = makeRoadDecal([node(cx - dx * halfL, cy - dy * halfL), node(cx + dx * halfL, cy + dy * halfL)],
         sanitizeBeamNGObjectName(`parking_line_${decals.length + 1}`), 'parking_markings', {

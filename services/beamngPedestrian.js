@@ -5,7 +5,7 @@ import { part } from './tagModels.js';
 import { sidewalkSides, CURB_ONLY_M, sidewalkFootways, streetSides, CURB_HEIGHTS_M } from './beamngSidewalks.js';
 import { buildUrbanRoadClassifier, isOneWayRoad } from './roadWidth.js';
 import { fastHypot } from './fastMath.js';
-import { inAnyRing, pavedLotRings } from './carParks.js';
+import { inAnyRing, isUnpavedSurface, pavedLotRings, unpavedLotRings } from './carParks.js';
 import { getTerrainHeightAtWorldXY, sanitizeBeamNGObjectName, pathLength } from './beamngExportBase.js';
 import { exportState } from './beamngExportState.js';
 import {
@@ -172,11 +172,16 @@ export function buildPedestrianStreetDecals(terrainData, squareSize, carriageway
   // paved car parks (carParks.js): a service road inside one is drawn by nothing but its invisible AI road, the car
   // park's asphalt paint its surface (the user, 2026-12-03: an aisle's road decal on the car park clashed with it).
   // The run is kept up to the first node inside: no gap at the car park's edge.
-  const lotRings = pavedLotRings(terrainData.osmFeatures, (p) => geoToWorldPoint(p.lat, p.lng, terrainData, squareSize, 0));
+  // (in an unpaved car park too, the gravel or dirt its surface, unless the aisle is mapped paved: an untagged aisle
+  // was an asphalt road across a dirt car park, St. Augustine, 2026-12-03)
+  const toW = (p) => geoToWorldPoint(p.lat, p.lng, terrainData, squareSize, 0);
+  const lotRings = pavedLotRings(terrainData.osmFeatures, toW);
+  const dirtLotRings = unpavedLotRings(terrainData.osmFeatures, toW);
   let inLotHiddenM = 0;
-  const outsideLots = (nodes) => {
-    if (!lotRings.length) return [nodes];
-    const inside = nodes.map((q) => inAnyRing(q[0], q[1], lotRings));
+  const outsideLots = (nodes, tags) => {
+    const dirt = dirtLotRings.length && !(tags.surface && !isUnpavedSurface(tags.surface));
+    if (!lotRings.length && !dirt) return [nodes];
+    const inside = nodes.map((q) => inAnyRing(q[0], q[1], lotRings) || (dirt && inAnyRing(q[0], q[1], dirtLotRings)));
     if (!inside.some(Boolean)) return [nodes];
     const out = []; let run = [];
     for (let k = 0; k < nodes.length; k++) {
@@ -297,7 +302,7 @@ export function buildPedestrianStreetDecals(terrainData, squareSize, carriageway
           if (onSidewalk(p[0], p[1], b[0] - a[0], b[1] - a[1])) { if (run.length) runs.push(run); run = []; } else run.push(p);
         });
         if (run.length) runs.push(run);
-      } else if (service) runs.push(...serviceRuns.flatMap(outsideLots));
+      } else if (service) runs.push(...serviceRuns.flatMap((r) => outsideLots(r, tags)));
       else runs.push(world);
       for (const nodes of runs) {
       if (nodes.length < 2) continue;

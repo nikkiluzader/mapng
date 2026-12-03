@@ -50,3 +50,16 @@ test('paved surface car parks: their aisles are left to their AI roads, the car 
   assert.equal(inAnyRing(205, 205, rings), true);
   assert.equal(inAnyRing(-5, 5, rings), false);
 });
+
+test('unpaved car parks: their ground is the surface, untagged aisles left to their AI roads, no lines on gravel or dirt', async () => {
+  const { isUnpavedLot, isSurfaceLot, isPavedSurfaceLot } = await import('../services/carParks.js');
+  const { areaMatIndex } = await import('../services/osmTerrainMaterials.js');
+  assert.equal(isUnpavedLot(lot({ surface: 'unpaved' })), true);
+  assert.equal(isUnpavedLot(lot({ surface: 'gravel' })), true);
+  assert.equal(isUnpavedLot(lot({})), false);
+  assert.equal(isSurfaceLot(lot({ surface: 'dirt' })), true);
+  assert.equal(isPavedSurfaceLot(lot({ surface: 'dirt' })), false);
+  // unpaved, untold how: gravel (the usual unpaved car park), dirt where it says dirt
+  assert.equal(areaMatIndex(lot({ surface: 'unpaved' })), 6);
+  assert.equal(areaMatIndex(lot({ surface: 'dirt' })), 2);
+});

@@ -8,7 +8,7 @@ import { WC, steepRockFrom } from "./worldCover.js";
 import { fastHypot } from './fastMath.js';
 import { placeRoadFeatures } from './placedRoads.js';
 import { unpavedSurface } from './plazas.js';
-import { pavedLotRings, inAnyRing, isPavedSurfaceLot } from './carParks.js';
+import { surfaceLotRings, inAnyRing, isSurfaceLot } from './carParks.js';
 import { laneWidthsAlong } from './lanePlacement.js';
 
 // Colors aligned to OSM Carto style definitions
@@ -308,7 +308,15 @@ export const getFeatureColor = (tags, baseColor = COLORS.defaultLanduse) => {
     return COLORS.aeroway;
   }
 
-  if (tags.amenity === "parking") return COLORS.parking;
+  if (tags.amenity === "parking") {
+    // (a car park mapped unpaved in its own ground: gravel, dirt or grass, as the terrain's material there; it was
+    // asphalt grey under a dirt material, St. Augustine 2026-12-03)
+    const sur = String(tags.surface ?? "").trim().toLowerCase();
+    if (sur === "grass" || sur === "grass_paver") return COLORS.grass;
+    if (["dirt", "earth", "ground", "mud", "sand"].includes(sur)) return COLORS.track;
+    if (["unpaved", "gravel", "fine_gravel", "compacted", "pebblestone"].includes(sur)) return COLORS.quarry;
+    return COLORS.parking;
+  }
   if (
     tags.amenity === "school" ||
     tags.amenity === "university" ||
@@ -1918,7 +1926,7 @@ const renderFeaturesToCanvas = (
   // (service roads inside a paved car park are not painted there: the car park's asphalt is their surface, and the
   // export draws them by their invisible AI roads alone (carParks.js; the user, 2026-12-03). Painted lighter than the
   // car park they striped it. The service roads, lowest in the order, first, clipped out of the car parks; then the rest)
-  const lotPx = pavedLotRings(features, (p) => { const q = toPixel(p.lat, p.lng); return [q.x, q.y]; });
+  const lotPx = surfaceLotRings(features, (p) => { const q = toPixel(p.lat, p.lng); return [q.x, q.y]; });
   const isService = (f) => f.tags?.highway === 'service';
   const paintRoad = (f, fi) => {
     const raw = profiles[fi];
@@ -1955,7 +1963,7 @@ const renderFeaturesToCanvas = (
     ctx.restore();
     drivableRoads.forEach((f, fi) => { if (!isService(f)) paintRoad(f, fi); });
   } else drivableRoads.forEach(paintRoad);
-  if (lotPx.length && options.logRoadWidths !== false) console.log(`[Game Texture] Paved car parks: ${lotPx.length}; the service roads inside them left to the car park's asphalt (no lighter aisle painted across it).`);
+  if (lotPx.length && options.logRoadWidths !== false) console.log(`[Game Texture] Surface car parks: ${lotPx.length}; the service roads inside them left to the car park's own paint, asphalt or gravel and dirt (no lighter aisle painted across it).`);
   if (options.logRoadWidths !== false) console.log(`[Game Texture] Roads painted at their own widths: ${drivableRoads.length} road(s), ${tapered} narrowing along their length (width:lanes:start / :end); roads with mapped widths are not widened to their corridor's widest.`);
 
   // Pass 3: Keep junction pavement fill behavior for cleaner intersections.
@@ -2891,12 +2899,12 @@ export const generateGameTexture = async (terrainData, options = {}) => {
     let spare = asMappedList.length ? mappedAreaMask(asMappedList, terrainData, ground.w, ground.h) : null;
     // (paved car parks take none of the satellite's grain: the image's parked cars were painted on the ground as dark
     // blots, and the car park read as paint rather than asphalt (the user, 2026-12-03); 2 in the mask: none kept)
-    const lots = (terrainData.osmFeatures || []).filter(isPavedSurfaceLot);
+    const lots = (terrainData.osmFeatures || []).filter(isSurfaceLot);
     const lotMask = lots.length ? mappedAreaMask(lots, terrainData, ground.w, ground.h) : null;
     if (lotMask) {
       if (!spare) spare = { m: new Uint8Array(lotMask.w * lotMask.h), w: lotMask.w, h: lotMask.h };
       let n = 0; for (let i = 0; i < lotMask.m.length; i++) if (lotMask.m[i]) { spare.m[i] = 2; n++; }
-      console.log(`[Game Texture] Paved car parks kept clear of the satellite's grain (its parked cars and shadows): ${lots.length} car park(s), ${(100 * n / lotMask.m.length).toFixed(1)}% of the texture.`);
+      console.log(`[Game Texture] Surface car parks kept clear of the satellite's grain (its parked cars and shadows): ${lots.length} car park(s), ${(100 * n / lotMask.m.length).toFixed(1)}% of the texture.`);
     }
     const k = await addSatelliteDetail(ctx, canvas, ground.image, { detail: options.detailStrength, tint: options.tintStrength, classes: ground, strength: gameTextureBlendStrength(blend), spare });
     console.log(k ? `[Game Texture] Satellite detail blended in at ${blend} % (detail ${k.detail.toFixed(2)}, colour ${k.tint.toFixed(2)}).` : `[Game Texture] Satellite detail off (${blend} %): the game's colours only.`);

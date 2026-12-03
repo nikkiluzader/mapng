@@ -644,8 +644,9 @@ export function areaMatIndex(feature) {
     const kind = t.parking;
     if (kind === 'multi-storey' || kind === 'underground' || kind === 'rooftop') return -1;
     if (sur === 'concrete' || sur === 'concrete:plates' || sur === 'paving_stones' || sur === 'sett' || sur === 'bricks') return 7;
-    if (sur === 'gravel' || sur === 'fine_gravel' || sur === 'pebblestone' || sur === 'compacted') return 6;
-    if (sur === 'dirt' || sur === 'ground' || sur === 'earth' || sur === 'unpaved' || sur === 'sand') return 2;
+    // (unpaved, untold how: gravel, the usual unpaved car park; it was cracked dirt, St. Augustine 2026-12-03)
+    if (sur === 'gravel' || sur === 'fine_gravel' || sur === 'pebblestone' || sur === 'compacted' || sur === 'unpaved') return 6;
+    if (sur === 'dirt' || sur === 'ground' || sur === 'earth' || sur === 'sand') return 2;
     if (sur === 'grass' || sur === 'grass_paver') return LAWN;
     return 5;
   }

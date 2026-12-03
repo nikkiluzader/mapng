@@ -397,6 +397,22 @@ export function buildCoverage(regionKey) {
       placed.push({ what: 'car parks laid in stone (paving stones against a square, sett with bays) and trees of mapped height and crown', kind: 'scene', at: [Math.round(cx), Math.round(cy)], plot: [Math.round(cx), Math.round(cy)], rule: 'pavedLots' });
     } else console.warn('coverage: no plot left for the stone car parks');
   }
+  // Car parks as the terrain's paint (added 2026-12-03, the user: an aisle's road decal over a car park clashed; St.
+  // Augustine's unpaved car park had asphalt aisles and white lines on dirt). In the plot after the stone car parks:
+  // an untagged (asphalt) car park and an unpaved one, each with a parking aisle through it (bays each side): the
+  // aisles inside drawn by their AI roads alone, lines on the asphalt one only, the unpaved one gravel.
+  {
+    const i = wanted.length + 4;
+    if (i < cols * rows) {
+      const x0 = PLOT_X0 + (i % cols) * PW; const y0 = PLOT_Y0 + Math.floor(i / cols) * PLOT;
+      const cx = x0 + PW / 2; const cy = y0 + PLOT / 2 + 4;
+      area(cx - 14, cy + 2, 24, 30, { amenity: 'parking', parking: 'surface', name: 'cov asphalt car park' });
+      way([[cx - 14, cy - 16], [cx - 14, cy + 17]], { highway: 'service', service: 'parking_aisle', name: 'cov aisle in the asphalt car park' });
+      area(cx + 14, cy + 2, 24, 30, { amenity: 'parking', parking: 'surface', surface: 'unpaved', name: 'cov unpaved car park' });
+      way([[cx + 14, cy - 16], [cx + 14, cy + 17]], { highway: 'service', service: 'parking_aisle', name: 'cov aisle in the unpaved car park' });
+      placed.push({ what: 'car parks as ground paint (asphalt and unpaved, each with an aisle and bays)', kind: 'scene', at: [Math.round(cx), Math.round(cy)], plot: [Math.round(cx), Math.round(cy)], rule: 'paintedLots' });
+    } else console.warn('coverage: no plot left for the painted car parks');
+  }
   return { region: regionKey, label: R.label, center: { lat: R.lat, lng: R.lng }, bounds, elements, placed };
 }
 

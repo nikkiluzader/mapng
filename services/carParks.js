@@ -1,5 +1,5 @@
-// Surface car parks as the export treats them: which ones are paved (their aisles drawn by nothing but their invisible
-// AI roads, the car park's own asphalt paint on the ground their surface) and a fast "is this point in one" test.
+// Surface car parks as the export treats them: their aisles drawn by nothing but their invisible AI roads, the car
+// park's own ground paint (asphalt, or gravel / dirt where mapped unpaved) their surface; no lines on unpaved ones; and a fast "is this point in one" test.
 // Kept free of three.js: the game texture's painter reads it too.
 //
 // The user, 2026-12-03: an aisle's road decal painted over a car park clashed with it; car parks are the terrain's
@@ -7,18 +7,26 @@
 
 const UNPAVED_LOT = /^(unpaved|gravel|fine_gravel|compacted|pebblestone|dirt|ground|earth|mud|sand|grass|grass_paver|woodchips|rock)$/;
 
-/** A paved surface car park (amenity=parking; parking=surface or untagged; any surface but an unpaved one). Decks,
- * garages, rooftops, underground, covered and street-side parking are not ground of their own. */
-export function isPavedSurfaceLot(f) {
+/** A surface car park (amenity=parking; parking=surface or untagged), paved or not. Decks, garages, rooftops,
+ * underground, covered and street-side parking are not ground of their own. */
+export function isSurfaceLot(f) {
   const t = f?.tags || {};
   if (t.amenity !== 'parking' || !(f?.geometry?.length >= 4)) return false;
   if (t.parking && t.parking !== 'surface') return false;
-  if ((t.layer && t.layer !== '0') || t.indoor === 'yes' || t.location === 'underground' || t.building || t.covered === 'yes') return false;
-  return !UNPAVED_LOT.test(String(t.surface ?? '').trim().toLowerCase());
+  return !((t.layer && t.layer !== '0') || t.indoor === 'yes' || t.location === 'underground' || t.building || t.covered === 'yes');
 }
+/** A surface car park mapped unpaved (gravel, dirt, grass ...): its ground is that, no lines painted on it. */
+export const isUnpavedSurface = (surface) => UNPAVED_LOT.test(String(surface ?? '').trim().toLowerCase());
+export const isUnpavedLot = (f) => isSurfaceLot(f) && isUnpavedSurface(f.tags.surface);
+/** A paved surface car park (any surface but an unpaved one; untagged: asphalt, most car parks). */
+export const isPavedSurfaceLot = (f) => isSurfaceLot(f) && !isUnpavedSurface(f.tags.surface);
 
 /** The rings of the paved surface car parks, each point through toW (level coordinates, or canvas pixels). */
 export const pavedLotRings = (features, toW) => (features || []).filter(isPavedSurfaceLot).map((f) => f.geometry.map(toW));
+/** The same for the unpaved ones. */
+export const unpavedLotRings = (features, toW) => (features || []).filter(isUnpavedLot).map((f) => f.geometry.map(toW));
+/** Every surface car park's ring, paved or not. */
+export const surfaceLotRings = (features, toW) => (features || []).filter(isSurfaceLot).map((f) => f.geometry.map(toW));
 
 // A point inside any of the rings: a grid of their boxes first (cell size `cell`), then the exact test.
 const ringIndexes = new WeakMap();
