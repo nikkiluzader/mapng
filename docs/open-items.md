@@ -35,19 +35,16 @@ is where each item's full text, numbers and file names now live.
 
 ## Branch state
 
-- **main = dev**, 0.3.9 released from 96f4526 (2026-11-30; 0.3.8 from c6166be the same day). Since 0.3.7: the fixes on the 0.3.8 page, the export
-  file split (refs/output/history.md), the turned preview's size at every zoom (services/turnedOverlay.js), Game
-  Texture as the base texture a new session starts with. The tests run on GitHub on every push and pull request.
-- **Sweep matrix baselines** re-recorded 2026-11-30 (147 smoke cells; the 15 outside the smoke set keep 2026-11-29).
-- Issue #36 answered 2026-11-30.
-- No work branches. Working tree clean.
-- Official test levels: manifest **2026-11-30a**, checked through mapng.com; level with dev.
-- Sweep matrix: 147/147 on 777d432 (the export split), the same numbers as before it. Not swept since: the two
-  preview fixes and the Game Texture default (no export code).
-- Tests: 1635 pass. Build clean (Vite 6: the dev server's first load is slow while it rebuilds its dependency cache).
-- Mods folder: no test levels of ours installed. The user's official roads and sidewalks levels there were replaced
-  with newer builds during the checks of 2026-11-29.
-- No dev servers or background jobs left running (checked 2026-11-30; the old `http.server` on 5197 is gone).
+- **main = dev** at e3486789 (2026-12-03), test build **v0.3.10-dev.7** tagged there (car parks as terrain paint with
+  their aisles left to the AI roads, wheel stops in unpaved car parks, stone car parks laid like squares, trees sized
+  from height / diameter_crown, the tree library on game 0.40.6). 0.3.9 is the latest release (96f4526, 2026-11-30).
+- **Sweep matrix:** 147/147 on 3700f329+c4fea46b (2026-12-03), every number the same as 2026-12-02. Baselines from
+  2026-11-30.
+- Tests: 1698 pass. Official paths audit clean on game 0.40.6.0 (2026-12-03).
+- Official test levels: manifest **2026-11-30a**; the coverage level has new scenes since (`pavedLots`,
+  `paintedLots`, and those of 2026-12-02): re-upload owed, ask first.
+- Mods folder: `mapng_staug_stops.zip` (St. Augustine, the user looking at it 2026-12-03): remove when done.
+- No dev servers or background jobs left running.
 
 ## Done on dev since v0.3.8-dev.8 (2026-11-30)
 
