@@ -14,9 +14,7 @@ import { fastHypot } from './fastMath.js';
 const PLAZA_LIFT_M = 0.04;     // over the ground (the drape lies on its triangles)
 const PLAZA_MIN_M2 = 12;
 const PLAZA_MAX_M2 = 60000;    // a whole district mapped as one square: left to the terrain's paint
-const LOT_MAX_M2 = 250000;     // a car park: a big-box store's or a stadium's is real
 const ROAD_CLEAR_M = 0.2;      // past a crossing road's paved edge
-const PAINT_LIFT_M = 0.012;    // a stall line over the slab (PLAZA_LIFT_M) under it
 
 // mesh materials over the same shared tileable textures the paved streets'
 // decals use (exportBeamNGLevel PAVING_MATERIALS); tileM: metres per repeat
@@ -111,12 +109,6 @@ const SETS = {
     groundType: 'ASPHALT',
   },
 };
-// the stall lines painted on a slab car park: plain white paint (strips just over the slab, as on a deck)
-SETS.paint = {
-  tileM: 1,
-  stage: { baseColorFactor: [0.86, 0.86, 0.84, 1], roughnessFactor: 0.55 },
-  groundType: 'ASPHALT',
-};
 export const PLAZA_MATERIAL = (set) => `mapng_plaza_${set}`;
 
 /** The material definitions, for the sidewalks' materials file. */
@@ -194,66 +186,6 @@ export function isPavedLot(f) {
   if (t.parking && t.parking !== 'surface') return false;
   if ((t.layer && t.layer !== '0') || t.indoor === 'yes' || t.location === 'underground' || t.building) return false;
   return LAID_LOT_SURFACE.test(String(t.surface ?? '').trim().toLowerCase());
-}
-
-/**
- * A surface car park built as a slab: a paved surface over the ground (asphalt untagged; concrete, stone and brick
- * as mapped), its stall lines painted on it and its aisles there invisible (AI roads only). The user, 2026-12-03:
- * "any way that the parking lot area polygons can get a real asphalt slab mesh with parking lines added on top?"
- * Unpaved car parks (gravel, dirt, grass) stay ground; decks, garages, rooftops, underground and street-side parking
- * are not ground of their own.
- */
-const UNPAVED_LOT = /^(unpaved|gravel|fine_gravel|compacted|pebblestone|dirt|ground|earth|mud|sand|grass|grass_paver|woodchips|rock)$/;
-export function isSlabLot(f) {
-  const t = f?.tags || {};
-  if (t.amenity !== 'parking' || !(f?.geometry?.length >= 4)) return false;
-  if (t.parking && t.parking !== 'surface') return false;
-  if ((t.layer && t.layer !== '0') || t.indoor === 'yes' || t.location === 'underground' || t.building || t.covered === 'yes') return false;
-  return !UNPAVED_LOT.test(String(t.surface ?? '').trim().toLowerCase());
-}
-/** The rings (level coordinates) of the car parks built as slabs: isSlabLot and of a size buildPlazaMeshes lays. */
-export function slabLotRings(features, toW) {
-  const out = [];
-  for (const f of features || []) {
-    if (!isSlabLot(f)) continue;
-    const ring = f.geometry.map(toW);
-    const a = Math.abs(area2(open(ring)));
-    if (a >= PLAZA_MIN_M2 && a <= LOT_MAX_M2) out.push({ feature: f, ring });
-  }
-  return out;
-}
-/** A point inside any of the rings ({ ring } or a plain ring): a 50 m grid of their boxes first, then the exact test. */
-const RING_CELL_M = 50;
-const ringIndexes = new WeakMap();
-function ringIndex(rings) {
-  let idx = ringIndexes.get(rings);
-  if (idx) return idx;
-  idx = new Map();
-  for (const r of rings) {
-    const ring = r.ring || r; const b = boxOf(ring); const item = { ring, b };
-    for (let cx = Math.floor(b[0] / RING_CELL_M); cx <= Math.floor(b[2] / RING_CELL_M); cx++) {
-      for (let cy = Math.floor(b[1] / RING_CELL_M); cy <= Math.floor(b[3] / RING_CELL_M); cy++) {
-        const k = `${cx},${cy}`; const list = idx.get(k); if (list) list.push(item); else idx.set(k, [item]);
-      }
-    }
-  }
-  ringIndexes.set(rings, idx);
-  return idx;
-}
-export function inAnyRing(x, y, rings) {
-  const list = ringIndex(rings).get(`${Math.floor(x / RING_CELL_M)},${Math.floor(y / RING_CELL_M)}`);
-  if (!list) return false;
-  for (const { ring, b } of list) {
-    if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue;
-    if (inRing(x, y, ring)) return true;
-  }
-  return false;
-}
-/** The set a slab car park is laid in: its stones (isPavedLot), concrete, else asphalt (most car parks, untagged). */
-export function slabLotSurface(tags = {}) {
-  if (LAID_LOT_SURFACE.test(String(tags.surface ?? '').trim().toLowerCase())) return plazaSurface(tags.surface);
-  const set = plazaSurface(tags.surface);
-  return set === 'concrete' ? 'concrete' : 'asphalt';
 }
 
 export function isCourtyard(f) {
@@ -334,12 +266,12 @@ export function courtyardPathHalf(tags = {}) {
 // water: rings of the water areas (lakes, basins, docks, rivers drawn as areas): cut out of a square drawn round them
 // (a square mapped round a dock basin was paved on the basin's floor under the water: sidewalk test level, 2026-11-24);
 // a water area round the whole square (a square on a deck over a harbour) cuts nothing, as a building round a courtyard
-export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], water = [], paint = [] } = {}) {
+export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], water = [] } = {}) {
   const parts = {};
   let triangles = 0;
   let count = 0;
   let waterCut = 0;
-  let lots = 0; let lotsSkipped = 0; let paintStrips = 0;
+  let lots = 0;
   const variants = new Map(); let ownSquares = 0;
   const builder = {
     tri(mat, a, b, c) {
@@ -376,7 +308,7 @@ export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], wa
   for (const plaza of plazas) {
     const ring = open(plaza.ring);
     const a = Math.abs(area2(ring));
-    if (ring.length < 3 || a < PLAZA_MIN_M2 || a > (plaza.lot ? LOT_MAX_M2 : PLAZA_MAX_M2)) { if (plaza.lot) lotsSkipped++; continue; }
+    if (ring.length < 3 || a < PLAZA_MIN_M2 || a > PLAZA_MAX_M2) continue;
     const box = boxOf(ring);
     // (not the building round it: a courtyard is its outline's hole, and cut
     // round that outline nothing was left)
@@ -411,16 +343,6 @@ export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], wa
     }
     if (laid) { count++; if (plaza.lot) lots++; }
   }
-  // stall lines on the slabs: a thin strip each, just over the slab (its four corners on the drape)
-  for (const { a: [ax, ay], b: [bx, by], w } of paint) {
-    const L = fastHypot(bx - ax, by - ay); if (L < 0.2) continue;
-    const nx = (-(by - ay) / L) * w / 2; const ny = ((bx - ax) / L) * w / 2;
-    const q = [[ax + nx, ay + ny], [bx + nx, by + ny], [bx - nx, by - ny], [ax - nx, ay - ny]].map(([x, y]) => [x, y, drape.drapeAt(x, y) + PAINT_LIFT_M]);
-    // (wound so its top faces up, whichever way the strip runs)
-    const up = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]) > 0;
-    if (up) { builder.tri('paint', q[0], q[1], q[2]); builder.tri('paint', q[0], q[2], q[3]); } else { builder.tri('paint', q[0], q[2], q[1]); builder.tri('paint', q[0], q[3], q[2]); }
-    paintStrips++;
-  }
   const meshes = [];
   for (const [set, p] of Object.entries(parts)) {
     if (!p.pos.length) continue;
@@ -437,5 +359,5 @@ export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], wa
     mesh.name = `plazas_${own ? `pack_${own.id}_set` : set}`;
     meshes.push(mesh);
   }
-  return { meshes, count, lots, lotsSkipped, paintStrips, triangles, waterCut, ownSquares };
+  return { meshes, count, lots, triangles, waterCut, ownSquares };
 }

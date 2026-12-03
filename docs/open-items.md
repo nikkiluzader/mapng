@@ -275,15 +275,14 @@ Each was open when its section moved. Detail in the H section named.
 - **Reminder, 2028-11-16:** the Azure secret `mapng-client-secret` expires; replace it and `AZURE_CLIENT_SECRET`
   before then, or Windows tag builds fail. H > Now: security pass 2026-11-23.
 
-- **Car park slabs and tree sizes** (thecoachtoma, Discord 2026-12-03, report algirdo_g, area `toma_algirdo`; the
-  user 2026-12-03: every car park a real asphalt slab, lines on top, aisles invisible): paved surface car parks built
-  as slabs (`plazas.js isSlabLot`, `slabLotSurface`), stall lines as paint strips on them (`beamngParking.js
-  slabStallLines`), aisle decals inside dropped, their nav roads kept (`beamngPedestrian.js outsideSlabs`); trees
-  sized from height=* / diameter_crown=* (`beamngTrees.js fitMappedSize`). Checked in game: stone car parks and the
-  tree row (coverage scene `pavedLots`), St. Augustine before the slabs. Plots `scratch/discord/2026-12-03/`.
-  Slabs checked in game on St. Augustine 2026-12-03 (`staug_lots/game_after_*.jpg`). Open: the user's verdict;
-  triangles on staug 46k -> 422k (the slabs follow the ground at 1 m); bare ground where an OSM car park outline
-  stops short of the street (the aisle decal bridges it, as before).
+- **Car parks and tree sizes** (thecoachtoma, Discord 2026-12-03, report algirdo_g, area `toma_algirdo`; the user
+  2026-12-03): stone car parks paved like squares (`plazas.js isPavedLot`); paved car parks are the terrain's asphalt
+  paint with their aisle decals dropped inside (nav roads kept, `beamngPedestrian.js outsideLots`), no aisles and no
+  satellite grain painted in them in the game texture (`carParks.js`, `osmTexture.js`, `satelliteDetailStrip.js`
+  value 2); trees sized from height=* / diameter_crown=* (`beamngTrees.js fitMappedSize`). Mesh slabs for every car
+  park were tried and taken out the same day (too many triangles; decision in refs/output/decisions.md). Checked in
+  game on St. Augustine (`scratch/discord/2026-12-03/staug_lots/game_paint_*.jpg`) and the coverage scene `pavedLots`.
+  Open: bare ground where an OSM car park outline stops short of the street (the aisle decal bridges it, as before).
 
 ## Checks owed on shipped work
 

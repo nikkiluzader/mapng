@@ -21,7 +21,9 @@ export function blendStrip(item, shared) {
       let keep = 1;
       if (spare) {
         const sx = (i >> 2) % W; const sy = y0 + (((i >> 2) / W) | 0);
-        if (spare.m[Math.min(spare.h - 1, (sy * spare.h / H) | 0) * spare.w + Math.min(spare.w - 1, (sx * spare.w / W) | 0)]) keep = SPARE_KEEP;
+        // (1: a mapped area painted as mapped, a little grain kept; 2: a paved car park, none: its parked cars were blots)
+        const v = spare.m[Math.min(spare.h - 1, (sy * spare.h / H) | 0) * spare.w + Math.min(spare.w - 1, (sx * spare.w / W) | 0)];
+        if (v) keep = v === 2 ? 0 : SPARE_KEEP;
       }
       const f = 1 + detail * keep * (ratio - 1);
       // (the image's colour at ~30 m, at the painted brightness)
