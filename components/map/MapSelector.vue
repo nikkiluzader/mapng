@@ -527,7 +527,8 @@ const isMovingProgrammatically = ref(false);
 const tileApi = useTiles(() => props.resolution, () => props.processingMetersPerPixel);
 const tileAnchor = () => (props.boxLocked ? props.center : currentCenter.value);   // (a dropped handle redrawn at its placed spot, even when that is where it was)
 const extraTiles = computed(() => {
-  if (store.tiles.length < 2 || showUploadedCoverageBounds.value) return [];
+  // (tile mode only: tiles added there stay in the list while road mode is on, unbuilt, so they are not drawn)
+  if (store.areaMode === 'road' || store.tiles.length < 2 || showUploadedCoverageBounds.value) return [];
   // (round the selection: the pinned centre while the area is locked, else the map's)
   // (each tile where Generate will build it: the tiled map's own frame, services/tileLayout.js tilesFrame)
   const f = tilesOnMap();
