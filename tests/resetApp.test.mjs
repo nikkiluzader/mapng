@@ -6,7 +6,7 @@ import { resetApp, settingsToClear, askLocation, RESET_SECTIONS } from '../servi
 const store = (init) => { const m = new Map(Object.entries(init)); return { get length() { return m.size; }, key: (i) => [...m.keys()][i], getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 
 test('a reset clears the settings, the place, the tiles and the road, and keeps keys, language, theme and privacy choices', async () => {
-  const init = { mapng_center: '{}', mapng_tiles: '[]', mapng_road: '{}', mapng_area_mode: 'road', mapng_resolution: '4096', mapng_beamNGIncludeTrees: '0', mapng_background_mask: 'x',
+  const init = { mapng_center: '{}', mapng_tiles: '[]', mapng_road: '{}', mapng_area_mode: 'road', mapng_resolution: '4096', mapng_beamNGSeaLevelOffset: '5', mapng_background_mask: 'x',
     mapng_gpxzApiKey: 'k', mapng_customOverpassUrl: 'u', mapng_locale: 'de', theme: 'dark', mapng_share_exports: 'off', other_site_key: '1' };
   const s = store(init); let reloaded = 0;
   const res = await resetApp({ storage: s, keepPlace: false, locate: async () => null, reload: () => { reloaded++; } });
@@ -72,4 +72,16 @@ test('a reset keeps the mode, the output size and the two map data choices', asy
   assert.equal(s.getItem('mapng_measureRoadWidths'), 'true'); assert.equal(s.getItem('mapng_overtureBuildings'), 'false');
   assert.equal(s.getItem('mapng_processing_mpp'), null);          // everything else: back to its default
   assert.equal(s.getItem('mapng_ui_sec_points'), 'false');        // an open section closed
+});
+
+test("the Setup step's choices survive a reset (user, 2026-12-03); the rest of the settings do not", async () => {
+  const { SETUP_STORAGE_KEYS } = await import('../services/setupKeys.js');
+  globalThis.localStorage ??= { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  const { LEVEL_SETUP_STORAGE_KEYS } = await import('../composables/useLevelSetup.js');
+  for (const k of LEVEL_SETUP_STORAGE_KEYS) assert.ok(SETUP_STORAGE_KEYS.includes(k), `${k}: a Setup setting Reset would clear`);
+  for (const k of ['mapng_workflow', 'mapng_terrain_mode', 'mapng_beamNGBaseTexture', 'mapng_gameTextureBlend', 'mapng_osmLinesAsDrawn', 'mapng_pavedAreasRounded', 'mapng_beamNGBasicPreset']) assert.ok(SETUP_STORAGE_KEYS.includes(k), k);
+  const keys = [...SETUP_STORAGE_KEYS, 'mapng_center', 'mapng_tiles', 'mapng_beamNGSeaLevelOffset', 'mapng_beamNGTreeKindsOff', 'mapng_elevationSource'];
+  const gone = settingsToClear(keys);
+  assert.deepEqual(gone.filter((k) => SETUP_STORAGE_KEYS.includes(k)), [], 'no Setup key cleared');
+  for (const k of ['mapng_center', 'mapng_tiles', 'mapng_beamNGSeaLevelOffset', 'mapng_beamNGTreeKindsOff', 'mapng_elevationSource']) assert.ok(gone.includes(k), `${k} still cleared`);
 });

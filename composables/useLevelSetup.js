@@ -36,6 +36,9 @@ const FIELDS = [
   ['backdropImagery', 'mapng_beamNGBackdropImagery', (r) => backdropImageryId(r), String],
 ];
 
+/** The keys these settings are stored under (Reset keeps them: services/setupKeys.js, checked by a test). */
+export const LEVEL_SETUP_STORAGE_KEYS = FIELDS.map(([, key]) => key);
+
 const state = Object.fromEntries(FIELDS.map(([name, key, read]) => [name, ref(read(get(key)))]));
 for (const [name, key, , write] of FIELDS) watch(state[name], (v) => set(key, write(v)));
 

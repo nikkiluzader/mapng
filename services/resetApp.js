@@ -4,11 +4,14 @@
 // without it the app starts at the default place.
 //
 // Kept: what is the user's own and tedious or impossible to give again, and what they chose about their privacy:
-// keys and servers, the language, light or dark, the sharing choices, and the app's own bookkeeping.
+// keys and servers, the language, light or dark, the sharing choices, the Setup step's choices, and the app's own
+// bookkeeping.
 import { PERSONAL_STORAGE_KEYS } from './personalKeys.js';
+import { SETUP_STORAGE_KEYS } from './setupKeys.js';
 
 export const RESET_KEEPS = new Set([
   ...PERSONAL_STORAGE_KEYS,                                 // the user's own key and server (services/personalKeys.js)
+  ...SETUP_STORAGE_KEYS,                                    // the Setup step's choices (user, 2026-12-03: kept by a reset)
   'mapng_locale',                                           // the language
   // (user, 2026-11-23, dev notes) the top-level mode, the last output size, and two map data choices
   'mapng_advanced_mode', 'mapng_resolution', 'mapng_measureRoadWidths', 'mapng_overtureBuildings',
