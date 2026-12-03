@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-11-30 (main = dev; **0.3.9 is Latest**; last test build v0.3.8-dev.9)
+Last reviewed: 2026-12-03 (main = dev; **0.3.9 is Latest**; last test build v0.3.10-dev.8)
 
 The short "now" board: current work, what waits on someone, and checks owed on shipped work. The other tracking
 files: `refs/output/backlog.md` holds everything wanted later, by area; `refs/output/releases.md` what shipped;
@@ -35,12 +35,12 @@ is where each item's full text, numbers and file names now live.
 
 ## Branch state
 
-- **main = dev** at e3486789 (2026-12-03), test build **v0.3.10-dev.7** tagged there (car parks as terrain paint with
-  their aisles left to the AI roads, wheel stops in unpaved car parks, stone car parks laid like squares, trees sized
-  from height / diameter_crown, the tree library on game 0.40.6). 0.3.9 is the latest release (96f4526, 2026-11-30).
-- **Sweep matrix:** 147/147 on 3700f329+c4fea46b (2026-12-03), every number the same as 2026-12-02. Baselines from
+- **main = dev** at 3bc4d941 (2026-12-03), test build **v0.3.10-dev.8** tagged there (grass on model ground as Forest
+  clumps, on by default for ground as models, road mode and several tiles; tile boxes no longer drawn in road mode;
+  plus dev.7's car parks and tree sizes). 0.3.9 is the latest release (96f4526, 2026-11-30).
+- **Sweep matrix:** 147/147 on a6bf845a (2026-12-03), every number the same as the morning run. Baselines from
   2026-11-30.
-- Tests: 1698 pass. Official paths audit clean on game 0.40.6.0 (2026-12-03).
+- Tests: 1703 pass. Official paths audit clean on game 0.40.6.0 (2026-12-03).
 - Official test levels: manifest **2026-11-30a**; the coverage level has new scenes since (`pavedLots`,
   `paintedLots`, and those of 2026-12-02): re-upload owed, ask first.
 - Mods folder: `mapng_staug_stops.zip` (St. Augustine, the user looking at it 2026-12-03): remove when done.
@@ -280,6 +280,9 @@ Each was open when its section moved. Detail in the H section named.
   park were tried and taken out the same day (too many triangles; decision in refs/output/decisions.md). Checked in
   game on St. Augustine (`scratch/discord/2026-12-03/staug_lots/game_paint_*.jpg`) and the coverage scene `pavedLots`.
   Open: bare ground where an OSM car park outline stops short of the street (the aisle decal bridges it, as before).
+- **Dependabot security check fails** (seen 2026-12-03 on e3486789 and 3bc4d941): `security_update_not_possible`, an
+  alert whose fix Dependabot cannot apply by itself; builds and deploys are unaffected. Open: read the alert in the
+  repo's Security tab and update the package by hand (lock file rule: commit package-lock.json).
 - **Grass on model ground** (glitter_shitter, Discord 2026-12-03: a road-mode level had no 3D grass; road mode and
   several tiles always export model ground). Forest clumps from the GroundCover types, on by default for model
   ground (`services/grassClumps.js`; decision 2026-12-03; measurements in backlog "ground as models"). Open:
