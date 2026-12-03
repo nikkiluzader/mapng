@@ -4,6 +4,7 @@
 // images and fetch() can read them back. (scripts/sweep/polyfill.mjs stubs
 // the images instead; the desktop app needs the real ones.)
 import { allowedUrl, setOwnServer } from '../networkGuard.js';
+import { bucketFromEnv, throttledResponse } from './throttle.mjs';
 import { canvasToPng, encodeGray16 } from './fastPng.mjs';
 // (the level export's heightmap picture, written on many cores in this process: exportBeamNGLevel.js asks for it here)
 globalThis.__mapngEncodeGray16 = encodeGray16;
@@ -181,6 +182,7 @@ export function installBrowserShims({ assetsDir, apiOrigin = 'https://mapng.com'
   globalThis.location = { protocol: 'app:', host: 'mapng', hostname: 'mapng', origin: 'app://mapng', href: 'app://mapng/', pathname: '/', search: '', hash: '' };
 
   const originalFetch = globalThis.fetch;
+  const downloadBucket = bucketFromEnv();
   // A request to another machine while the guard is on: sent without following redirects, and each address it
   // is sent on to is judged like the first (a listed server must not be able to pass the app on to one that is
   // not on the list). A key or sign-in header goes no further than the server it was meant for.
@@ -263,7 +265,8 @@ export function installBrowserShims({ assetsDir, apiOrigin = 'https://mapng.com'
     if (/^https?:/.test(url || '')) {
       const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
       if (!headers.has('user-agent')) headers.set('user-agent', USER_AGENT);
-      return guardedFetch(input, { ...init, headers });
+      // (Setup > Downloads and storage: the download speed limit, when one is set: ./throttle.mjs)
+      return downloadBucket ? guardedFetch(input, { ...init, headers }).then((r) => throttledResponse(r, downloadBucket)) : guardedFetch(input, { ...init, headers });
     }
     return originalFetch(input, init);
   };

@@ -12,6 +12,10 @@ contextBridge.exposeInMainWorld('mapngDesktop', {
   setLanguage: (language) => ipcRenderer.invoke('desktop:setLanguage', language),
   // (the origin of the user's own Overpass server, so the app's address guard lets it through)
   setOwnServer: (origin) => ipcRenderer.invoke('desktop:setOwnServer', origin),
+  // Setup > Downloads and storage: { cacheGB, downloadKBps, bytes: { downloads, exportPieces, terrains, levels } }
+  storage: () => ipcRenderer.invoke('desktop:storage'),
+  setStorage: (patch) => ipcRenderer.invoke('desktop:setStorage', patch),
+  clearCache: () => ipcRenderer.invoke('desktop:clearCache'),
   chooseModsFolder: () => ipcRenderer.invoke('desktop:chooseModsFolder'),
   showItem: (file) => ipcRenderer.invoke('desktop:showItem', file),
   beginJob: () => ipcRenderer.invoke('job:begin'),

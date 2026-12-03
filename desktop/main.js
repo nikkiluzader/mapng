@@ -331,6 +331,8 @@ function spawnRunner(script, dir) {
       MAPNG_TEXTURE_PACK_DIR: path.join(app.getPath('userData'), 'building-textures'),
       // (the runner refuses addresses that are not on MapNG's list, as the window does: runner/browserShims.mjs)
       MAPNG_NET_GUARD: guardOn() ? '1' : '0',
+      // (the download speed limit, KB/s, 0: none: runner/throttle.mjs)
+      MAPNG_DOWNLOAD_KBPS: String(downloadKBps()),
       ELECTRON_RUN_AS_NODE: undefined, UV_THREADPOOL_SIZE: String(Math.min(64, os.cpus().length)),
     },
     // (JSON messages: Electron's V8 and the bundled Node's write different
@@ -400,8 +402,7 @@ function clearLeftovers() {
     for (const d of fs.readdirSync(PROJECTS())) if (d.endsWith('.saving')) fs.rmSync(path.join(PROJECTS(), d), { recursive: true, force: true });
   } catch { /* none yet */ }
   pruneSessions(null);
-  trimDownloadCache();
-  trimStepCache();
+  trimCaches();
   scrubSavedProjects();
 }
 
@@ -434,6 +435,38 @@ function trimStepCache(cap = STEP_CACHE_BYTES) {
 // used responses go first (runner/browserShims.mjs touches a file it serves).
 // A level's own saved downloads are hard links, untouched by this.
 const DOWNLOAD_CACHE_BYTES = 8 * 1024 ** 3;
+// Setup > Downloads and storage (components/controls/DownloadsStorage.vue): how much the caches keep, in GB (8, 4, 2,
+// 1, or 0: emptied when the app starts and closes), and the download speed limit for the runners in KB/s (0: none,
+// runner/throttle.mjs). Kept in settings.json.
+const CACHE_GB_CHOICES = [8, 4, 2, 1, 0];
+const DOWNLOAD_KBPS_CHOICES = [0, 256, 512, 1024, 2048, 5120, 10240];
+const cacheGB = () => { const v = readSettings().cacheGB; return CACHE_GB_CHOICES.includes(v) ? v : 8; };
+const downloadKBps = () => { const v = readSettings().downloadKBps; return DOWNLOAD_KBPS_CHOICES.includes(v) ? v : 0; };
+/** Both caches to the chosen size (the export pieces keep their own 4 GB, less when the downloads are held to less). */
+function trimCaches() {
+  const gb = cacheGB();
+  trimDownloadCache(gb * 1024 ** 3);
+  trimStepCache(Math.min(STEP_CACHE_BYTES, gb * 1024 ** 3));
+}
+/** Bytes under a folder (0 when it is not there). */
+function folderBytes(dir) {
+  let total = 0;
+  const walk = (d) => {
+    let list = [];
+    try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of list) {
+      const at = path.join(d, e.name);
+      if (e.isDirectory()) walk(at);
+      else { try { total += fs.statSync(at).size; } catch { /* gone */ } }
+    }
+  };
+  walk(dir);
+  return total;
+}
+const storageInfo = () => ({
+  cacheGB: cacheGB(), downloadKBps: downloadKBps(), kbpsChoices: DOWNLOAD_KBPS_CHOICES, gbChoices: CACHE_GB_CHOICES,
+  bytes: { downloads: folderBytes(SOURCE_CACHE()), exportPieces: folderBytes(STEP_CACHE()), terrains: folderBytes(SESSIONS()), levels: folderBytes(PROJECTS()) },
+});
 function trimDownloadCache(cap = DOWNLOAD_CACHE_BYTES) {
   let names = [];
   try { names = fs.readdirSync(SOURCE_CACHE()).filter((n) => n.endsWith('.json')); } catch { return; }
@@ -1531,6 +1564,22 @@ app.whenReady().then(() => {
     const lang = String(language || '').slice(0, 5);
     if (lang && readSettings().language !== lang) { writeSettings({ language: lang }); if (menuUpdater) buildMenu(menuUpdater); }
   });
+  // Setup > Downloads and storage: the sizes and choices; a change of either; the caches emptied (not while a job runs:
+  // Generate and the export read them). A level's saved data are hard links, untouched by both.
+  ipcMain.handle('desktop:storage', () => storageInfo());
+  ipcMain.handle('desktop:setStorage', (_event, patch = {}) => {
+    const next = {};
+    if (CACHE_GB_CHOICES.includes(patch.cacheGB)) next.cacheGB = patch.cacheGB;
+    if (DOWNLOAD_KBPS_CHOICES.includes(patch.downloadKBps)) next.downloadKBps = patch.downloadKBps;
+    if (Object.keys(next).length) writeSettings(next);
+    if ('cacheGB' in next && !(running.size > 0 || rebuilds.size > 0)) trimCaches();
+    return storageInfo();
+  });
+  ipcMain.handle('desktop:clearCache', () => {
+    if (running.size > 0 || rebuilds.size > 0) return { ...storageInfo(), busy: true };
+    trimDownloadCache(0); trimStepCache(0);
+    return storageInfo();
+  });
   ipcMain.handle('desktop:welcomeDone', (_event, { updates } = {}) => {
     writeSettings({ welcomed: true, updates: updates ? 'on' : 'off' });
     buildMenu(updater);
@@ -1541,6 +1590,8 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
+// (caches set to keep nothing: emptied as the app closes, as well as when it starts)
+app.on('will-quit', () => { try { if (cacheGB() === 0) trimCaches(); } catch { /* closing anyway */ } });
 app.on('window-all-closed', () => {
   for (const child of [...running.values(), ...generating.values(), ...[...rebuilds.values()].flatMap((r) => [...r.children])]) child.kill();
   if (process.platform !== 'darwin') app.quit();

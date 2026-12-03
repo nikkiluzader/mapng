@@ -173,13 +173,19 @@
         <SettingRow check v-model="setup.groundModels.value" data-testid="ground-models" :label="t('exportPanel.ui.groundModels')" :hint="groundModelsForced ? t('setup.groundModelsForced') : ''" :more="t('exportPanel.ui.groundModelsHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')" />
       </SettingCard>
     </SettingSection>
+
+    <!-- downloads: a speed limit (desktop), what the caches keep, and a button that empties them -->
+    <SettingSection :title="t('setup.storage.title')" :icon="HardDrive" storage-key="mapng_ui_sec_setup_storage" :default-open="false">
+      <DownloadsStorage />
+    </SettingSection>
   </div>
 </template>
 
 <script setup>
 import { computed, toRaw } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Package, Mountain, Palette, Trees, Route, Globe2, SlidersHorizontal } from 'lucide-vue-next';
+import { Package, Mountain, Palette, Trees, Route, Globe2, SlidersHorizontal, HardDrive } from 'lucide-vue-next';
+import DownloadsStorage from '../controls/DownloadsStorage.vue';
 import SettingSection from '../base/SettingSection.vue';
 import SettingCard from '../base/SettingCard.vue';
 import SettingRow from '../base/SettingRow.vue';

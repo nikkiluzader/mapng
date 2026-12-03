@@ -284,7 +284,7 @@
       <SettingSection id="mapng-sec-mapdata" :changed="mapDataChanged" resettable @reset="resetMapData" :title="t('controlPanel.ui.mapData')" :icon="Trees" storage-key="mapng_ui_sec_mapdata">
         <!-- OpenStreetMap features, and Overture's buildings where OSM has none -->
         <SettingCard>
-          <SettingRow check v-model="fetchOSM" :label="t('controlPanel.includeOsmFeatures')" :hint="t('controlPanel.ui.osmHint')" />
+          <SettingRow check v-model="fetchOSM" :label="t('controlPanel.includeOsmFeatures')" />
           <!-- MapNG's own copy of OpenStreetMap first, or the live servers (services/osm.js fetchOsmRaw) -->
           <SettingRow
             check

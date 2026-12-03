@@ -147,6 +147,14 @@ async function trim(db) {
   });
 }
 
+/** How many bytes the cache holds (Setup > Downloads and storage); 0 where IndexedDB is missing. */
+export async function dataCacheBytes() {
+  if (typeof indexedDB === 'undefined') return 0;
+  const db = await openDb();
+  if (totalBytes == null) await trim(db);   // (counts it, and trims only past MAX_BYTES)
+  return totalBytes || 0;
+}
+
 /** Empty the download cache (a setting, or a test). */
 export async function clearDataCache() {
   const db = await openDb();

@@ -38,9 +38,13 @@ is where each item's full text, numbers and file names now live.
 - **main = dev** at 3bc4d941 (2026-12-03), test build **v0.3.10-dev.8** tagged there (grass on model ground as Forest
   clumps, on by default for ground as models, road mode and several tiles; tile boxes no longer drawn in road mode;
   plus dev.7's car parks and tree sizes). 0.3.9 is the latest release (96f4526, 2026-11-30).
+- **dev ahead of main (2026-12-03):** 2D preview dots thinner when zoomed out (7d7909b3); the **Setup step** (step 0,
+  9c800357: choices made once for the map, moved from Sources, Generate and Export; decision in decisions.md); the
+  text trim in 7 languages and **Downloads and storage** (speed limit and cache size on desktop, Clear downloads on
+  both). Not yet swept or in a test build; the user is trying it on dev.mapng.com.
 - **Sweep matrix:** 147/147 on a6bf845a (2026-12-03), every number the same as the morning run. Baselines from
   2026-11-30.
-- Tests: 1703 pass. Official paths audit clean on game 0.40.6.0 (2026-12-03).
+- Tests: 1709 pass. Official paths audit clean on game 0.40.6.0 (2026-12-03).
 - Official test levels: manifest **2026-11-30a**; the coverage level has new scenes since (`pavedLots`,
   `paintedLots`, and those of 2026-12-02): re-upload owed, ask first.
 - Mods folder: `mapng_staug_stops.zip` (St. Augustine, the user looking at it 2026-12-03): remove when done.
