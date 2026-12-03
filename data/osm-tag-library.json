@@ -767,8 +767,9 @@
    "status": "built",
    "fetched": true,
    "fetchedNote": "Areas are fetched; nodes are not",
-   "builds": "Asphalt (or its mapped surface), painted stall lines and parked cars",
+   "builds": "Asphalt (or its mapped surface) painted on the ground, painted stall lines and parked cars; an unpaved one in its gravel or dirt with a wheel stop in each bay, no lines; aisles inside drawn by their AI roads only; stone ones laid like a square",
    "assets": [
+    {"shape":"/art/shapes/objects/s_curb_module.dae","region":"any","usedToday":true,"is":"Plain 2 m concrete kerb module, scaled to 1.8 m as a wheel stop in an unpaved car park's bays"},
     {"shape":"/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_parking.dae","region":"europe","usedToday":false},
     {"shape":"/levels/italy/art/shapes/buildings/italy_clutter_parking_sign.dae","region":"europe","usedToday":false,"maybe":true},
     {"shape":"/levels/Industrial/art/shapes/buildings/big_lightpole.dae","region":"any","usedToday":false,"is":"Tall yard light pole with floodlights","from":"catalogue"},
@@ -1669,7 +1670,7 @@
    "fetchedNote": "Ways are fetched; nodes are not",
    "builds": "A closed kerb (a traffic island, a roundabout's centre) raised 15 cm: a solid slab when small, else a 30 cm kerb round its ground; an open kerb line is the street's curb the sidewalks build",
    "assets": [
-    {"shape":"/art/shapes/objects/s_curb_module.dae","region":"any","usedToday":false},
+    {"shape":"/art/shapes/objects/s_curb_module.dae","region":"any","usedToday":false,"note":"used as a car park's wheel stop (amenity=parking), not for kerbs"},
     {"shape":"/levels/johnson_valley/art/shapes/building/s_roadside.dae","region":"north-america","usedToday":false,"is":"Yellow and black striped kerb length","from":"catalogue"},
     {"shape":"/levels/west_coast_usa/art/shapes/race/curbramp.dae","region":"north-america","usedToday":false,"is":"Rubber kerb ramp with yellow reflectors","from":"catalogue"}
    ],

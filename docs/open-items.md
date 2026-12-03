@@ -279,7 +279,7 @@ Each was open when its section moved. Detail in the H section named.
   2026-12-03): stone car parks paved like squares (`plazas.js isPavedLot`); paved car parks are the terrain's asphalt
   paint with their aisle decals dropped inside (nav roads kept, `beamngPedestrian.js outsideLots`), no aisles and no
   satellite grain painted in them in the game texture (`carParks.js`, `osmTexture.js`, `satelliteDetailStrip.js`
-  value 2; unpaved car parks alike, no lines on them, `surface=unpaved` gravel; coverage scene `paintedLots`); trees sized from height=* / diameter_crown=* (`beamngTrees.js fitMappedSize`). Mesh slabs for every car
+  value 2; unpaved car parks alike, wheel stops instead of lines (`beamngParking.js buildWheelStops`, the game's `s_curb_module`), `surface=unpaved` gravel; coverage scene `paintedLots`); trees sized from height=* / diameter_crown=* (`beamngTrees.js fitMappedSize`). Mesh slabs for every car
   park were tried and taken out the same day (too many triangles; decision in refs/output/decisions.md). Checked in
   game on St. Augustine (`scratch/discord/2026-12-03/staug_lots/game_paint_*.jpg`) and the coverage scene `pavedLots`.
   Open: bare ground where an OSM car park outline stops short of the street (the aisle decal bridges it, as before).

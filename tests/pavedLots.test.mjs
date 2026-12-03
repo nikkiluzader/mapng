@@ -63,3 +63,23 @@ test('unpaved car parks: their ground is the surface, untagged aisles left to th
   assert.equal(areaMatIndex(lot({ surface: 'unpaved' })), 6);
   assert.equal(areaMatIndex(lot({ surface: 'dirt' })), 2);
 });
+
+test('wheel stops: one across each bay of an unpaved car park, near its head; none in a paved one', async () => {
+  const { buildWheelStops, WHEEL_STOP_SHAPE } = await import('../services/beamngParking.js');
+  // a flat terrain 200 m across centred on the origin; a car park 40 m square round it
+  const d = 200 / 111320;
+  const td = (surface) => ({
+    bounds: { north: d / 2, south: -d / 2, east: d / 2, west: -d / 2 }, width: 200, height: 200, heightMap: new Float32Array(200 * 200),
+    osmFeatures: [{ type: 'landuse', tags: { amenity: 'parking', ...(surface ? { surface } : {}) }, geometry: ring(-d / 10, -d / 10, d / 10, d / 10) }],
+  });
+  // a bay at the origin, its depth (5.5 m) along +y (yaw 0): the head at y = +2.75
+  const spot = { pos: [0, 0, 0], rot: [0, 0, 0, 1], scl: [2.5, 5.5, 3] };
+  const stops = buildWheelStops([spot], td('unpaved'), 1);
+  assert.equal(stops.length, 1);
+  const st = stops[0];
+  assert.equal(st.shapeName, WHEEL_STOP_SHAPE); assert.equal(st.class, 'TSStatic'); assert.equal(st.__parent, 'parking_stops');
+  // its middle: 0.75 m in from the head, across the bay (the model's corner origin: box x 0..2, y -0.19..0, scaled 0.9 in x)
+  const mid = [st.position[0] + 0.9 * 2 / 2, st.position[1] - 0.19 / 2];
+  assert.ok(Math.abs(mid[0]) < 0.01 && Math.abs(mid[1] - (2.75 - 0.75)) < 0.01, `middle ${mid}`);
+  assert.deepEqual(buildWheelStops([spot], td(null), 1), [], 'a paved car park has painted lines');
+});

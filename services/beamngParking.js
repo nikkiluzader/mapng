@@ -4,7 +4,7 @@ import { isCarportFeature } from './beamngCarports.js';
 import { geoToWorldPoint } from './terrainLookup.js';
 import { streetParkingSide } from './roadWidth.js';
 import { fastHypot } from './fastMath.js';
-import { roundTo, getTerrainHeightAtWorldXY, sanitizeBeamNGObjectName } from './beamngExportBase.js';
+import { roundTo, getTerrainHeightAtWorldXY, sanitizeBeamNGObjectName, generatePersistentId, rotationMatrixFromYaw } from './beamngExportBase.js';
 import { GLOBAL_DECAL_MATERIALS } from './beamngRoadStyles.js';
 import { makeRoadDecal } from './beamngRoadNodes.js';
 import { isPavedLot } from './plazas.js';
@@ -34,6 +34,45 @@ const PARKING_OLD_ID_BASE = 100000;
 // Painted stall lines for those bays: each bay's two sides, square to its
 // aisle, the full bay depth (a side shared by two neighbours drawn once).
 const PARKING_LINE_W = 0.12;     // 4-6 in stall lines
+
+// Wheel stops in an unpaved car park's bays, where a paved one has painted lines (the user, 2026-12-03: "for unpaved
+// lots we should put parking stops instead of stall lines"). The game's plain 2 m concrete kerb module (shared
+// art_shapes, so in every install; looked at in game: a bevelled bar 0.12 m high), scaled to 1.8 m, across the bay
+// near its head. Its origin is a corner: box x 0..2, y -0.19..0 (measured in game).
+export const WHEEL_STOP_SHAPE = '/art/shapes/objects/s_curb_module.dae';
+const WHEEL_STOP_LEN_M = 1.8;
+const WHEEL_STOP_SCALE = WHEEL_STOP_LEN_M / 2;
+const WHEEL_STOP_DEPTH_M = 0.19;
+const WHEEL_STOP_FROM_HEAD_M = 0.75;   // in from the bay's head (the end away from the aisle)
+const WHEEL_STOP_SINK_M = 0.02;
+
+/** TSStatics for the wheel stops of the bays in unpaved car parks (carParks.js isUnpavedLot). */
+export function buildWheelStops(spots, terrainData, squareSize) {
+  const dirtLots = unpavedLotRings(terrainData.osmFeatures, (p) => geoToWorldPoint(p.lat, p.lng, terrainData, squareSize, 0));
+  if (!dirtLots.length) return [];
+  const out = [];
+  for (const sp of spots) {
+    const [x, y] = sp.pos;
+    if (!inAnyRing(x, y, dirtLots)) continue;
+    const yaw = 2 * Math.atan2(sp.rot[2], sp.rot[3]);
+    const ax = Math.cos(yaw); const ay = Math.sin(yaw);     // across the bay (local X)
+    const dx = -Math.sin(yaw); const dy = Math.cos(yaw);    // its depth, away from the aisle (local Y)
+    const along = sp.scl[1] / 2 - WHEEL_STOP_FROM_HEAD_M;
+    const cx = x + dx * along; const cy = y + dy * along;
+    // (the model's middle at (cx, cy): its box runs from the origin along +X and -Y, so the origin is half its length
+    // back along X and half its depth forward along Y)
+    const ox = cx - ax * WHEEL_STOP_LEN_M / 2 + dx * WHEEL_STOP_DEPTH_M / 2;
+    const oy = cy - ay * WHEEL_STOP_LEN_M / 2 + dy * WHEEL_STOP_DEPTH_M / 2;
+    const z = getTerrainHeightAtWorldXY(cx, cy, terrainData, squareSize) - WHEEL_STOP_SINK_M;
+    out.push({
+      __parent: 'parking_stops', class: 'TSStatic', name: sanitizeBeamNGObjectName(`wheel_stop_${out.length + 1}`), persistentId: generatePersistentId(),
+      position: [roundTo(ox, 3), roundTo(oy, 3), roundTo(z, 3)],
+      rotationMatrix: rotationMatrixFromYaw(yaw),
+      scale: [WHEEL_STOP_SCALE, 1, 1], shapeName: WHEEL_STOP_SHAPE, collisionType: 'Collision Mesh', useInstanceRenderData: true,
+    });
+  }
+  return out;
+}
 
 export function buildParkingMarkings(spots, terrainData, squareSize) {
   const seen = new Set();

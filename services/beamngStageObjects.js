@@ -29,6 +29,7 @@ import {
   buildPlazaMeshes, courtyardPathHalf, courtyardPaved, isCourtyard, isPavedLot, isPlaza, unpavedSurface, plazaSurface,
   PLAZA_MATERIAL, plazaTileM,
 } from './plazas.js';
+import { buildWheelStops } from './beamngParking.js';
 import { cornerPatches, buildWallDeckMesh, gutterLines } from './beamngSidewalks.js';
 import { placeStreetProps, hash01 as propHash, roadsidePolesRegion } from './streetProps.js';
 import { alongDeck } from './beamngBridges.js';
@@ -501,6 +502,9 @@ export async function exportFurniture(ex) {
       }
     }
   }
+  // wheel stops in the bays of unpaved car parks (no lines on gravel or dirt; beamngParking.js buildWheelStops)
+  ex.parkingStopObjects = includeRoads ? buildWheelStops(ex.parkingSpots || [], exportTerrainData, squareSize) : [];
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Wheel stops: ${ex.parkingStopObjects.length} in the bays of unpaved car parks (the game's 2 m concrete kerb module at 1.8 m; paved car parks have painted lines instead).`);
   await furniturePart('wingWalls');
   // wing walls: the walls a road's fill stands behind beside a bridge's end (structures/wingWalls.js). The terrain
   // there has steep sides by design; bare, they showed as rows of teeth at every raised bridge approach

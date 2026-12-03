@@ -22,6 +22,7 @@ export async function exportSceneTree(ex) {
   const {
     zip, base, forestFiles, groundCoverObjects, barrierFolderItems, signObjects, streetFurnitureObjects,
     trafficSignalObjects, trafficCalmingObjects, fuelStationObjects, carportObjects, garageLightObjects, decalRoads,
+    parkingStopObjects = [],
     tunnelGroups, linkRegistry, levelName, buildingReport, toZipBinary, fuelStationFacilities, options, worldSize,
     useUniversalCubemap, biome, center, skyDate, civilTime, cloudObjects, groundModels, halfExtent, terrainBlockZ,
     squareSize, terrainBlockMaxHeight, size, terrainBinaryVirtualPath, pbrResult, minimapImageRel, buildingTileDaes,
@@ -89,6 +90,12 @@ export async function exportSceneTree(ex) {
       __parent: 'MissionGroup',
       class: 'SimGroup',
       name: 'carports',
+      persistentId: generatePersistentId(),
+    }] : []),
+    ...(parkingStopObjects.length > 0 ? [{
+      __parent: 'MissionGroup',
+      class: 'SimGroup',
+      name: 'parking_stops',
       persistentId: generatePersistentId(),
     }] : []),
     ...(garageLightObjects.length > 0 ? [{
@@ -188,6 +195,11 @@ export async function exportSceneTree(ex) {
   // ── main/MissionGroup/carports/items.level.json ─────────────────────────
   if (carportObjects.length > 0) {
     zip.file(`${base}/main/MissionGroup/carports/items.level.json`, toNDJSON(rewriteForLinks(carportObjects)));
+  }
+
+  // ── main/MissionGroup/parking_stops/items.level.json ────────────────────
+  if (parkingStopObjects.length > 0) {
+    zip.file(`${base}/main/MissionGroup/parking_stops/items.level.json`, toNDJSON(rewriteForLinks(parkingStopObjects)));
   }
 
   // ── main/MissionGroup/traffic_calming/items.level.json ──────────────────
