@@ -1000,6 +1000,9 @@ const handleGenerate = async (showPreview, fetchOSM, elevationSource = 'default'
         // (the desktop app could not get the memory for a picture the size of the map: "Create skia surface failed";
         // in the desktop app every out-of-memory says so, not the website's "use the desktop app", report MR-PM849Z)
         : isOutOfMemory(byodMessage) && (desktopApp || /skia surface/i.test(byodMessage)) ? t('app.error.outOfMemoryComputer')
+        // (and on the website, the tab's own limit, as the export says it: a 16k Generate on an 8 GB computer read only
+        // "Array buffer allocation failed", reports MR-APA89Q and MR-ZSGHPD, 2026-12-03)
+        : isOutOfMemory(byodMessage) ? t('app.error.outOfMemory')
         : byodMessage.replace(/^Error invoking remote method '[^']+': (Error: )?/, '').replace(/\s*\[log: [^\]]+\]$/, '') || t('app.error.fetchTerrain');
       markJobEnd();
       openReportDialog('generate', {
