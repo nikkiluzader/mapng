@@ -22,6 +22,7 @@ const JWKS_TTL_MS = 10 * 60 * 1000;
 const jwksCache = new Map();          // team domain -> { at, keys }
 const CLOCK_SKEW_S = 60;
 const MAX_NOTE_CHARS = 2000;
+const PLANET_STATUS_KEY = 'ops/planet/status.json';
 
 const b64urlBytes = (s) => {
   const t = String(s).replace(/-/g, '+').replace(/_/g, '/');
@@ -207,7 +208,7 @@ export function cleanState(body) {
   return { handled: !!body.handled, note: String(body.note ?? '').slice(0, MAX_NOTE_CHARS) };
 }
 
-/** GET me | overview | cloudflare | reports | reports/file?key=, POST reports/state { key, handled, note }. */
+/** GET me | overview | cloudflare | planet | reports | reports/file?key=, POST reports/state { key, handled, note }. */
 export async function handleAdmin(request, env, ctx, url, json) {
   // (never readable from another site, never cached; a change only from the dashboard's own page:
   // another site's page could otherwise post with the developer's sign-in cookie)
@@ -244,6 +245,12 @@ export async function handleAdmin(request, env, ctx, url, json) {
   if (sub === '/cloudflare' && request.method === 'GET') {
     const stats = await cloudflareStats(env, fetch, Date.now(), url.searchParams.get('days') || 1);
     return json(stats, stats.error === 'not-set-up' ? 503 : 200, noStore);
+  }
+
+  if (sub === '/planet' && request.method === 'GET') {
+    // (the nightly planet update's own status, written by scripts/planet/nightly.py on the developer's PC)
+    const o = await env.OSM_TILES.get(PLANET_STATUS_KEY);
+    return json(o ? await o.json() : { phase: 'never run' }, 200, noStore);
   }
 
   if (sub === '/reports' && request.method === 'GET') {

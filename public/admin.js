@@ -151,7 +151,7 @@
 
   // ── what needs the developer today: each loader adds or clears its own lines ──
   const attention = new Map();
-  const TODO_ORDER = ['reports', 'builds', 'rules', 'mail', 'retry', 'servers', 'cloudflare'];
+  const TODO_ORDER = ['reports', 'builds', 'nightly', 'rules', 'mail', 'retry', 'servers', 'cloudflare'];
   function need(key, item) { if (item) attention.set(key, item); else attention.delete(key); drawAttention(); }
   function drawAttention() {
     const items = TODO_ORDER.filter((k) => attention.has(k)).map((k) => attention.get(k));
@@ -505,6 +505,31 @@
     } catch (e) { fail('planet', `Could not load the planet progress (${e.message}).`); }
   }
 
+  async function loadNightly() {
+    try {
+      const s = await (await api('/planet')).json();
+      const r = s.last_run || {};
+      const hours = s.updated_at ? (Date.now() - Date.parse(s.updated_at)) / 3.6e6 : Infinity;
+      const errors = r.errors || [];
+      const stale = hours > 20;
+      need('nightly', s.phase === 'never run' ? null : stale
+        ? { mark: '!', title: 'The nightly planet update has gone quiet', text: `Nothing from it for ${Math.round(hours)} hours. Is the PC on?`, action: 'Open', tab: 'system' }
+        : errors.length ? { mark: '!', title: 'The nightly planet update reported problems', text: errors[0].slice(0, 140), action: 'Open', tab: 'system' } : null);
+      const line = (k, v) => el('div', {}, el('b', { text: `${k}: ` }), document.createTextNode(String(v ?? '?')));
+      put('nightly', s.phase === 'never run' ? el('p', { class: 'muted', text: 'It has not run yet.' }) : el('div', {},
+        line('Now', `${s.phase} (${ago(s.updated_at)})`),
+        line('Last run', `${r.started ? when(r.started) : '?'} to ${r.finished ? when(r.finished) : 'still going'}${r.stopped_for_morning ? ', stopped for the morning' : ''}`),
+        line('Planet data as of', s.planet_timestamp),
+        line('Blocks rebuilt', `${r.built ?? 0} of ${r.planned ?? '?'}${(r.failed || []).length ? `, failed: ${r.failed.join(', ')}` : ''}`),
+        line('Archives uploaded', (r.uploaded || []).join(', ') || 'none'),
+        line('Groups waiting', s.queue),
+        line('Oldest data', s.oldest_block),
+        line('Disk free', s.disk_free_gb != null ? `${s.disk_free_gb} GB` : '?'),
+        errors.length ? el('div', { style: 'margin-top:8px' }, el('b', { text: 'Problems' }), el('ul', {}, errors.slice(0, 10).map((e) => el('li', { text: e })))) : null,
+        s.log_tail ? el('pre', { class: 'mono', style: 'white-space:pre-wrap;font-size:11.5px;max-height:260px;overflow:auto;margin-top:8px', text: s.log_tail }) : null));
+    } catch (e) { fail('nightly', `Could not load the nightly status (${e.message}).`); }
+  }
+
   // ── tabs, refresh, start ──
   $('tabs').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-tab]'); if (!b) return;
@@ -518,7 +543,7 @@
 
   async function refresh() {
     $('updated').textContent = 'Loading…';
-    const jobs = [loadReports(), loadOverview(), loadCloudflare(), loadGitHub(), loadUsage(), loadPlanet()];
+    const jobs = [loadReports(), loadOverview(), loadCloudflare(), loadGitHub(), loadUsage(), loadPlanet(), loadNightly()];
     const results = await Promise.allSettled(jobs);
     const failed = results.filter((r) => r.status === 'rejected').length;
     $('updated').textContent = `Updated ${new Date().toLocaleTimeString()}${failed ? ` · ${failed} part(s) did not load` : ''}`;

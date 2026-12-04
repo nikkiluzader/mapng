@@ -1,0 +1,17 @@
+{
+  // The planet tile updates' watchdog and morning report (refs/output/backlog.md section 7, decisions 2026-12-04).
+  // A Worker of its own, deployed by hand (`npx wrangler deploy` in this folder), not by Workers Builds: it has no
+  // routes and answers no requests; it only runs on its schedule. Reads ops/planet/status.json, which the nightly
+  // job on the developer's PC writes (scripts/planet/nightly.py), and emails the developer.
+  // Secret: MAIL_TO (the developer's address; never in this public repo).
+  "name": "mapng-planet-ops",
+  "main": "index.js",
+  "compatibility_date": "2026-05-28",
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": { "crons": ["0 13 * * *"] },
+  "r2_buckets": [{ "binding": "OSM_TILES", "bucket_name": "mapng-osm" }],
+  "send_email": [{ "name": "MAIL" }],
+  "vars": { "MAIL_FROM": "reports@mapng.com" },
+  "observability": { "enabled": true }
+}
