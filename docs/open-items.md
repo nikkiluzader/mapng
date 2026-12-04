@@ -53,6 +53,27 @@ is where each item's full text, numbers and file names now live.
 - Mods folder: only the user's levels (verona_way, pacetti_road, RC2K packs); no test levels.
 - No dev servers or background jobs left running.
 
+## Now: nightly planet updates and the dead man's switch (2026-12-04)
+
+- **Nightly planet tile update** (decision 2026-12-04, on the user's PC). Code on dev 4405c758 + 97e2f0ef:
+  scripts/planet/nightly.py, scripts/planet/windows/, worker-planet-ops/ (deployed by hand). Task Scheduler
+  "MapNG planet nightly" 01:00 daily (wakes the PC), runs ~/osm-planet/live/run-nightly.sh from the worktree
+  ~/osm-planet/live/code (move it to a new commit with `git -C ~/osm-planet/live/code checkout --detach <sha>`).
+  Planet planet-261130.osm.pbf in ~/osm-planet/live (md5 OK). First nights: seed split, then a full build (no
+  uploads until every block is built), then all 63 groups uploaded (~9 h at 40 Mbit/s), then the rotation.
+  Morning email 13:00 UTC (mapng-planet-ops); status in R2 ops/planet/status.json and the admin dashboard card.
+  - Checks owed: the first nights' log (~/osm-planet/live/nightly.log); disk at the first rotation night (planet
+    update writes a second 96 GB copy: about 65 GB left on C: at that moment); compare a rebuilt group with live OSM
+    (scripts/planet/compareTiles.mjs) before trusting the rotation.
+  - Waiting on the user: Windows Update active hours over the night.
+- **Dead man's switch** (decision 2026-12-04). mapng-dms Worker deployed (daily 15:00 UTC); guide source
+  refs/output/dms/handoff.md, built and uploaded by scripts/dms/build.mjs (weekly by the nightly job).
+  - Waiting on the user: the main push (the site's /api/status, /dms, dashboard check-ins and card, the app notice);
+    the trusted contact's address (secret CONTACT_TO on mapng-dms); a GitHub fine-grained token (Contents + Issues
+    write, mapng only; secret GITHUB_TOKEN, set in the Cloudflare dashboard); the [FILL IN] parts of the guide;
+    GitHub's account successor setting and a Discord co-admin (their own accounts).
+  - The desktop app shows the notice from the next release on.
+
 ## Done on dev since v0.3.8-dev.8 (2026-11-30)
 
 From three read-only reviews of the 0.3.6 / 0.3.7 work (`0514745~1..v0.3.7`, about 7,500 added lines), the 17 reports
