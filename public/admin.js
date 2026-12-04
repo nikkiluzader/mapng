@@ -530,6 +530,19 @@
     } catch (e) { fail('nightly', `Could not load the nightly status (${e.message}).`); }
   }
 
+  async function loadDms() {
+    try {
+      const s = await (await api('/dms')).json();
+      if (!s.checked_at) { put('dms', el('p', { class: 'muted', text: 'Armed; its first daily run has not happened yet.' })); return; }
+      const line = (k, v) => el('div', {}, el('b', { text: `${k}: ` }), document.createTextNode(String(v ?? '?')));
+      put('dms', el('div', {},
+        line('State', s.triggered_at ? `TRIGGERED ${when(s.triggered_at)}: your visit now resets it at the next daily run` : 'armed'),
+        line('Last check-in', `${s.last_source}, ${s.last_checkin ? ago(s.last_checkin) : '?'}`),
+        line('Days without one', `${s.days_silent ?? '?'} of 90 (reminders at 60, 75 and 85)`),
+        line('Last daily run', s.checked_at ? ago(s.checked_at) : '?')));
+    } catch (e) { fail('dms', `Could not load the switch (${e.message}).`); }
+  }
+
   // ── tabs, refresh, start ──
   $('tabs').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-tab]'); if (!b) return;
@@ -543,7 +556,7 @@
 
   async function refresh() {
     $('updated').textContent = 'Loading…';
-    const jobs = [loadReports(), loadOverview(), loadCloudflare(), loadGitHub(), loadUsage(), loadPlanet(), loadNightly()];
+    const jobs = [loadReports(), loadOverview(), loadCloudflare(), loadGitHub(), loadUsage(), loadPlanet(), loadNightly(), loadDms()];
     const results = await Promise.allSettled(jobs);
     const failed = results.filter((r) => r.status === 'rejected').length;
     $('updated').textContent = `Updated ${new Date().toLocaleTimeString()}${failed ? ` · ${failed} part(s) did not load` : ''}`;

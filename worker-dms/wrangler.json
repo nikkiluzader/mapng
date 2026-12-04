@@ -1,0 +1,19 @@
+{
+  // MapNG's dead man's switch (refs/output/decisions.md, 2026-12-04). A Worker of its own, deployed by hand
+  // (`npx wrangler deploy` in this folder): no routes, it only runs once a day. It reads the developer's check-ins
+  // (admin dashboard visits, written by the site's worker; pushes to GitHub), emails reminders at 60, 75 and 85 days
+  // of silence, warns one trusted person at 85, and at 90 days sets the switch: the site and the desktop app then
+  // show the "developer unavailable" notice and mapng.com/dms serves the handoff guide (worker/dms.js).
+  // Secrets: MAIL_TO (the developer), CONTACT_TO (the trusted person, optional), GITHUB_TOKEN (optional: a
+  // fine-grained token with Contents and Issues write on the mapng repo only, to copy the guide there on trigger).
+  "name": "mapng-dms",
+  "main": "index.js",
+  "compatibility_date": "2026-05-28",
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": { "crons": ["0 15 * * *"] },
+  "r2_buckets": [{ "binding": "OSM_TILES", "bucket_name": "mapng-osm" }],
+  "send_email": [{ "name": "MAIL" }],
+  "vars": { "MAIL_FROM": "reports@mapng.com", "GITHUB_REPO": "nikkiluzader/mapng", "GITHUB_USER": "nikkiluzader" },
+  "observability": { "enabled": true }
+}

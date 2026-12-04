@@ -379,6 +379,20 @@ def deadline_from(until):
     return d if d > now + dt.timedelta(minutes=30) else d + dt.timedelta(days=1)
 
 
+def refresh_handoff(st, dry):
+    """Once a week: the dead man's switch's handoff page and the cleaned tracking files to R2 (scripts/dms/build.mjs),
+    so the copy a successor would find is never more than a week old. Never stops the night."""
+    week = dt.date.today().strftime("%G-W%V")
+    if st["nightly"].get("handoff_week") == week or dry:
+        return
+    r = subprocess.run(["node", os.path.join(P.REPO, "scripts", "dms", "build.mjs"), "--upload"], capture_output=True, text=True)
+    if r.returncode == 0:
+        st["nightly"]["handoff_week"] = week
+        log("handoff page refreshed in R2")
+    else:
+        log("handoff page refresh failed:", r.stderr[-300:])
+
+
 def save(st):
     P.update_state(WD, lambda s: s.update({k: v for k, v in st.items() if k != "blocks"}))
 
@@ -393,6 +407,7 @@ def night(args):
                           "failed": [], "uploaded": [], "errors": []}
     log(f"night run: until {deadline:%Y-%m-%d %H:%M}, {args.jobs} jobs, planet {os.path.basename(plan)}, {P.free_gb():.0f} GB free")
     P.start_cache_trimmer(plan, os.path.join(WD, "blocks"), os.path.join(WD, "tmp"))
+    refresh_handoff(st, args.dry_run)
 
     # 1. seed-split
     if not st["blocks"]:

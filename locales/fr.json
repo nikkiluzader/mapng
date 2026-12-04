@@ -2319,5 +2319,11 @@
       "busy": "Pas pendant qu'une tâche tourne.",
       "web": "Gardé dans ce navigateur : {d} sur {max} au plus."
     }
+  },
+  "devUnavailable": {
+    "title": "Le développeur est indisponible.",
+    "body": "Le dispositif de présence automatique de MapNG n'a pas eu de nouvelles de son développeur depuis 90 jours. Cela ne veut pas forcément dire qu'il lui est arrivé quelque chose. MapNG continue de fonctionner, et un guide de passation attend quiconque souhaite le reprendre.",
+    "link": "Lire la page de passation",
+    "dismiss": "Fermer"
   }
 }

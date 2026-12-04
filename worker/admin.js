@@ -16,6 +16,7 @@
 // It reads what the reports already store (crash-reports/ in the private R2
 // bucket; what a report holds: public/data.html) and writes one small file of
 // its own per report, admin.json: handled or not, and a note.
+import { recordAdminCheckin } from './dms.js';
 import { listReports, reportFile, readCounts, REPORT_DIR_RE, MAIL_PER_DAY, MAIL_PER_HOUR, REPORTS_PER_DAY } from './crashReports.js';
 
 const JWKS_TTL_MS = 10 * 60 * 1000;
@@ -221,6 +222,9 @@ export async function handleAdmin(request, env, ctx, url, json) {
   }
   if (!env.OSM_TILES) return json({ error: 'Storage is not set up here' }, 503, noStore);
   const sub = url.pathname.slice('/api/admin'.length);
+  // (the developer signed in: a check-in for the dead man's switch, worker/dms.js)
+  const checkin = recordAdminCheckin(env).catch(() => {});
+  if (ctx?.waitUntil) ctx.waitUntil(checkin);
 
   if (sub === '/me' && request.method === 'GET') return json({ email: who.email }, 200, noStore);
 
@@ -245,6 +249,12 @@ export async function handleAdmin(request, env, ctx, url, json) {
   if (sub === '/cloudflare' && request.method === 'GET') {
     const stats = await cloudflareStats(env, fetch, Date.now(), url.searchParams.get('days') || 1);
     return json(stats, stats.error === 'not-set-up' ? 503 : 200, noStore);
+  }
+
+  if (sub === '/dms' && request.method === 'GET') {
+    // (the dead man's switch: its state as the daily run left it, worker-dms/)
+    const o = await env.OSM_TILES.get('ops/dms/state.json');
+    return json(o ? await o.json() : { armed: false }, 200, noStore);
   }
 
   if (sub === '/planet' && request.method === 'GET') {

@@ -2319,5 +2319,11 @@
       "busy": "No mientras se ejecuta un trabajo.",
       "web": "Guardado en este navegador: {d} de hasta {max}."
     }
+  },
+  "devUnavailable": {
+    "title": "El desarrollador no está disponible.",
+    "body": "El interruptor automático de MapNG no ha tenido noticias de su desarrollador en 90 días. No significa necesariamente que le haya pasado algo. MapNG sigue funcionando, y para quien quiera continuarlo hay una guía de traspaso.",
+    "link": "Leer la página de traspaso",
+    "dismiss": "Cerrar"
   }
 }

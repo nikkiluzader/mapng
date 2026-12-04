@@ -2319,5 +2319,11 @@
       "busy": "Not while a job runs.",
       "web": "Kept in this browser: {d} of up to {max}."
     }
+  },
+  "devUnavailable": {
+    "title": "The developer is unavailable.",
+    "body": "MapNG's automatic check-in switch has not heard from its developer for 90 days. That does not have to mean anything happened to them. MapNG keeps working, and for anyone who wants to carry it on there is a handoff guide.",
+    "link": "Read the handoff page",
+    "dismiss": "Close"
   }
 }

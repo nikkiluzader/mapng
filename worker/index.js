@@ -43,6 +43,7 @@ import { handleTestLevels } from './testLevels.js';
 import { handleBuildingTextures } from './buildingTextures.js';
 import { LATEST_UPDATE } from './updates.js';
 import { readWithRetry } from './retry.js';
+import { handleDmsPage, handleStatus } from './dms.js';
 
 export { ExportHotspots } from './hotspots.js';
 
@@ -351,6 +352,10 @@ const app = {
     if (url.pathname === '/api/osm') {
       return handleOsm(request, url, ctx, env);
     }
+
+    // the dead man's switch: whether it has triggered (for the app's notice), and the handoff page once it has
+    if (url.pathname === '/api/status') return handleStatus(request, env, jsonResponse);
+    if (url.pathname === '/dms' || url.pathname.startsWith('/dms/')) return handleDmsPage(request, url, env);
 
     if (url.pathname === '/api/share' || url.pathname.startsWith('/api/share/')) {
       return handleShareCodes(request, env, url, jsonResponse);

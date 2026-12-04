@@ -2319,5 +2319,11 @@
       "busy": "Nie w trakcie zadania.",
       "web": "Przechowywane w tej przeglądarce: {d} z maksymalnie {max}."
     }
+  },
+  "devUnavailable": {
+    "title": "Twórca jest niedostępny.",
+    "body": "Automatyczny przełącznik MapNG nie otrzymał znaku od twórcy od 90 dni. Nie musi to oznaczać, że coś mu się stało. MapNG nadal działa, a dla każdego, kto chce go kontynuować, jest przewodnik przekazania projektu.",
+    "link": "Przeczytaj stronę przekazania",
+    "dismiss": "Zamknij"
   }
 }

@@ -2319,5 +2319,11 @@
       "busy": "Nicht während ein Auftrag läuft.",
       "web": "In diesem Browser gespeichert: {d} von bis zu {max}."
     }
+  },
+  "devUnavailable": {
+    "title": "Der Entwickler ist nicht erreichbar.",
+    "body": "Der automatische Meldeschalter von MapNG hat seit 90 Tagen nichts von seinem Entwickler gehört. Das muss nicht heißen, dass ihm etwas zugestoßen ist. MapNG funktioniert weiter, und für alle, die es fortführen möchten, gibt es eine Übergabeanleitung.",
+    "link": "Übergabeseite lesen",
+    "dismiss": "Schließen"
   }
 }

@@ -4,6 +4,7 @@
 
   <!-- Main Application - Hidden on Mobile -->
   <div class="hidden md:flex h-screen w-full flex-col overflow-hidden bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
+  <DevUnavailableNotice />
   <BackupDataNotice />
   <div class="flex flex-1 min-h-0 w-full flex-row overflow-hidden">
     <AppSidebar
@@ -228,6 +229,7 @@ import { currentSessionCode } from './composables/useReportDialog.js';
 import { openReportDialog, logPathFrom } from './composables/useReportDialog.js';
 import ViewTabs from './components/ui/ViewTabs.vue';
 import BackupDataNotice from './components/ui/BackupDataNotice.vue';
+import DevUnavailableNotice from './components/ui/DevUnavailableNotice.vue';
 import { createGenerationProgress, GENERATION_STEP_GROUPS } from './services/generationProgress.js';
 import { terrainGenerationOptions } from './composables/useTerrainMode.js';
 import { useBaseTexture } from './composables/useBaseTexture.js';
