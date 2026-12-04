@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MapNG 0.3.10: Setup, Buildings and Signals</title>
+<meta name="description" content="MapNG 0.3.10: a Setup step, houses and churches that differ, an optional building texture pack, traffic and pedestrian signals placed by rules, ground painted as mapped, car parks and 3D grass on model ground.">
+<link rel="canonical" href="https://mapng.com/updates/0.3.10/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="MapNG 0.3.10: a Setup step, buildings that differ, signals placed by rules">
+<meta property="og:description" content="A Setup step, houses and churches that differ, an optional texture pack, traffic and pedestrian signals, ground painted as mapped.">
+<meta property="og:url" content="https://mapng.com/updates/0.3.10/">
+<meta property="og:image" content="https://mapng.com/updates/0.3.10/images/texture-pack-street.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>
+  // the theme before the first paint: the app's link (?theme=), else this visit's, else the app's own choice, else the system's
+  (function () { var t; try { var q = new URLSearchParams(location.search).get('theme'); if (q === 'dark' || q === 'light') sessionStorage.setItem('mapng_page_theme', q); t = sessionStorage.getItem('mapng_page_theme') || localStorage.getItem('theme'); } catch (e) { /* storage blocked */ } if (t !== 'dark' && t !== 'light') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; document.documentElement.setAttribute('data-theme', t); })();
+</script>
+<style>
+  /* BeamNG.drive's UI fonts, as the app (public/fonts, SIL OFL) */
+  @font-face { font-family: "Noto Sans"; src: url(/fonts/noto-sans-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Overpass"; src: url(/fonts/overpass-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Overpass Mono"; src: url(/fonts/overpass-mono-latin-wght-normal.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+  :root {
+    --bg: #f7f7f8; --surface: #ffffff; --surface-2: #f2f2f4; --border: #e3e3e8;
+    --text: #1d1d22; --text-2: #4a4a55; --muted: #6e6e7a;
+    --brand: #ff6600; --brand-ink: #c2410c; --brand-tint: #fff4ec;
+    --ok: #15803d; --code-bg: #1d1d22; --code-text: #f4f4f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111114; --surface: #1a1a1f; --surface-2: #222229; --border: #2e2e36;
+      --text: #ececf0; --text-2: #c2c2cc; --muted: #9a9aa6;
+      --brand: #ff7a1f; --brand-ink: #ffa463; --brand-tint: #2a1c12;
+      --ok: #4ade80; --code-bg: #0b0b0e; --code-text: #ececf0;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111114; --surface: #1a1a1f; --surface-2: #222229; --border: #2e2e36;
+    --text: #ececf0; --text-2: #c2c2cc; --muted: #9a9aa6;
+    --brand: #ff7a1f; --brand-ink: #ffa463; --brand-tint: #2a1c12;
+    --ok: #4ade80; --code-bg: #0b0b0e; --code-text: #ececf0;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--brand-ink); }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 16px; }
+  header.top { background: linear-gradient(90deg, #ff6600, #f59e0b); color: #fff; }
+  header.top .wrap { padding-top: 20px; padding-bottom: 36px; }
+  .brand { display: inline-flex; align-items: center; gap: 8px; color: #fff; text-decoration: none; font-weight: 700; font-size: 15px; opacity: .95; }
+  .brand img { width: 22px; height: 22px; }
+  h1, h2, h3 { font-family: "Overpass", "Noto Sans", system-ui, sans-serif; }
+  h1 { font-size: clamp(28px, 5vw, 40px); line-height: 1.15; margin: 22px 0 10px; letter-spacing: -0.01em; }
+  .lede { font-size: 18px; max-width: 640px; margin: 0; color: rgba(255,255,255,.95); }
+  main { padding: 0 0 64px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: -22px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .card b { display: block; font-size: 15px; margin-bottom: 2px; }
+  .card span { color: var(--text-2); font-size: 14px; }
+  .card .tick { color: var(--ok); font-weight: 700; margin-right: 4px; }
+  section { margin-top: 44px; }
+  h2 { font-size: 24px; line-height: 1.25; margin: 0 0 10px; }
+  h3 { font-size: 17px; margin: 22px 0 6px; }
+  p, li { color: var(--text-2); }
+  .note { background: var(--brand-tint); border-left: 3px solid var(--brand); border-radius: 0 8px 8px 0; padding: 10px 14px; color: var(--text); font-size: 15px; }
+  pre { background: var(--code-bg); color: var(--code-text); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font-size: 14px; line-height: 1.5; }
+  code { font-family: "Overpass Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; }
+  p code, li code, td code { background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 0 5px; color: var(--text); }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: var(--surface-2); font-weight: 600; color: var(--text); white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td { color: var(--text-2); }
+  .flow { list-style: none; padding: 0; margin: 14px 0 0; counter-reset: step; }
+  .flow li { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px 12px 52px; margin: 0 0 22px; counter-increment: step; }
+  .flow li::before { content: counter(step); position: absolute; left: 14px; top: 12px; width: 26px; height: 26px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+  .flow li:not(:last-child)::after { content: ""; position: absolute; left: 26px; bottom: -22px; width: 2px; height: 22px; background: var(--border); }
+  .flow b { color: var(--text); }
+  .flow .where { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--brand-ink); background: var(--brand-tint); border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: 1px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 12px; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .stat .v { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
+  .stat .k { font-size: 13px; color: var(--muted); }
+  .usage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
+  .usage-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+  .usage-card h3 { font-size: 14px; margin: 0 0 6px; }
+  .usage-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; font-size: 13px; margin: 4px 0; }
+  .usage-row .bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+  .usage-row .bar span { display: block; height: 100%; background: var(--brand); border-radius: 2px; }
+  .usage-row .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .never { columns: 2 240px; column-gap: 24px; padding-left: 20px; }
+  .never li { break-inside: avoid; margin-bottom: 6px; }
+  footer { border-top: 1px solid var(--border); margin-top: 56px; padding-top: 18px; font-size: 14px; color: var(--muted); }
+  footer p { color: var(--muted); }
+
+  /* this page's own pieces */
+  .pill { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .02em; border-radius: 999px; padding: 1px 9px; margin-right: 6px; vertical-align: 1px; white-space: nowrap; }
+  .pill.desk { color: var(--brand-ink); background: var(--brand-tint); }
+  .pill.web { color: var(--text); background: var(--surface-2); border: 1px solid var(--border); }
+  .pill.both { color: #fff; background: var(--brand); }
+  .measures { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 14px; }
+  .measure { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .measure h3 { margin: 6px 0 4px; font-size: 16px; }
+  .measure p { margin: 0; font-size: 14.5px; }
+  .measure .how { margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 12px; }
+  .two > div { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .two h3 { margin-top: 0; }
+  .two ul { padding-left: 18px; margin: 6px 0 0; }
+  .two li { font-size: 14.5px; margin-bottom: 4px; }
+  .limits li { margin-bottom: 8px; }
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding: 0; list-style: none; }
+  .toc a { display: inline-block; font-size: 14px; text-decoration: none; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; color: var(--text); }
+  .toc a:hover { border-color: var(--brand); }
+
+  /* this page: pictures and the summary tiles */
+  section { padding-top: 34px; }
+  section h2 { font-size: 24px; line-height: 1.25; margin: 0 0 10px; }
+  section p, section li { color: var(--text-2); }
+  section p { margin: 0 0 12px; max-width: 70ch; }
+  section ul { margin: 0 0 12px; padding-left: 20px; max-width: 70ch; }
+  section li { margin-bottom: 6px; }
+  figure { margin: 16px 0 20px; }
+  figure img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+  figcaption { font-size: 13.5px; color: var(--muted); margin-top: 6px; max-width: 78ch; }
+  .kicker { font: 700 11px/1 "Overpass", "Noto Sans", sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--brand-ink); margin-bottom: 8px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .btn { display: inline-block; padding: 10px 16px; border-radius: 8px; font-weight: 700; font-size: 14px; text-decoration: none; border: 1px solid var(--border); color: var(--text); background: var(--surface); }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .note { border-left: 3px solid var(--brand); background: var(--brand-tint); padding: 10px 14px; margin: 14px 0; color: var(--text-2); max-width: 74ch; }
+  footer { border-top: 1px solid var(--border); margin-top: 40px; padding: 20px 0 0; font-size: 13.5px; color: var(--muted); }
+
+  /* 0.3.5: pictures still to come (draft) */
+  .ph { border: 2px dashed var(--border); border-radius: 8px; background: var(--surface-2); color: var(--muted); padding: 34px 18px; text-align: center; font-size: 14px; }
+  .ph b { display: block; color: var(--text-2); margin-bottom: 4px; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .pair figure { margin: 0; }
+  .draft-tag { display: inline-block; margin: 14px 0 0; padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,.25); color: #fff; font-size: 13px; font-weight: 600; }
+</style>
+<link rel="stylesheet" href="/pages.css">
+<script src="/pages.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>MapNG 0.3.10: Setup, buildings and signals</h1>
+    <p class="lede">The choices for a whole map in one place up front, towns whose houses differ, and traffic signals where real ones stand.</p>
+  </div>
+</header>
+<main class="wrap">
+
+  <section id="setup" data-nav="Setup">
+    <div class="kicker">The app</div>
+    <h2>A Setup step, and less to read</h2>
+    <ul>
+      <li><b>Setup comes first.</b> A new first step gathers the choices made once for the whole map: what you are making, Terrain (Ready to drive, Custom, Untouched), the level's look (base texture, satellite detail, building textures, PBR, view distance), what to build and how dense the forest is, the roads (surfaces, sidewalks, curb height, street parking, lidar survey, bridge heights, measured widths), the backdrop and the limits. Sources keeps the data sources; Export keeps the level's name, sea level, the feature list and the trees picked for the area. Basic shows the look, the preset and the backdrop.</li>
+      <li><b>Reset keeps Setup.</b> The Reset button clears the map and the job, not the choices you made in Setup.</li>
+      <li><b>Shorter texts.</b> One line under a setting only where its name does not say it; the rest is behind the info button in a sentence or two.</li>
+      <li><b>Downloads and storage.</b> Testers asked for these: a download speed limit for Generate and the export (desktop app), how much the download cache keeps (8 GB down to nothing), its sizes, and a button that empties it (desktop app and website).</li>
+      <li><b>The backdrop is remembered</b> and downloads right after Generate. On the desktop the export's progress bar sat at 0 % while it waited for those downloads (18 to 45 s with a backdrop); the wait is now its first stage.</li>
+      <li><b>Modify brings back everything.</b> My Levels &gt; Modify now restores building textures, road surface, ground as models and backdrop imagery too, and fills the Setup step.</li>
+      <li><b>The 2D preview reads at a distance.</b> Trees, roads and outlines are drawn thinner as you zoom out, so a whole level's trees read as dots instead of a green carpet.</li>
+      <li><b>The export report lists the Setup choices</b> made before Generate: what the level was made for, the Terrain choice, measured road widths, map lines as drawn, rounded paved areas and the Game texture's satellite detail.</li>
+    </ul>
+    <figure><img src="images/setup-step.jpg" alt="MapNG with the new Setup step open: What you are making, Terrain with Ready to drive picked, and Level look with the base texture and satellite detail." loading="lazy"><figcaption>The Setup step, step 0 in the side bar.</figcaption></figure>
+    <figure><img src="images/downloads-storage.jpg" alt="The Setup step scrolled down to Limits and Downloads and storage: a download speed limit, how much to keep, the cache sizes and a Clear downloads button." loading="lazy"><figcaption>Downloads and storage at the bottom of Setup (desktop app).</figcaption></figure>
+    <figure><img src="images/preview-far.jpg" alt="The 2D preview of a 2 km level zoomed out: roads, buildings and trees in their colours, drawn fine." loading="lazy"><figcaption>A whole 2 km level in the 2D preview, its features drawn thin at this zoom.</figcaption></figure>
+  </section>
+
+  <section id="signals" data-nav="Signals">
+    <div class="kicker">From a tester's junction in St. Augustine</div>
+    <h2>Traffic signals where real ones stand</h2>
+    <ul>
+      <li><b>Off the road as built.</b> Signal poles are placed against the roads the level actually builds (junction surfaces, turn lanes, measured widths), not the widths the tags suggest, so none stands on the asphalt. One pole a corner, at least 6 m apart, and no mast arm reaches across or alongside another.</li>
+      <li><b>Corners picked per junction.</b> Each junction's mast corners are chosen together. A second approach at a corner that is taken hangs its heads on the pole there, or gets a plain post of its own.</li>
+      <li><b>Heads over the lanes.</b> A head hangs over each inbound lane's centre, not over parking or bike lanes. Approaches of three lanes or more get a mast from each kerb.</li>
+      <li><b>Pedestrian signals (North America).</b> A walk signal at each end of every crosswalk at a signalled junction or signalled mid-block crossing, on the corner's pole or a short post. Its walk figure lights on the green of the traffic alongside. The game has no pedestrian phase of its own.</li>
+      <li><b>From the map and rules alone.</b> We tried placing masts from street photo detections and dropped it: it came out worse. Placement uses OpenStreetMap and rules weighed against SUMO and osm2streets.</li>
+      <li><b>Lights need a game mode.</b> BeamNG runs traffic signals in a level started in Freeroam (or another game mode); loaded on its own in the editor, the lights stay dark.</li>
+    </ul>
+    <figure><img src="images/signals-before-after.png" alt="Two top views of Cordova Street at King Street: before, a mast pole stands on the junction surface with its arm crossing another; after, the poles stand at the corners off the asphalt, with pedestrian heads at the crossings." loading="lazy"><figcaption>Behind the scenes: Cordova Street at King Street, St. Augustine, before (left) and after (right). Orange: mast poles and their arms; red: signal heads; crosses: pedestrian heads.</figcaption></figure>
+    <figure><img src="images/signals-cordova.jpg" alt="A street in St. Augustine from the driver's seat, leading to a junction with mast arms and lit signal heads." loading="lazy"><figcaption>Driving toward the junction: the mast arms over the lanes.</figcaption></figure>
+    <figure><img src="images/pedestrian-signal.jpg" alt="A pedestrian signal head on a pole at a crosswalk, twice: left with the walk figure lit, right dark." loading="lazy"><figcaption>A pedestrian signal with its walk figure lit (left) and dark (right), cycling with the traffic alongside.</figcaption></figure>
+  </section>
+
+  <section id="buildings" data-nav="Buildings">
+    <div class="kicker">The buildings plan</div>
+    <h2>Houses that differ</h2>
+    <ul>
+      <li><b>Each house its own.</b> Wall colours as real ones come, by region; a trim colour per house; roof pitch and storeys varied; window sizes and pairs; shutters on some. US roofs mostly in shingles in the colours they are sold in.</li>
+      <li><b>Roofs on houses that are not one rectangle.</b> An L, T or U-shaped house gets a main roof with a cross gable over each wing; any other footprint a hipped roof worked out from its outline. They were flat.</li>
+      <li><b>Even storeys.</b> A building mapped with both a height and a level count has storeys of one height (a 39.6 m building with 7 levels had a 21.6 m top storey).</li>
+      <li><b>Churches.</b> A roof over the whole footprint with gabled ends on the nave and transepts, the tower rising through it. Before: a gabled strip with flat tops round it.</li>
+      <li><b>Buildings mapped in parts</b> (Simple 3D Buildings) are read: each part is built at its own height and roof in place of the outline, and the parts of one building share its walls, colours and roof cladding.</li>
+    </ul>
+    <figure><img src="images/houses-before-after.jpg" alt="A suburb from above, twice: before, houses in a few flat colours; after, houses in varied colours, trims and roofs." loading="lazy"><figcaption>A street grid in St. Augustine before (top, 0.3.9) and after (bottom).</figcaption></figure>
+    <figure><img src="images/roofs-before-after.jpg" alt="Houses by the water, twice: before, L-shaped houses with flat roofs; after, the same houses with main roofs and cross gables." loading="lazy"><figcaption>Roofs on L-shaped and irregular houses, before (top) and after (bottom).</figcaption></figure>
+    <figure><img src="images/church.jpg" alt="A stone church from above with a roof over its whole cross-shaped footprint, gabled transepts and a tall tower." loading="lazy"><figcaption>A church with its roof over the whole footprint and the tower rising through it.</figcaption></figure>
+    <figure><img src="images/building-parts.jpg" alt="A city centre with towers built from their mapped parts, each at its own height." loading="lazy"><figcaption>Potsdamer Platz, Berlin: buildings mapped in parts, each part at its own height.</figcaption></figure>
+  </section>
+
+  <section id="textures" data-nav="Texture pack">
+    <div class="kicker">Optional download</div>
+    <h2>Building textures</h2>
+    <ul>
+      <li><b>Native, Open Source 1k or Open Source 2k.</b> Setup &gt; Level look &gt; Building textures: the game's own, or MapNG's pack at 1K (about 460 MB) or 2K (about 1.9 GB). Downloaded once and kept; each level carries the textures it uses.</li>
+      <li><b>153 sets.</b> Bricks, stones, renders, boards, shingles, slates, clay tiles, metal and thatch; pavings for squares and paved streets; and patterns MapNG draws itself (lap siding, board and batten, asphalt shingles, standing-seam metal).</li>
+      <li><b>Windows.</b> Several styles, one per house, picture windows and louvred shutters; larger buildings in brick, render or stone with windows of their own; stained glass on churches. At night a lit house has some rooms lit and some dark.</li>
+      <li><b>Sources.</b> ambientCG (CC0) and MapNG's own patterns, cooked to the game's texture format so nothing is converted on first load. The makers are named and linked under the choice.</li>
+      <li><b>Not in yet:</b> sidewalk slabs, asphalt, earth and grass from the pack; doors; landmark models.</li>
+    </ul>
+    <figure><img src="images/texture-pack-before-after.jpg" alt="A waterfront neighbourhood from above, twice: with the game's own textures, and with the texture pack's brick, siding and roof tiles." loading="lazy"><figcaption>The same blocks with the game's own textures (top) and the 1K pack (bottom).</figcaption></figure>
+    <figure><img src="images/texture-pack-street.jpg" alt="A street by the bay with brick and sided houses, shingle and clay tile roofs, and windows of several styles." loading="lazy"><figcaption>A street by the bay with the pack.</figcaption></figure>
+  </section>
+
+  <section id="ground" data-nav="Ground">
+    <div class="kicker">A tester's requests</div>
+    <h2>Ground painted as mapped</h2>
+    <ul>
+      <li><b>Lawns and verges as mapped.</b> With the Game texture, mapped lawns, verges and other small or narrow green areas are painted as mapped, not as the satellite saw them (shade, cars and curbs turned a 3 m lawn grey). Parks, gardens and green areas are painted as mapped at any size, the woods mapped in them on top. Commercial and industrial ground is lawn where the satellite shows grass, concrete elsewhere. Setup &gt; Ground under mapped areas &gt; OSM only paints every mapped area as mapped.</li>
+      <li><b>Asphalt to the roads the level builds.</b> The paint under roads follows each piece at its own mapped widths (no longer the widest of its street), narrows along a way where its lane widths change, and leaves out parking lanes a town street is built without. On a tester's divided road the paint ran up to 3 m past the road and under the medians.</li>
+      <li><b>Every mapped tree.</b> Trees mapped one by one are built where they are mapped, in a sidewalk, at a kerb, under a deck or on a court; the export used to leave out those an unmapped tree would not stand on (74 of 128 on a tester's street). Trees with height and crown diameter tags are built at that size.</li>
+      <li><b>Round paved area outlines</b> (Setup, off by default): squares, footways and paths drawn as areas with few points get smooth curves, as road curves do; real corners, building walls and joining paths stay as mapped.</li>
+    </ul>
+    <figure><img src="images/parks-before-after.jpg" alt="A park in Kaunas from above in the Game texture, twice: before, patchy grey and brown from the satellite; after, green lawns with the mapped woods darker on top." loading="lazy"><figcaption>Kalniečių parkas, Kaunas, before (left) and after (right).</figcaption></figure>
+    <figure><img src="images/road-paint-before-after.jpg" alt="A divided road in the game, twice: before, asphalt paint spreading onto the grass and under the median; after, the paint stops at the road's edge." loading="lazy"><figcaption>The asphalt painted under a divided road, before (top) and after (bottom).</figcaption></figure>
+    <figure><img src="images/mapped-trees.png" alt="Two top views of a street with mapped trees as dots: before, many red crosses for trees left out; after, every tree built." loading="lazy"><figcaption>Behind the scenes: 54 of 128 mapped trees built before (left), all 128 after (right).</figcaption></figure>
+    <figure><img src="images/round-paved.jpg" alt="The edge of a paved square in the game, twice: with straight segments between mapped points, and with a smooth curve through them." loading="lazy"><figcaption>Round paved area outlines off (left) and on (right); red dots are the points as mapped.</figcaption></figure>
+  </section>
+
+  <section id="car-parks" data-nav="Car parks">
+    <div class="kicker">From St. Augustine and Kaunas</div>
+    <h2>Car parks as one surface</h2>
+    <ul>
+      <li><b>No aisles drawn over the lot.</b> The aisles inside a paved car park are no longer drawn as road decals on it (their invisible AI roads stay, so traffic still drives and parks there); no lighter aisle stripes and no satellite cars and shadows are blended in. The asphalt is the terrain's own paint, so it follows uneven ground; stall lines stay painted on it.</li>
+      <li><b>Unpaved car parks</b> are the gravel or dirt they are mapped as, with a concrete wheel stop at the head of each bay instead of painted lines.</li>
+      <li><b>Stone car parks</b> (paving stones, sett, bricks) are laid in their stones like a pedestrian square, cut round any square they overlap. A tester's stone car park was a grey gap in the paving.</li>
+    </ul>
+    <figure><img src="images/car-park.jpg" alt="A large car park by the water in St. Augustine: one asphalt surface with white stall lines, no stripes across it." loading="lazy"><figcaption>The car park by the Castillo de San Marcos, one asphalt surface with its stalls.</figcaption></figure>
+    <figure><img src="images/wheel-stops.jpg" alt="An unpaved car park beside a shop: dirt ground with a row of concrete wheel stops." loading="lazy"><figcaption>An unpaved car park with wheel stops at the bays.</figcaption></figure>
+    <figure><img src="images/stone-car-park.png" alt="Two top views: before, a car park drawn grey inside a paved square; after, laid in the same paving, cut round the square." loading="lazy"><figcaption>Behind the scenes: a stone car park beside a square, before (left) and after (right).</figcaption></figure>
+  </section>
+
+  <section id="grass" data-nav="3D grass">
+    <div class="kicker">From a tester's report</div>
+    <h2>3D grass on model ground</h2>
+    <ul>
+      <li><b>Grass where there was none.</b> BeamNG's grass only grows on a terrain, so levels whose ground is models (Ground as models, road mode, and levels of several tiles) were bare. Their grass is now placed as small clumps by the level's Forest, as BeamNG's own levels place grass clumps, from the same settings a terrain level uses: mown tufts on lawns, long grass, weeds and flowers in fields, dry grass on rough ground, in the region's own grass.</li>
+      <li><b>Light to carry.</b> No collision, sways in the wind, fades out about 100 m away. About a tenth of a terrain level's grass count with fuller clumps, capped at 1.5 million a level; on a 1 km² test level 14 MB more in the zip and 1 s more to load, with a frame rate close to a terrain level's.</li>
+    </ul>
+    <figure><img src="images/grass-meadow.jpg" alt="A meadow under trees on a model-ground level, covered in long grass and weeds." loading="lazy"><figcaption>Long grass and weeds in a meadow on a level built as models.</figcaption></figure>
+    <figure><img src="images/grass-lawn.jpg" alt="Mown lawn tufts round houses on a model-ground level." loading="lazy"><figcaption>Mown tufts on lawns.</figcaption></figure>
+  </section>
+
+  <section id="fixes" data-nav="Fixes">
+    <div class="kicker">From your reports</div>
+    <h2>Fixes</h2>
+    <ul>
+      <li><b>Windows blocking the map builder.</b> When security software or Smart App Control stops the desktop app from starting its builder, the app now says so and which file to allow, instead of "spawn EPERM" (three reports).</li>
+      <li><b>Out of memory on the website, said plainly</b> during Generate too, with what to do about it (it read "Array buffer allocation failed").</li>
+      <li><b>Lane widths at a way's ends.</b> A lane mapped 0 wide at one end (it opens or closes along the way) is read, and a joint mapped on both sides is left as mapped.</li>
+      <li><b>Carriageway splits.</b> Where a road splits into two carriageways, they no longer cut each other's lane lines along the stretch they share.</li>
+      <li><b>The texture pack's download</b> tries a failed file again (three tries), says how it is going under the choice, and offers Try again. A level built in pieces carries the pack's files once, not in every piece.</li>
+      <li><b>Sidewalks round a square paved from the pack</b> went missing (a mesh name ending in a digit); fixed.</li>
+      <li><b>Road mode</b> no longer draws the tiles added in tile mode.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <p>MapNG is free and open source: <a href="https://github.com/nikkiluzader/mapng">github.com/nikkiluzader/mapng</a>. Thanks to everyone on Discord who sent maps, screenshots and reports. Earlier updates: <a href="/updates/0.3.9/">0.3.9</a>, <a href="/updates/0.3.8/">0.3.8</a>.</p>
+  </footer>
+</main>
+</body>
+</html>

@@ -71,6 +71,8 @@ The Windows build is code-signed from the version after 0.3.2 on (publisher **Ni
 
 ## What's New
 
+**MapNG 0.3.10** ([update page](https://mapng.com/updates/0.3.10/)): a Setup step, houses and churches that differ, an optional building texture pack, traffic and pedestrian signals placed by rules, ground painted as mapped, car parks as one surface, 3D grass on model ground
+
 **MapNG 0.3.9** ([notes](https://mapng.com/updates/0.3.9/)) is a small fix: on a turned area the 3D preview drew everything off its ground.
 
 **MapNG 0.3.8** ([update page](https://mapng.com/updates/0.3.8/)): sidewalks that sit right, an area you can turn, waypoints in road mode
