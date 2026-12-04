@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-12-03 (main = dev; **0.3.9 is Latest**; last test build v0.3.10-dev.8)
+Last reviewed: 2026-12-04 (main = dev; **0.3.10 is Latest**, published 2026-12-04 01:42 UTC)
 
 The short "now" board: current work, what waits on someone, and checks owed on shipped work. The other tracking
 files: `refs/output/backlog.md` holds everything wanted later, by area; `refs/output/releases.md` what shipped;
@@ -14,7 +14,8 @@ is where each item's full text, numbers and file names now live.
 
 `docs/handoff.md` is from 0.3.7 and out of date except its "Traps" and "Useful places"; this section is the start.
 
-1. **0.3.9 is published** (2026-11-30 22:46 UTC, Latest, tag v0.3.9 at 96f4526; refs/output/releases.md): the 3D
+1. **0.3.10 is published** (2026-12-04 01:42 UTC, Latest, tag v0.3.10 at 01ba2a9; refs/output/releases.md). Before it,
+   **0.3.9** (2026-11-30 22:46 UTC, Latest, tag v0.3.9 at 96f4526; refs/output/releases.md): the 3D
    preview and 3D model export of a turned area (found by the user after 0.3.8, published 21:25 UTC the same day).
    Owed: the Windows installers of 0.3.8 and 0.3.9 not run; the GLB / DAE export of a turned area not looked at
    (shared code fixed); the turned 2D preview's zoom fix and the Game Texture default not seen on Windows.
@@ -29,28 +30,26 @@ is where each item's full text, numbers and file names now live.
    - sidewalks on a bridge approach (stay at the ground within 40 m of a deck; needs walls or a wider fill);
    - the open review findings below, as a batch;
    - Fizz_Mechanic's structure points and the joins in levels built in pieces ("Carried from 0.3.7" under Now).
-4. **Next version:** nothing started. The desktop version is 0.3.9; the next test build is 0.3.10-dev.1 (ask first).
+4. **Next version:** nothing started. The desktop version is 0.3.10; the next test build is 0.3.11-dev.1 (ask first).
 5. **Cost:** the user asked on 2026-11-30 to keep usage down: no subagents unless they ask, short Discord reads (the
    last 10 messages), one item at a time.
 
 ## Branch state
 
-- **main = dev** at 3bc4d941 (2026-12-03), test build **v0.3.10-dev.8** tagged there (grass on model ground as Forest
-  clumps, on by default for ground as models, road mode and several tiles; tile boxes no longer drawn in road mode;
-  plus dev.7's car parks and tree sizes). 0.3.9 is the latest release (96f4526, 2026-11-30).
-- **main = dev** at the v0.3.10-dev.10 commit (2026-12-03): dev.9 plus Reset keeping the Setup choices, and traffic
-  signals reworked on OSM and rules (poles off the roads as built, one a corner, no crossing arms, heads over the
-  vehicle lanes, two masts on wide approaches, corners per junction) with working pedestrian signals (East Coast USA's
-  head, walk on the alongside traffic's green). Mapillary placement tried and dropped (decisions.md). Signals only
-  light in a level started in Freeroam (core_trafficSignals). Release pictures scratch/rel0310; notes
-  refs/output/release-notes-0.3.10.md.
+- **main = dev** at 01ba2a9 (2026-12-04): **v0.3.10 published** as Latest (refs/output/releases.md). Since dev.10:
+  the website's Generate out of memory said plainly (reports MR-APA89Q, MR-ZSGHPD), version, update page, sitemap.
+  Reports of 2026-12-01 to 03 (18, scratch/reports/r1203) all read: the rest answered by earlier fixes or by design
+  (the website's size limit). Owed: the release's Windows installer and portable build not run here; the user's
+  installer run. The desktop version is 0.3.10; the next test build is 0.3.11-dev.1 (ask first).
+- Next by the user's word: back to sidewalks, roads, bridges and tunnels (the sidewalk pedestrian-area scoping is in
+  backlog area 2, scratch/swarea).
 - **Sweep matrix:** 147/147 on 7c10a300 (2026-12-03; the 399-cell --all run identical too), every number the same as the morning run. Baselines from
   2026-11-30. The --all run's areas outside that set: axen@t30/untouched (lint: tunnels but no Zone) and gt_tignes
   (mh/ready bumps 29 -> 32, t30/noshape creases 71 -> 160) fail the same on 3bc4d941: older than today's work, to
   look at.
 - Tests: 1713 pass. Official paths audit clean on game 0.40.6.0 (2026-12-03).
-- Official test levels: manifest **2026-11-30a**; the coverage level has new scenes since (`pavedLots`,
-  `paintedLots`, and those of 2026-12-02): re-upload owed, ask first.
+- Official test levels: manifest **2026-12-03a** (from 01ba2a9, uploaded 2026-12-04, checked by checksum through
+  mapng.com).
 - Mods folder: only the user's levels (verona_way, pacetti_road, RC2K packs); no test levels.
 - No dev servers or background jobs left running.
 
