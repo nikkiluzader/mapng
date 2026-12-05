@@ -56,6 +56,25 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 BUILDER = os.path.join(REPO, "scripts", "build-osm-tiles.py")
 PY = sys.executable
 OSMIUM = shutil.which("osmium") or os.path.join(os.path.dirname(PY), "osmium")
+
+
+def _find_node():
+    """node from PATH, else the newest nvm install: Task Scheduler's nightly run starts without the login shell's
+    PATH, so a bare "node" is not found there (the 2026-12-05 night stopped on it)."""
+    found = shutil.which("node")
+    if found:
+        return found
+    root = os.path.expanduser("~/.nvm/versions/node")
+    vers = sorted((d for d in (os.listdir(root) if os.path.isdir(root) else []) if d.startswith("v")),
+                  key=lambda d: [int(x) if x.isdigit() else 0 for x in d[1:].split(".")])
+    for d in reversed(vers):
+        cand = os.path.join(root, d, "bin", "node")
+        if os.access(cand, os.X_OK):
+            return cand
+    return "node"
+
+
+NODE = _find_node()
 TILE_ZOOM = 13
 START_ZOOM = 3
 
@@ -206,7 +225,7 @@ def tile_bbox(z, x, y):
 def filter_expressions():
     """osmium tags-filter expressions from the app's own OSM_FILTER
     (services/overpassQuery.js), so the prefilter never drifts from it."""
-    out = run(["node", "-e", "import('./services/overpassQuery.js').then((m) => console.log(JSON.stringify(m.OSM_FILTER)))"], cwd=REPO)
+    out = run([NODE, "-e", "import('./services/overpassQuery.js').then((m) => console.log(JSON.stringify(m.OSM_FILTER)))"], cwd=REPO)
     f = json.loads(out.stdout)
     ex = [f"w/{k}" for k in f["wayKeys"]]
     ex += [f"w/{k}={v}" for k, v in f["wayTags"]]

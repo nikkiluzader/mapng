@@ -385,7 +385,13 @@ def refresh_handoff(st, dry):
     week = dt.date.today().strftime("%G-W%V")
     if st["nightly"].get("handoff_week") == week or dry:
         return
-    r = subprocess.run(["node", os.path.join(P.REPO, "scripts", "dms", "build.mjs"), "--upload"], capture_output=True, text=True)
+    try:
+        r = subprocess.run([P.NODE, os.path.join(P.REPO, "scripts", "dms", "build.mjs"), "--upload"],
+                           capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        log("handoff page refresh failed, night goes on:", e)
+        STATUS["last_run"]["errors"].append(f"handoff refresh: {e}")
+        return
     if r.returncode == 0:
         st["nightly"]["handoff_week"] = week
         log("handoff page refreshed in R2")
