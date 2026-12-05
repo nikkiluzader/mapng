@@ -13,6 +13,7 @@ import {
   pavingStrips, PAVING_MATERIALS, ASPHALT_BASE, getDecalRoadNavMetadata,
 } from './beamngRoadStyles.js';
 import { offsetNodes } from './beamngWidthTapers.js';
+import { makeJoinTest, splitByJoin, JOIN_GAP_M } from './kerblessSidewalks.js';
 import {
   makeRoadDecal, clipGeometryToMargin, easeTightNodes, resampleGeometryToSpacing, chunkPolyline,
 } from './beamngRoadNodes.js';
@@ -25,6 +26,9 @@ import { isBridgeRoad, getMarkingStyle, buildsOwnSidewalk, sidewalkPieces } from
 const PEDESTRIAN_WIDTH_M = 6;
 
 const PEDESTRIAN_RENDER_PRIORITY = 16;
+// (the white line along a kerbless sidewalk's road edge: as wide as a road's lines, drawn over the path as they are)
+const EDGE_LINE_W_M = 0.12;
+const EDGE_LINE_RENDER_PRIORITY = 2;
 
 // Footpaths, cycleways and trails (a neighbourhood's exercise path, a park's
 // walks) are drawn the same way, narrow: their own surface on the terrain.
@@ -200,6 +204,11 @@ export function buildPedestrianStreetDecals(terrainData, squareSize, carriageway
     if (f?.type !== 'road' || !(f.geometry?.length >= 2)) continue;
     for (const k of new Set(f.geometry.map(nodeKey))) roadsAtNode.set(k, (roadsAtNode.get(k) || 0) + 1);
   }
+  // (sidewalks with no kerb, on the road's plane: kerblessSidewalks.js; every kerb line mapped, its kerb tag)
+  const kerbLines = (terrainData.osmFeatures || []).filter((f) => f?.tags?.barrier === 'kerb' && f.geometry?.length > 1)
+    .map((f) => ({ pts: f.geometry.map((p) => geoToWorldPoint(p.lat, p.lng, terrainData, squareSize, 0)), kerb: f.tags.kerb || '' }));
+  const joinAt = makeJoinTest(openStreets, kerbLines);
+  let joinedCount = 0; let joinedLength = 0;
   for (const feature of terrainData.osmFeatures || []) {
     const tags = feature?.tags || {};
     const footpath = Object.hasOwn(FOOTPATH_WIDTH_M, tags.highway);
@@ -304,12 +313,27 @@ export function buildPedestrianStreetDecals(terrainData, squareSize, carriageway
         if (run.length) runs.push(run);
       } else if (service) runs.push(...serviceRuns.flatMap((r) => outsideLots(r, tags)));
       else runs.push(world);
+      // (a paved sidewalk with no kerb to the road beside it, of the road's surface, is on the road's plane: those
+      // stretches drawn flush, as a path, with a white line along the road's edge; kerblessSidewalks.js)
+      const stretches = [];
       for (const nodes of runs) {
+        if (footpath && tags.highway === 'footway' && !UNPAVED_PATH.has(surface) && !tags.bridge && !tags.tunnel) {
+          stretches.push(...splitByJoin(nodes, (x, y, dx, dy) => joinAt(x, y, dx, dy, fullWidth / 2, surface, tags.kerb)));
+        } else stretches.push({ nodes, side: 0 });
+      }
+      for (const { nodes, side: joinSide } of stretches) {
       if (nodes.length < 2) continue;
       if (footpath && pathLength(nodes) < FOOTPATH_MIN_M) continue;
       // (paved footways are real slabs wherever they run; dirt and gravel paths stay on the ground)
-      const raised = footpath && tags.highway === 'footway' && !UNPAVED_PATH.has(surface) && !tags.bridge && !tags.tunnel;
-      if (footpath) footpaths.push({ nodes, half: fullWidth / 2, sidewalk: raised, crossing: tags.footway === 'crossing', surface: tags.surface });
+      const raised = !joinSide && footpath && tags.highway === 'footway' && !UNPAVED_PATH.has(surface) && !tags.bridge && !tags.tunnel;
+      if (joinSide) {
+        joinedCount++; joinedLength += pathLength(nodes);
+        const line = makeRoadDecal(offsetNodes(nodes, joinSide * (fullWidth / 2 - EDGE_LINE_W_M / 2), EDGE_LINE_W_M), 'Base', street, {
+          material: GLOBAL_DECAL_MATERIALS.lineWhite, renderPriority: EDGE_LINE_RENDER_PRIORITY, startEndFade: [0, 0], textureLength: 6.4,
+        });
+        if (line) { line.name = sanitizeBeamNGObjectName(`dr_${street}_flush${joinedCount}_line`); decals.push({ decal: line, street }); }
+      }
+      if (footpath) footpaths.push({ nodes, half: fullWidth / 2, sidewalk: raised, crossing: tags.footway === 'crossing', surface: tags.surface, ...(joinSide ? { flush: true } : {}) });
       // (a service road or a cycleway with a sidewalk of its own tagged: built along it as along a street, by the
       // sidewalk builder; these roads are drawn here, not as streets, and it never saw them. Service streets and
       // cycleways with sidewalk=* came out bare: sidewalk test level and thecoachtoma, 2026-11-24)
@@ -403,5 +427,6 @@ export function buildPedestrianStreetDecals(terrainData, squareSize, carriageway
       }
     }
   }
+  console.log(`[BeamNG Export Service] Sidewalks with no kerb: ${joinedCount} stretch(es), ${Math.round(joinedLength)} m of mapped sidewalk on the road's plane (a kerb line tagged kerb=flush/no between, or the way's own kerb=flush/no; the road's surface; within ${JOIN_GAP_M} m of its edge): drawn flush with a white line along the road's edge, no slab or curb.`);
   return { decals, ways, footpaths, sidewalkWays, services: { count: serviceCount, length: serviceLength, nav: serviceNavCount, inLotHiddenM }, sidewalkStrips: { count: stripCount, length: stripLength } };
 }

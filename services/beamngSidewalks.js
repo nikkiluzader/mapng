@@ -932,7 +932,7 @@ function splitRunsWhereBlocked(runs, blocked) {
   return out;
 }
 
-export function buildSidewalkRuns(carriageways, { zones = [], driveways = [], medians = new Map(), buildings = [], footways = [], parking = [], walkEnds = [], openGround = [], houses = [], railBeds = [] } = {}) {
+export function buildSidewalkRuns(carriageways, { zones = [], driveways = [], medians = new Map(), buildings = [], footways = [], parking = [], walkEnds = [], openGround = [], houses = [], railBeds = [], flushWalks = [] } = {}) {
   const index = buildCarriagewayIndex(carriageways);
   // (an at-grade track bed: no slab across the rails, the sidewalk stops at its edge)
   const onRail = railBeds?.length ? buildingIndex(railBeds) : () => false;
@@ -1075,6 +1075,10 @@ export function buildSidewalkRuns(carriageways, { zones = [], driveways = [], me
   // all the way (one behind a verge keeps its curb)
   const inParking = parking.length ? buildingIndex(parking) : null;
   const nearWalkEnd = walkEnds.length ? endIndex(walkEnds, WALK_CURB_M) : null;
+  // (a mapped sidewalk with no kerb, on the road's plane (kerblessSidewalks.js): the curb opened all along it)
+  const nearFlush = flushWalks.length ? buildLineIndex(flushWalks.map((w) => w.nodes)) : null;
+  const flushReach = Math.max(0, ...flushWalks.map((w) => w.half || 1)) + FLUSH_REACH_M;
+  let flushDips = 0;
   for (const run of runs) {
     const p = run.points; const edge = run.width <= CURB_ONLY_M;
     const on = (x, y, i) => (nearDriveway && nearDriveway(x, y, DRIVEWAY_HALF_M)) || (edge && inParking && (() => {
@@ -1088,10 +1092,17 @@ export function buildSidewalkRuns(carriageways, { zones = [], driveways = [], me
       const atWalk = dipsAlong(p, nearWalkEnd);
       if (atWalk.length) run.dips = [...(run.dips || []), ...atWalk];
     }
+    if (nearFlush) {
+      const atFlush = dipsAlong(p, (x, y) => nearFlush(x, y, flushReach));
+      if (atFlush.length) { run.dips = [...(run.dips || []), ...atFlush]; flushDips += atFlush.length; }
+    }
   }
+  if (flushWalks.length) console.log(`Sidewalks: curbs opened along ${flushDips} stretch(es) beside ${flushWalks.length} mapped sidewalk(s) with no kerb (on the road's plane).`);
   return runs;
 }
 
+// (a curb this far plus the walk's half width from a kerbless sidewalk's centre is that sidewalk's edge: opened)
+const FLUSH_REACH_M = 1;
 const FRONT_GAP_M = [1, 6];      // walls this far behind a bare curb: paved up to them
 const FRONT_MIN_RUN_M = 8;       // along at least this much of the curb
 const FRONT_WALL_CLEAR_M = 0.05;

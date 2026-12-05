@@ -445,6 +445,31 @@ export function sidewalks(regionKey, makeBuilder) {
     dual(-20, 9.5, 'trunk', 'trunk with a narrow median');
     dual(-65, 30, 'tertiary', 'wide median, ground between');
   });
+  // sidewalks with no kerb (.splatplays, Discord 2026-12-04; decision 2026-12-04): only an explicit no-kerb joins a
+  // sidewalk to the road's plane (flush, the road's surface, a white line along the road's edge)
+  plot(8, 3, 'kerbless sidewalks', (o) => {
+    // kerbs mapped as lines, 8 m apart: flush on the north side, raised on the south; asphalt sidewalks at both
+    o.ln(-85, 60, 85, 60, { highway: 'residential', sidewalk: 'separate', surface: 'asphalt', name: 'Flush kerb street' }, 10);
+    o.ln(-85, 64, 85, 64, { barrier: 'kerb', kerb: 'flush' }, 10); o.ln(-85, 56, 85, 56, { barrier: 'kerb', kerb: 'raised' }, 10);
+    for (const s of [1, -1]) o.ln(-85, 60 + s * 5, 85, 60 + s * 5, { highway: 'footway', footway: 'sidewalk', surface: 'asphalt', width: '2' }, 10);
+    o.row(-80, 80, 60, { back: 9 });
+    o.lab('north: kerb line kerb=flush, asphalt sidewalk: flush with the road, a white line', -30, 65, [30]);
+    o.lab('south: kerb line kerb=raised: raised with a curb', 30, 55, [30]);
+    o.walk('on the flush sidewalk', -60, 65, 0); o.drv('driving past the flush sidewalk', -60, 62, 0);
+    // no kerb lines: the north sidewalk tags kerb=no itself, the south one says nothing (stays raised)
+    o.ln(-85, 10, 85, 10, { highway: 'residential', sidewalk: 'separate', width: '7', name: 'Kerb tag street' }, 10);
+    o.ln(-85, 14.5, 85, 14.5, { highway: 'footway', footway: 'sidewalk', surface: 'asphalt', width: '2', kerb: 'no' }, 10);
+    o.ln(-85, 5.5, 85, 5.5, { highway: 'footway', footway: 'sidewalk', surface: 'asphalt', width: '2' }, 10);
+    o.row(-80, 80, 10, { back: 8 });
+    o.lab('north: the sidewalk tags kerb=no: flush', -30, 14.5, [30]); o.lab('south: no kerb data: raised (unknown, not none)', 30, 5.5, [30]);
+    // flush kerbs both sides, but a concrete sidewalk (another surface) north and an asphalt path 6 m out south
+    o.ln(-85, -50, 85, -50, { highway: 'residential', sidewalk: 'separate', name: 'Flush kerb, other surface' }, 10);
+    for (const s of [1, -1]) o.ln(-85, -50 + s * 4, 85, -50 + s * 4, { barrier: 'kerb', kerb: 'flush' }, 10);
+    o.ln(-85, -45, 85, -45, { highway: 'footway', footway: 'sidewalk', surface: 'concrete', width: '2' }, 10);
+    o.ln(-85, -61, 85, -61, { highway: 'footway', footway: 'sidewalk', surface: 'asphalt', width: '2' }, 10);
+    o.row(-80, 80, -50, { back: 14, side: -1 }); o.row(-80, 80, -50, { back: 9, side: 1 });
+    o.lab('north: flush kerb but a concrete sidewalk: raised', -30, -45, [30]); o.lab('south: asphalt path 6 m off the kerb: apart', 30, -61, [30]);
+  });
   plot(7, 3, 'median crossing', (o) => {
     o.ln(-85, -6, 85, -6, { highway: 'secondary', oneway: 'yes', lanes: '2', sidewalk: 'right', name: 'Crossing dual' }, 10, [[0, -6]]);
     o.ln(85, 6, -85, 6, { highway: 'secondary', oneway: 'yes', lanes: '2', sidewalk: 'right', name: 'Crossing dual' }, 10, [[0, 6]]);

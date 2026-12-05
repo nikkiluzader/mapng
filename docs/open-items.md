@@ -41,6 +41,10 @@ is where each item's full text, numbers and file names now live.
   Reports of 2026-12-01 to 03 (18, scratch/reports/r1203) all read: the rest answered by earlier fixes or by design
   (the website's size limit). Owed: the release's Windows installer and portable build not run here; the user's
   installer run. The desktop version is 0.3.10; the next test build is 0.3.11-dev.1 (ask first).
+- **Sidewalks with no kerb join the road** (.splatplays 2026-12-04; decision 2026-12-04, explicit no-kerb only): on dev,
+  services/kerblessSidewalks.js; test level plot 8,3 (checked in game, top view and heights). Official test levels not
+  re-uploaded yet (ask first). Next tester items: sidewalks along a bridge approach; splat_armadale is a new test area
+  (scratch/levelprobe/data, not in the sweep matrix yet).
 - Next by the user's word: back to sidewalks, roads, bridges and tunnels (the sidewalk pedestrian-area scoping is in
   backlog area 2, scratch/swarea).
 - **Sweep matrix:** 147/147 on 7c10a300 (2026-12-03; the 399-cell --all run identical too), every number the same as the morning run. Baselines from
@@ -68,9 +72,8 @@ is where each item's full text, numbers and file names now live.
   - Waiting on the user: Windows Update active hours over the night.
 - **Dead man's switch** (decision 2026-12-04). mapng-dms Worker deployed (daily 15:00 UTC); guide source
   refs/output/dms/handoff.md, built and uploaded by scripts/dms/build.mjs (weekly by the nightly job).
-  - Waiting on the user: the main push (the site's /api/status, /dms, dashboard check-ins and card, the app notice);
-    the trusted contact's address (secret CONTACT_TO on mapng-dms); a GitHub fine-grained token (Contents + Issues
-    write, mapng only; secret GITHUB_TOKEN, set in the Cloudflare dashboard); the [FILL IN] parts of the guide;
+  - Live on main 12a53dbd; CONTACT_TO and GITHUB_TOKEN set (2026-12-04).
+  - Waiting on the user: the [FILL IN] parts of the guide;
     GitHub's account successor setting and a Discord co-admin (their own accounts).
   - The desktop app shows the notice from the next release on.
 

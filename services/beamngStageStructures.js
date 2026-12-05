@@ -509,6 +509,8 @@ export async function exportStructures(ex) {
         .filter((f) => f.type === 'road' && f.tags?.highway === 'service' && f.geometry?.length > 1)
         .map((f) => f.geometry.map((p) => geoToWorldPoint(p.lat, p.lng, exportTerrainData, squareSize, 0))),
       footways: sidewalkFootways(exportTerrainData.osmFeatures, (p) => geoToWorldPoint(p.lat, p.lng, exportTerrainData, squareSize, 0)),
+      // (mapped sidewalks with no kerb, on the road's plane: the street's curb opened along them; beamngPedestrian.js)
+      flushWalks: (decalRoads.footpaths || []).filter((w) => w.flush),
       // ground mapped as something other than pavement (parks, grass,
       // gardens, water, sports grounds): no sidewalk laid over it from a curb
       openGround: (exportTerrainData.osmFeatures || [])
