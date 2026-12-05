@@ -14,6 +14,8 @@ import {
 } from './beamngRoadStyles.js';
 import { offsetNodes } from './beamngWidthTapers.js';
 import { makeJoinTest, splitByJoin, JOIN_GAP_M } from './kerblessSidewalks.js';
+import { indexWalls, wallReach, fillBands, FILL_EXTRA_M } from './pedestrianFill.js';
+import { isRaisedBuildingPart } from './beamngRoadStyles.js';
 import {
   makeRoadDecal, clipGeometryToMargin, easeTightNodes, resampleGeometryToSpacing, chunkPolyline,
 } from './beamngRoadNodes.js';
@@ -209,6 +211,12 @@ export function buildPedestrianStreetDecals(terrainData, squareSize, carriageway
     .map((f) => ({ pts: f.geometry.map((p) => geoToWorldPoint(p.lat, p.lng, terrainData, squareSize, 0)), kerb: f.tags.kerb || '' }));
   const joinAt = makeJoinTest(openStreets, kerbLines);
   let joinedCount = 0; let joinedLength = 0;
+  // (a pedestrian street paved out to its building walls: pedestrianFill.js; the walls indexed on first use)
+  let walls = null;
+  const wallsOf = () => walls || (walls = indexWalls((terrainData.osmFeatures || [])
+    .filter((f) => f?.type === 'building' && f.geometry?.length > 2 && !isRaisedBuildingPart(f.tags))
+    .map((f) => f.geometry.map((p) => geoToWorldPoint(p.lat, p.lng, terrainData, squareSize, 0)))));
+  let fillStreets = 0; let fillBandCount = 0; let fillArea = 0; let fillSkipped = 0;
   for (const feature of terrainData.osmFeatures || []) {
     const tags = feature?.tags || {};
     const footpath = Object.hasOwn(FOOTPATH_WIDTH_M, tags.highway);
@@ -366,6 +374,29 @@ export function buildPedestrianStreetDecals(terrainData, squareSize, carriageway
         decal.name = sanitizeBeamNGObjectName(`dr_${street}_p${n}_b${k + 1}`);
         decals.push({ decal, street });
       });
+      if (tags.highway === 'pedestrian' && !footpath && !service) {
+        const reach = wallReach(nodes, fullWidth / 2, wallsOf());
+        const bands = [1, -1].flatMap((sign) => fillBands(nodes, fullWidth / 2, reach, sign));
+        if (!bands.length) fillSkipped++;
+        else fillStreets++;
+        bands.forEach((band, b) => {
+          // (the street's own paving, one strip's texture scale along)
+          const bandNodes = offsetNodes(band.nodes, band.offset, band.width);
+          const decal = makeRoadDecal(bandNodes, 'Base', street, {
+            material: layers[0].material, renderPriority: PEDESTRIAN_RENDER_PRIORITY + 1, breakAngle: layers[0].breakAngle,
+            textureLength: layers[0].textureLength, startEndFade: [0, 0], distanceFade: layers[0].distanceFade,
+          });
+          if (!decal) return;
+          decal.name = sanitizeBeamNGObjectName(`dr_${street}_p${n}_fill${b + 1}`);
+          decals.push({ decal, street });
+          fillBandCount++;
+          for (let k = 0; k + 1 < band.nodes.length; k++) {
+            fillArea += ((band.length[k] + band.length[k + 1]) / 2) * fastHypot(band.nodes[k + 1][0] - band.nodes[k][0], band.nodes[k + 1][1] - band.nodes[k][1]);
+          }
+          // (trees kept off the fill as off the street)
+          ways.push({ nodes: bandNodes.map((q) => q.slice(0, 3)), half: Math.max(...band.length) / 2 });
+        });
+      }
       }
     }
   }
@@ -427,6 +458,7 @@ export function buildPedestrianStreetDecals(terrainData, squareSize, carriageway
       }
     }
   }
+  console.log(`[BeamNG Export Service] Pedestrian streets paved to their walls: ${fillStreets} piece(s) filled with ${fillBandCount} band(s), ${Math.round(fillArea)} m² of paving out to building walls within ${FILL_EXTRA_M} m of the tagged edge; ${fillSkipped} piece(s) with no wall that near (left at their tagged width).`);
   console.log(`[BeamNG Export Service] Sidewalks with no kerb: ${joinedCount} stretch(es), ${Math.round(joinedLength)} m of mapped sidewalk on the road's plane (a kerb line tagged kerb=flush/no between, or the way's own kerb=flush/no; the road's surface; within ${JOIN_GAP_M} m of its edge): drawn flush with a white line along the road's edge, no slab or curb.`);
   return { decals, ways, footpaths, sidewalkWays, services: { count: serviceCount, length: serviceLength, nav: serviceNavCount, inLotHiddenM }, sidewalkStrips: { count: stripCount, length: stripLength } };
 }

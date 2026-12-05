@@ -45,6 +45,15 @@ is where each item's full text, numbers and file names now live.
   services/kerblessSidewalks.js; test level plot 8,3 (checked in game, top view and heights). Official test levels not
   re-uploaded yet (ask first). Next tester items: sidewalks along a bridge approach; splat_armadale is a new test area
   (scratch/levelprobe/data, not in the sweep matrix yet).
+- **Pedestrian streets paved to their building walls** (2026-12-04, St. George Street's bare strips along the shop
+  fronts): on dev, services/pedestrianFill.js; sweep clean on kingst and w_sf_russian (all cells). Owed: the in-game look
+  (the game was stuck in its loader), a test-level scene.
+- **Sidewalks on bridge approaches, work in progress (uncommitted):** the approach fill and wing walls reach past a
+  street's sidewalks where raised or cut (e.walk), the 40 m hold dropped. Sweep: deckpark_g@t30 swFloat 1 -> 5 (a mapped
+  footway past the fill on the x=-600 approach), spikes 20 -> 23; w_sf_russian cross 21 -> 24 (gpxz) and swBuried
+  5 -> 8 (t30), proven this change's by an A/B. Plots scratch/swarea/run/nd_sect_before/after.png.
+- **Corner ends at crosswalks** (St. Augustine shots 2026-12-04): a mapped sidewalk ends in a wedge and the curb strip
+  stops square short of it (scratch/swarea/run/corner63.png); cause not traced yet.
 - Next by the user's word: back to sidewalks, roads, bridges and tunnels (the sidewalk pedestrian-area scoping is in
   backlog area 2, scratch/swarea).
 - **Sweep matrix:** 147/147 on 7c10a300 (2026-12-03; the 399-cell --all run identical too), every number the same as the morning run. Baselines from
