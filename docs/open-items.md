@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-12-04 (main = dev; **0.3.10 is Latest**, published 2026-12-04 01:42 UTC)
+Last reviewed: 2026-12-05 (dev ahead of main; **0.3.10 is Latest**, published 2026-12-04 01:42 UTC)
 
 The short "now" board: current work, what waits on someone, and checks owed on shipped work. The other tracking
 files: `refs/output/backlog.md` holds everything wanted later, by area; `refs/output/releases.md` what shipped;
@@ -27,7 +27,6 @@ is where each item's full text, numbers and file names now live.
 3. **The user's list of 2026-11-30, not started, in the order proposed to them** (they have not confirmed the order):
    - a turned backdrop (backlog area 6: the files and what "done" means), then turned tile groups, uploads and levels
      in pieces (`refs/output/rotation-plan.md`);
-   - sidewalks on a bridge approach (stay at the ground within 40 m of a deck; needs walls or a wider fill);
    - the open review findings below, as a batch;
    - Fizz_Mechanic's structure points and the joins in levels built in pieces ("Carried from 0.3.7" under Now).
 4. **Next version:** nothing started. The desktop version is 0.3.10; the next test build is 0.3.11-dev.1 (ask first).
@@ -43,15 +42,19 @@ is where each item's full text, numbers and file names now live.
   installer run. The desktop version is 0.3.10; the next test build is 0.3.11-dev.1 (ask first).
 - **Sidewalks with no kerb join the road** (.splatplays 2026-12-04; decision 2026-12-04, explicit no-kerb only): on dev,
   services/kerblessSidewalks.js; test level plot 8,3 (checked in game, top view and heights). Official test levels not
-  re-uploaded yet (ask first). Next tester items: sidewalks along a bridge approach; splat_armadale is a new test area
+  re-uploaded yet (ask first). splat_armadale is a new test area
   (scratch/levelprobe/data, not in the sweep matrix yet).
 - **Pedestrian streets paved to their building walls** (2026-12-04, St. George Street's bare strips along the shop
-  fronts): on dev, services/pedestrianFill.js; sweep clean on kingst and w_sf_russian (all cells). Owed: the in-game look
-  (the game was stuck in its loader), a test-level scene.
-- **Sidewalks on bridge approaches, work in progress (uncommitted):** the approach fill and wing walls reach past a
-  street's sidewalks where raised or cut (e.walk), the 40 m hold dropped. Sweep: deckpark_g@t30 swFloat 1 -> 5 (a mapped
-  footway past the fill on the x=-600 approach), spikes 20 -> 23; w_sf_russian cross 21 -> 24 (gpxz) and swBuried
-  5 -> 8 (t30), proven this change's by an A/B. Plots scratch/swarea/run/nd_sect_before/after.png.
+  fronts): on dev, services/pedestrianFill.js; seen in game 2026-12-05 (scratch/swarea/staug/6_, 7_st_george_*after.jpg).
+  Owed: a test-level scene.
+- **Sidewalks on bridge approaches** (tester list; 2026-12-05): sidewalk streets go up and down with their approach to
+  the deck, the fill and wing walls composed out past their sidewalks within 40 m of a deck (terrainCompose.js
+  approachWalk, eased in from junctions), a node put back to its laid height where the ground at its sidewalk's outer edge
+  could not follow (another road beside, a mapped sidewalk past the fill). Test level: sidewalk level plot 3,6; in game
+  scratch/swarea/ramp/ (before/after), sections scratch/swarea/run/sect_*.png. Left: the deck itself carries no sidewalks
+  on a sidewalk=both bridge (both before and after); a sidewalk=separate bridge's mapped footways float up to 4 m off the
+  ground along its ramps (unchanged by this, plot 3,6 east); the wing wall's top is a 5 m concrete slab where the
+  sidewalk meets the deck end.
 - **Corner ends at crosswalks** (St. Augustine shots 2026-12-04): a mapped sidewalk ends in a wedge and the curb strip
   stops square short of it (scratch/swarea/run/corner63.png); cause not traced yet.
 - Next by the user's word: back to sidewalks, roads, bridges and tunnels (the sidewalk pedestrian-area scoping is in
@@ -183,9 +186,6 @@ A new session starts with `docs/handoff.md` ("Work list").
   run out to the ground outside the generation bench (or the bench re-graded to the export profile), and junction
   corridors blended as one envelope. Tools: `scratch/kaunas/` rough.py, ditch.py (trench count), sections.py,
   longsec.py, junction_view.py; plots in `scratch/kaunas/lv/`.
-- **Sidewalks along a bridge approach stay at the ground** (2026-11-27): sidewalks follow a raised road now (see
-  releases), except within 40 m of a deck, where a lifted sidewalk overhung the wing walls (the sweep's deck car park);
-  there they keep the ground's height as before. Needs walls or a wider fill to carry them.
 - **Simple 3D Buildings (building:part) not read at all** (thecoachtoma 2026-11-27, test file
   `scratch/discord/2026-11-27/toma_s3db/test.osm`, OSM2World render beside it): parts not fetched (overpassQuery wayKeys)
   nor typed (osm.js). Waiting on the user's buildings plan (with lominsax's Blender addon idea; local generation, no mesh

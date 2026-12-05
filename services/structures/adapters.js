@@ -118,11 +118,13 @@ const TRACK_JUMP_M = 4;   // a node this much farther from its station than its 
  * owners another builder places (today's tunnels until stage G covers them).
  * Returns { decals, nodes } changed.
  */
-// groundOnly: only stations on the ground (ground, embankment, cutting) at least NEAR_DECK_M from any deck station are
-// moved; the rest keep their height (the carriageways the sidewalks read: beside a deck's approach, between its wing
-// walls, a sidewalk lifted with the road overhung the walls, the sweep's deck car park on 30 m data, 2026-11-27)
+// groundOnly: only stations on the ground (ground, embankment, cutting) are moved; the rest keep their height (the
+// carriageways the sidewalks read). Those within NEAR_DECK_M of a deck station are counted (nearDeck: how many, how far
+// they moved). holdNearDeck keeps them where they were laid, as before 2026-12-04: a lifted sidewalk overhung the
+// approach's fill and wing walls, both built for the road alone (the deck car park, 2026-11-27); held, the sidewalks
+// sat up to 5 m under the road on 30 m data. The fill and the walls now reach past the sidewalks (e.walk).
 const NEAR_DECK_M = 40;
-export function applySolvedHeights(groups, graph, { deckLift = 0.02, skipOwners = null, groundOnly = false } = {}) {
+export function applySolvedHeights(groups, graph, { deckLift = 0.02, skipOwners = null, groundOnly = false, holdNearDeck = false } = {}) {
   const { edges } = graph;
   const z = graph.profile?.z;
   if (!z) return { decals: 0, nodes: 0 };
@@ -142,6 +144,8 @@ export function applySolvedHeights(groups, graph, { deckLift = 0.02, skipOwners 
     };
   }
   let decals = 0; let nodes = 0;
+  // (groundOnly: the nodes on the ground near a deck, and how far they were from the solved road)
+  const heldNearDeck = { nodes: 0, maxGap: 0, over05: 0, pts: [], moved: [] };
   // a grass / dirt edge blend hangs past the deck: clipped over objects it
   // smears down the parapets and walls (and over a stacked deck under it),
   // so its stretches on a deck are left off (as today's builder does)
@@ -206,7 +210,15 @@ export function applySolvedHeights(groups, graph, { deckLift = 0.02, skipOwners 
           const dd = (e.x[j] + vx * t - node[0]) ** 2 + (e.y[j] + vy * t - node[1]) ** 2;
           if (dd < bestD) { bestD = dd; bz = zk[j] + (zk[j + 1] - zk[j]) * t; bk = t < 0.5 ? kindOf[acc.k][j] : kindOf[acc.k][j + 1]; }
         }
-        if (groundOnly && (!['ground', 'embankment', 'cutting'].includes(bk) || nearDeck(node[0], node[1]))) continue;
+        if (groundOnly && ['ground', 'embankment', 'cutting'].includes(bk) && nearDeck(node[0], node[1])) {
+          const gap = bz - node[2]; heldNearDeck.nodes++;
+          if (Math.abs(gap) > Math.abs(heldNearDeck.maxGap)) heldNearDeck.maxGap = gap;
+          if (Math.abs(gap) > 0.5) { heldNearDeck.over05++; if (heldNearDeck.pts.length < 2000) heldNearDeck.pts.push([node[0], node[1], node[2], bz, bk]); }
+          if (holdNearDeck) continue;
+          // (the node moved, with its laid height and where it sits in its line: checked once the ground is composed)
+          if (Math.abs(gap) > 0.05) heldNearDeck.moved.push({ nodes: d.nodes, i: ni, laid: node[2], owner: d.__owner });
+        }
+        if (groundOnly && !['ground', 'embankment', 'cutting'].includes(bk)) continue;
         node[2] = Math.round((bz + (bk === 'deck' ? deckLift : 0)) * 1000) / 1000;
         // (a dam's crest too: without overObjects the game lays the decal on the terrain)
         if (bk === 'deck' || bk === 'dam') { onDeck = true; if (deckNode) deckNode[ni] = 1; }
@@ -236,5 +248,5 @@ export function applySolvedHeights(groups, graph, { deckLift = 0.02, skipOwners 
     g.__items.splice(at, 1, ...pieces);
     decals += pieces.length;
   }
-  return { decals, nodes };
+  return { decals, nodes, ...(groundOnly ? { nearDeck: { ...heldNearDeck, held: holdNearDeck } } : {}) };
 }

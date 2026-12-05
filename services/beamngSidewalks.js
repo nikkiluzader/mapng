@@ -514,6 +514,36 @@ function footwaySides(index, cw) {
   return { left: hits[1] >= FOOTWAY_SHARE * n.length, right: hits[-1] >= FOOTWAY_SHARE * n.length };
 }
 
+/**
+ * How far past each carriageway's edge the mapped sidewalks running along it reach (their outer edge), in m: Map(cw ->
+ * reach), only for those with one within reachMax of the edge. A raised or cut approach is composed out past this, as
+ * past a sidewalk the street builds itself (beamngStageStructures.js e.walk): a separately mapped sidewalk is lifted
+ * with the road too, and floated past a fill built for the curb alone (the deck car park on 30 m data, 2026-12-05).
+ */
+export function footwayReach(carriageways, footways = [], { reachMax = 6 } = {}) {
+  const out = new Map();
+  if (!footways.length) return out;
+  const index = footwayIndex(footways);
+  for (const cw of carriageways) {
+    const n = cw.nodes || []; let best = 0;
+    n.forEach((p, i) => {
+      const a = n[Math.max(0, i - 1)]; const b = n[Math.min(n.length - 1, i + 1)];
+      const L = fastHypot(b[0] - a[0], b[1] - a[1]) || 1; const t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+      for (const { q, r, width } of index.get(`${Math.floor(p[0] / FOOTWAY_CELL_M)},${Math.floor(p[1] / FOOTWAY_CELL_M)}`) || []) {
+        const dx = r[0] - q[0]; const dy = r[1] - q[1]; const l = fastHypot(dx, dy) || 1;
+        if (Math.abs((dx * t[0] + dy * t[1]) / l) < FOOTWAY_ALONG_COS) continue;
+        const u = ((p[0] - q[0]) * dx + (p[1] - q[1]) * dy) / (l * l);
+        if (u < 0 || u > 1) continue;
+        const across = Math.abs(t[0] * (q[1] + dy * u - p[1]) - t[1] * (q[0] + dx * u - p[0]));
+        const reach = across + width / 2 - (cw.half || 0);
+        if (across >= (cw.half || 0) - 1 && reach > best && reach <= reachMax) best = reach;
+      }
+    });
+    if (best > 0) out.set(cw, best);
+  }
+  return out;
+}
+
 function footwayIndex(footways) {
   const index = new Map();
   for (const { nodes, width } of footways) {

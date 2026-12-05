@@ -17,7 +17,7 @@ import { decksFromSolver, applySolvedHeights, roadLinesFromSolver } from './stru
 import { checkRoadSurface } from './structures/metrics.js';
 import { gradeTurningCircle } from './turningCircles.js';
 import {
-  buildSidewalkMeshesParallel, lowerUnderWallDecks, CURB_ONLY_M, sidewalkFootways, streetSides,
+  buildSidewalkMeshesParallel, lowerUnderWallDecks, CURB_ONLY_M, sidewalkFootways, streetSides, footwayReach,
 } from './beamngSidewalks.js';
 import { widenDecksForSidewalks, deckHeightAt, hitsDeck, deckEdges, PARAPET_W_M } from './beamngBridges.js';
 import { hitsTunnel } from './beamngTunnels.js';
@@ -44,6 +44,12 @@ import {
 } from './beamngStructureModels.js';
 import { PATH_HIGHWAYS, tunnelFootprints } from './beamngDecalRoads.js';
 
+// (a raised or cut street's fill past its sidewalk's outer edge: the curb's back and a hair)
+const WALK_FILL_EDGE_M = 0.3;
+// (a sidewalk moved with its approach: the ground at its outer edge this near the road's height, else put back)
+const APPROACH_FOLLOW_M = 0.3;
+const APPROACH_FOLLOW_PAST_M = 0.5;   // (read this far past the sidewalk's outer edge: the slab and its skirt reach there)
+const APPROACH_END_IN_M = 2;         // (a line's end node read this far in along it)
 export async function exportStructures(ex) {
   const {
     decalRoads, roadPart, options, includeSidewalks, shapingOptions, exportTerrainData, squareSize, yield_, levelName,
@@ -59,6 +65,11 @@ export async function exportStructures(ex) {
   // v2: bridge decks from the solver's deck stretches, every road decal at
   // its solved height (the terrain is composed just below)
   await roadPart('terrain');
+  // (each sidewalk street's sidewalk reach past its edge, m, and its nodes moved near decks: set with the solved heights,
+  // checked once the ground is composed, below)
+  const walkOf = new Map();
+  const pavedReachOf = new Map();   // (and out to a mapped sidewalk along it, which the paved model lays at its height)
+  let nearDeckMoved = [];
   if (options.structureSolver === 'v2' && sg?.classes) {
     // the solver's widths up to the widths the roads are drawn at (shoulders,
     // parking lanes): the terrain cores and decks must cover the drawn road
@@ -71,8 +82,17 @@ export async function exportStructures(ex) {
     const sidewalkOwners = new Set();
     if (includeSidewalks && shapingOptions.terrain && shapingOptions.roads && Array.isArray(decalRoads.carriageways)) {
       const open = decalRoads.carriageways.filter((cw) => !cw.bridge && !cw.tunnel && cw.nodes?.length >= 2);
-      const sides = streetSides(open, sidewalkFootways(exportTerrainData.osmFeatures, (p) => geoToWorldPoint(p.lat, p.lng, exportTerrainData, squareSize, 0)));
-      for (const cw of open) { const sd = sides.get(cw); const w = sd ? Math.max(sd.left || 0, sd.right || 0) : 0; if ((cw.urban && w > 0) || (cw.curbed && w > CURB_ONLY_M)) sidewalkOwners.add(cw.owner); }
+      const mappedWalks = sidewalkFootways(exportTerrainData.osmFeatures, (p) => geoToWorldPoint(p.lat, p.lng, exportTerrainData, squareSize, 0));
+      const sides = streetSides(open, mappedWalks);
+      const reachOf = footwayReach(open, mappedWalks);
+      for (const cw of open) { const sd = sides.get(cw); const w = sd ? Math.max(sd.left || 0, sd.right || 0) : 0; if ((cw.urban && w > 0) || (cw.curbed && w > CURB_ONLY_M)) { sidewalkOwners.add(cw.owner); walkOf.set(cw.owner, Math.max(walkOf.get(cw.owner) || 0, w)); pavedReachOf.set(cw.owner, Math.max(pavedReachOf.get(cw.owner) || 0, w, reachOf.get(cw) || 0)); } }
+      // (and their sidewalks' width on the edges: a raised or cut approach is composed and walled out past its
+      // sidewalks, which go up and down with the road (terrainCompose.js, wingWalls.js); built for the road alone, the
+      // fill ended at the curb and a lifted sidewalk overhung it (the deck car park, 2026-11-27), so the sidewalks were
+      // held at the ground within 40 m of a deck, up to 5 m under the road on 30 m data (2026-12-04))
+      let walkEdges = 0;
+      for (const e of sg.edges) { const w = walkOf.get(e.seg); if (w > 0) { e.walk = w + WALK_FILL_EDGE_M; walkEdges++; } }
+      console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Sidewalk streets: ${sidewalkOwners.size} carriageway(s) with a sidewalk or curb; ${walkEdges} structure edge(s) composed out past their sidewalks where raised or cut.`);
     }
     // (a dam with a road on it shaped round that road: services/dams.js)
     // (and one nothing drives over: the path or service road along its crest, else its own line: dams.js)
@@ -105,6 +125,12 @@ export async function exportStructures(ex) {
       ? applySolvedHeights([{ __items: decalRoads.carriageways.filter((cw) => !cw.bridge && !cw.tunnel && !cw.carried && sidewalkOwners.has(cw.owner)).map((cw) => ({ __owner: cw.owner, nodes: cw.nodes })) }], sg, { skipOwners: new Set(decalRoads.tunnels?.bySeg?.keys?.() || []), groundOnly: true })
       : { nodes: 0 };
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Structure solver v2: ${decks.length} deck(s) of ${parts.length} part(s); ${applied.nodes} road nodes in ${applied.decals} decals at their solved heights; ${cwApplied.nodes} carriageway node(s) with them (sidewalks and curbs follow).`);
+    nearDeckMoved = cwApplied.nearDeck?.moved || [];
+    if (cwApplied.nearDeck) {
+      const h = cwApplied.nearDeck;
+      console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Sidewalks near decks: ${h.nodes} carriageway node(s) on the ground within 40 m of a deck ${h.held ? 'kept their laid height' : 'moved to the solved road with the rest'} (their sidewalks and curbs too); ${h.over05} of them more than 0.5 m from it, the most ${h.maxGap.toFixed(2)} m${h.held ? '' : ' (the approach composed and walled out past the sidewalks)'}.`);
+      globalThis.__mapngProbe?.nearDeck?.(h.pts);   // (a probe's hook: scratch/swarea/probe/neardeck-hook.mjs)
+    }
     await yield_();
   }
   if ((options.structureSolver === 'v2-terrain' || options.structureSolver === 'v2') && sg?.classes) {
@@ -132,6 +158,29 @@ export async function exportStructures(ex) {
       return (idx) => damAt(sg.dams, ((idx % W) / W - 0.5) * ws, (0.5 - (Math.floor(idx / W) + 1) / H) * ws);
     })() : null;
     composed.apply((idx, v) => { if (!inDam?.(idx)) hm.set(idx, v); });
+    // (a sidewalk street lifted or lowered with its approach near a deck: back to its laid height wherever the ground
+    // under its sidewalks could not follow, another road beside it holding the fill; there a lifted sidewalk floated
+    // and sank along the bank, up to 2.5 m (the deck car park on 30 m data, 2026-12-05))
+    if (nearDeckMoved.length) {
+      const halfOf = new Map((decalRoads.carriageways || []).map((cw) => [cw.owner, cw.half || 0]));
+      let back = 0; let kept = 0;
+      for (const { nodes, i, laid, owner } of nearDeckMoved) {
+        const p = nodes[i]; const a = nodes[Math.max(0, i - 1)]; const b = nodes[Math.min(nodes.length - 1, i + 1)];
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-6) continue;
+        const nx = -(b[1] - a[1]) / L; const ny = (b[0] - a[0]) / L;
+        // (a line's end node read APPROACH_END_IN_M in along it: at a deck's end, out to the side is the ground round
+        // the deck's end, never filled past the road, and the last node's sidewalk was put back 2.5 m under the road)
+        const tx = (b[0] - a[0]) / L; const ty = (b[1] - a[1]) / L;
+        const inward = i === 0 ? APPROACH_END_IN_M : i === nodes.length - 1 ? -APPROACH_END_IN_M : 0;
+        const sx = p[0] + tx * inward; const sy = p[1] + ty * inward;
+        // (out past the paving the paved model lays at the street's height: its own sidewalk, or a mapped one along it,
+        // which the fill does not reach: composed out to one, the paving floated and sank along the bank, 2.5 m)
+        const out = (halfOf.get(owner) || 0) + (pavedReachOf.get(owner) || 0) + APPROACH_FOLLOW_PAST_M;
+        const off = Math.max(...[1, -1].map((s) => Math.abs(getTerrainHeightAtWorldXY(sx + nx * s * out, sy + ny * s * out, exportTerrainData, squareSize) - p[2])));
+        if (off > APPROACH_FOLLOW_M) { p[2] = laid; back++; } else kept++;
+      }
+      console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Sidewalks near decks: ${kept} moved node(s) kept with the road (the ground under their sidewalks followed); ${back} put back to their laid height (the ground beside them could not follow, more than ${APPROACH_FOLLOW_M} m off at the sidewalk's outer edge).`);
+    }
     sg.terrain = { ...composed.stats, ms: Math.round(performance.now() - t0) };
     sg.terrain.surface = checkRoadSurface(sg.previewLines || [], (x, y) => getTerrainHeightAtWorldXY(x, y, exportTerrainData, squareSize));
     if (globalThis.__MAPNG_STRUCT_DEBUG) globalThis.__MAPNG_STRUCT_DEBUG(sg, { decalRoads, groundAt: (x, y) => getTerrainHeightAtWorldXY(x, y, exportTerrainData, squareSize) });

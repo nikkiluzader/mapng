@@ -747,6 +747,23 @@ export function sidewalks(regionKey, makeBuilder) {
     const pts = []; for (let i = 0; i <= 10; i++) pts.push([-80 + i * 12, -40]); for (let i = 1; i < 10; i++) { const a = -Math.PI / 2 + (i / 10) * Math.PI; pts.push([40 + 20 * Math.cos(a), -20 + 20 * Math.sin(a)]); } for (let i = 0; i <= 10; i++) pts.push([40 - i * 12, 0]);
     o.st(pts, { highway: 'residential', sidewalk: 'both', name: 'Hairpin street' }); o.lab('hairpin with sidewalks, climbing', 40, -20, [55, 0]);
   }, eased((lx, ly) => 0.12 * (Math.max(-40, Math.min(0, ly)) + 40) + (lx > 40 ? 0 : 0) + 4));
+  // (sidewalks beside raised bridge approaches, 2026-12-05: held at ground within 40 m of a deck they floated off the
+  // ramp; moved with it, they need the fill out past them, and a road at ground beside an approach holds the fill)
+  plot(3, 6, 'raised bridge approaches', (o) => {
+    o.ln(-85, 0, 85, 0, { highway: 'primary', lanes: '2', name: 'Under the approaches' });
+    o.ln(-45, -90, -45, -12, { highway: 'residential', sidewalk: 'both', name: 'Ramp street' }); o.ln(-45, -12, -45, 12, { highway: 'residential', sidewalk: 'both', bridge: 'yes', layer: '1', name: 'Ramp street' }); o.ln(-45, 12, -45, 90, { highway: 'residential', sidewalk: 'both', name: 'Ramp street' });
+    o.col(-85, -45, -45, { back: 14, side: -1 }); o.col(45, 85, -45, { back: 14, side: -1 }); o.col(-85, -45, -45, { back: 14, side: 1 });
+    o.lab('overpass with sidewalk=both: the sidewalks up the ramps', -45, -30, [40, 0]);
+    o.walk('up the ramp, north', -40.5, -70, Math.PI / 2); o.walk('down the ramp, north end', -40.5, 10, Math.PI / 2);
+    // a street at ground beside the north ramp: it holds the fill there
+    o.ln(-31, 30, -31, 90, { highway: 'residential', sidewalk: 'both', name: 'Beside the ramp' }); o.col(35, 85, -31, { back: 9, side: 1 });
+    o.lab('a street at ground 14 m beside the ramp', -38, 50, [40, 0]);
+    // the bridge's sidewalks mapped as footways beside it, on the ramps too
+    o.ln(40, -90, 40, -12, { highway: 'residential', sidewalk: 'separate' }); o.ln(40, -12, 40, 12, { highway: 'residential', sidewalk: 'separate', bridge: 'yes', layer: '1' }); o.ln(40, 12, 40, 90, { highway: 'residential', sidewalk: 'separate' });
+    for (const s of [1, -1]) { o.ln(40 + s * 5, -90, 40 + s * 5, -12, { highway: 'footway', footway: 'sidewalk' }); o.ln(40 + s * 5, -12, 40 + s * 5, 12, { highway: 'footway', footway: 'sidewalk', bridge: 'yes', layer: '1' }); o.ln(40 + s * 5, 12, 40 + s * 5, 90, { highway: 'footway', footway: 'sidewalk' }); }
+    o.col(-85, -45, 40, { back: 14 }); o.col(45, 85, 40, { back: 14 });
+    o.lab('overpass sidewalks mapped as footways, up the ramps', 40, -30, [40, 0]); o.walk('mapped sidewalk up the ramp', 45, -70, Math.PI / 2);
+  });
   plot(5, 7, 'steps and ramps on a slope', (o) => {
     o.ln(-85, 50, 85, 50, { highway: 'residential', sidewalk: 'both', name: 'Upper street' }); o.row(-80, 80, 50, { side: 1 });
     o.ln(-85, -50, 85, -50, { highway: 'residential', sidewalk: 'both', name: 'Lower street' }); o.row(-80, 80, -50, { side: -1 });

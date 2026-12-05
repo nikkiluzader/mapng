@@ -16,6 +16,8 @@ import { fastHypot } from '../fastMath.js';
 
 export const TILE = 64;
 const SHOULDER_M = 1;          // flat past the paved half width before the slope
+const APPROACH_WALK_M = 40;
+const APPROACH_TAPER_M = 6;    // ... eased in from nothing over this far from the edge's ends (its junctions)    // a raised or cut approach this near a deck's end is composed out past its sidewalks (e.walk)
 const GROUND_BLEND_M = 4;      // a road at ground level blends back over this far
 const RACEWAY_BANK_MAX = 0.62;  // steepest banking kept (32 degrees: past any real oval's)
 const FILL_RUN = 2;            // embankment side slope: 1 m up per 2 m out
@@ -302,7 +304,24 @@ export function composeTerrain(graph, grid) {
       const ax = e.x[i]; const ay = e.y[i]; const bx = e.x[i + 1]; const by = e.y[i + 1];
       const vx = bx - ax; const vy = by - ay; const L2 = vx * vx + vy * vy;
       if (L2 < 1e-9) continue;
-      const core = e.half + (kind === 'deck' ? SHOULDER_M : shoulderM);
+      // (a street with sidewalks on a raised or cut approach, within APPROACH_WALK_M of the deck's end along it: flat
+      // out past them, which go up and down with the road there since 2026-12-05 (adapters.js applySolvedHeights);
+      // elsewhere the street composes as before. Widened along every raised or cut street, steep towns' cuttings
+      // changed all over: buried sidewalks and spikes on Russian Hill in the sweep)
+      // (the piece that meets the deck too, its sidewalks up to the deck's end: left narrow, they fell 4 m to the ground
+      // in its last metres, the sidewalk test level's raised approaches. Its rounded end reaching back over the deck
+      // keeps the narrow core and reach (coreOver, reachOver below): widened, it stood the ground up to 0.55 m through
+      // the deck's first metres, Russian Hill in the sweep)
+      // (eased in over APPROACH_TAPER_M from the edge's junction ends (not a deck's end): a wide corridor ending square
+      // at a narrower one left single pixels of ground standing 3 m between the two, Amsterdam on lidar in the sweep)
+      const deckEnd = (id) => (nodeKinds.get(id) || []).includes('deck');
+      const fromEnds = Math.min(deckEnd(e.from) ? Infinity : e.s[i], deckEnd(e.to) ? Infinity : e.s[e.s.length - 1] - e.s[i + 1]);
+      // (the first piece off a deck is taken for ground (above): an approach by the piece after it)
+      const kindOn = kind === 'ground' && kindOf[k][i] === 'deck' ? kindOf[k][Math.min(e.s.length - 1, i + 2)] : kind;
+      const approachWalk = (kindOn === 'embankment' || kindOn === 'cutting') && e.walk > 0 && Math.min(toDeck[k][i], toDeck[k][i + 1]) < APPROACH_WALK_M
+        ? e.walk * Math.min(1, Math.max(0, fromEnds) / APPROACH_TAPER_M) : 0;
+      const core = e.half + (kind === 'deck' ? SHOULDER_M : shoulderM + approachWalk);
+      const coreOver = core - approachWalk;
       // a railway's profile is the top of its rails: the ground under it is
       // its formation, the track's depth lower (e.drop per station: none
       // where a road crosses it at grade, services/railways.js)
@@ -348,6 +367,7 @@ export function composeTerrain(graph, grid) {
         }
       }
       const reach0 = deck ? e.half + DECK_REACH_M : core + Math.min(SLOPE_MAX_M, Math.max(blendM, off * FILL_RUN + 2));
+      const reachOver = reach0 - approachWalk;
       const reach = Math.max(reach0, bench[0] + squareM, bench[1] + squareM);
       const [c0, r0] = toPixel(Math.min(ax, bx) - reach, Math.max(ay, by) + reach);
       const [c1, r1] = toPixel(Math.max(ax, bx) + reach, Math.min(ay, by) - reach);
@@ -377,12 +397,14 @@ export function composeTerrain(graph, grid) {
           // (past this piece's end where a deck begins: the road's line carried on at its grade and a little
           // under it, not this end's own height laid flat. See deckBefore above.)
           const overDeck = (deckBefore && uRaw < 0) || (deckAfter && uRaw > 1);
+          if (overDeck && d > reachOver) continue;
+          const coreHere = overDeck ? coreOver : core;
           // (never over this end's own height: off a humped bridge the road falls away from the deck, and its
           // grade carried back rose over the deck's flattening crest, on every arched canal bridge of one city)
           const ue = overDeck && (zk[i + 1] - zk[i]) * (uRaw - u) < 0 ? uRaw : u;
           let zc = zk[i] + (zk[i + 1] - zk[i]) * ue - (overDeck ? END_UNDER_DECK_M : 0) - (abutment ? DECK_UNDER_M + DECK_ABUT_CLEAR_M : 0) - (dropAt(i) + (dropAt(i + 1) - dropAt(i)) * u);
           // (banked: the left of the line higher by bank per metre, out to the core's edge)
-          if (bank) zc += bank * Math.max(-core, Math.min(core, (-(x - ax) * vy + (y - ay) * vx) / Math.sqrt(L2)));
+          if (bank) zc += bank * Math.max(-coreHere, Math.min(coreHere, (-(x - ax) * vy + (y - ay) * vx) / Math.sqrt(L2)));
           const key = Math.floor(c / TILE) * 65536 + Math.floor(r / TILE);
           if (key !== tileKey) { tileKey = key; t = tileFor(c, r); }
           const j = (r % TILE) * TILE + (c % TILE);
@@ -404,7 +426,7 @@ export function composeTerrain(graph, grid) {
           // Filled, every small bridge was a dam with a mound round it, the
           // deck's cap cutting a jagged notch through the mound.
           if (abutment && zc - h0 > ABUT_FILL_MAX_M) {
-            if (d <= core && uRaw >= 0 && uRaw <= 1) { const cap = zc + DECK_ABUT_CLEAR_M - DECK_CLEAR_M; if (cap < t.cap[j]) t.cap[j] = cap; }
+            if (d <= coreHere && uRaw >= 0 && uRaw <= 1) { const cap = zc + DECK_ABUT_CLEAR_M - DECK_CLEAR_M; if (cap < t.cap[j]) t.cap[j] = cap; }
             continue;
           }
           let slope = blendM;
@@ -417,8 +439,8 @@ export function composeTerrain(graph, grid) {
           // along every mountain road and a wall of ground between the arms
           // of a hairpin.
           let hEdge = h0;
-          if (d > core) {
-            const f = core / d; const qx = ax + vx * u; const qy = ay + vy * u;
+          if (d > coreHere) {
+            const f = coreHere / d; const qx = ax + vx * u; const qy = ay + vy * u;
             // (toPixel's arithmetic written out: an array per pixel of every side slope was this loop's garbage)
             const pc = (qx + (x - qx) * f) / squareM + width / 2; const pr = (height - 1) - ((qy + (y - qy) * f) / squareM + height / 2);
             hEdge = raw(Math.max(0, Math.min(width - 1, Math.round(pc))), Math.max(0, Math.min(height - 1, Math.round(pr)))) - minHeight;
@@ -433,16 +455,16 @@ export function composeTerrain(graph, grid) {
           // the deck: a mound round every small bridge, damming the stream
           // the bridge crosses.
           if (wingFill && zc > hEdge) slope = slopeMinM;
-          const tt = d <= core ? 0 : (d - core) / slope;
+          const tt = d <= coreHere ? 0 : (d - coreHere) / slope;
           // (the pixel's side of the road, and its bench there: BENCH_* above)
-          const benchR = d > core && (bench[0] || bench[1]) ? bench[((x - ax) * -vy + (y - ay) * vx) >= 0 ? 0 : 1] : 0;
+          const benchR = d > coreHere && (bench[0] || bench[1]) ? bench[((x - ax) * -vy + (y - ay) * vx) >= 0 ? 0 : 1] : 0;
           const onBench = benchR > 0 && d < benchR;
           if (tt >= 1 && !onBench) continue;
           // ground over a built tube is the tunnel's: only a road's own
           // surface on it (a street over the box) is composed, not a road's
           // rounded end or side slope reaching over it (a cutting's end, its
           // road meeting the tube by a short link: dug into the portal)
-          if (tube && (d > core || uRaw < 0 || uRaw > 1) && tube(r * width + c)) { left.add(r * width + c); continue; }
+          if (tube && (d > coreHere || uRaw < 0 || uRaw > 1) && tube(r * width + c)) { left.add(r * width + c); continue; }
           // ... nor a road's surface at a height inside the tunnel (between its floor and its roof's top): that road
           // runs over or beside the structure, not through it (a track along a gallery, at the survey's
           // picture of its roof, was laid inside it). Over the roof or under the floor it is composed as before.
@@ -450,7 +472,7 @@ export function composeTerrain(graph, grid) {
           if (inside) { const span = inside.get(r * width + c); if (span && zc > span[0] && zc < span[1]) continue; }
           // ground another builder shaped (a tunnel's cutting): its own
           // except under the road's surface
-          if (keep && d > core && keep(r * width + c)) { left.add(r * width + c); continue; }
+          if (keep && d > coreHere && keep(r * width + c)) { left.add(r * width + c); continue; }
           const target = onBench ? Math.max(zc + (h0 - zc) * smoothstep(Math.min(1, tt)), zc) : zc + (h0 - zc) * smoothstep(tt);
           // the road whose core is physically nearest owns the pixel (inside
           // two cores, the nearer centreline; equal: averaged). Two roads side by side at different
@@ -462,11 +484,11 @@ export function composeTerrain(graph, grid) {
           // nearer centreline wins outright: a wide road must not take a
           // narrower road's own surface just because its core reaches)
           // (a side road's piece under its through road's lanes: over every side slope, under every other core)
-          const out = abutment ? Math.max(1e-3, d - core) : (d <= core ? (yielding ? -400 : -1000) + d : d - core);
+          const out = abutment ? Math.max(1e-3, d - coreHere) : (d <= coreHere ? (yielding ? -400 : -1000) + d : d - coreHere);
           // two road cores overlapping at clearly different heights: the lower
           // road keeps its whole drawn width (the upper stands behind a wall)
           // (only in the upper road's outer margin: its centre stays its own)
-          const q = d / core;   // how far out in this road's core (0 centre, 1 edge)
+          const q = d / coreHere;   // how far out in this road's core (0 centre, 1 edge)
           const bothCores = out < -500 && t.w[j] < -500;
           // A tunnel road left on the ground (too little cover for a tube) passing under a road: one of the
           // two keeps its whole surface there, the road of the higher class (an avenue over an underground
@@ -481,7 +503,7 @@ export function composeTerrain(graph, grid) {
           // (every road core over the pixel, by how deep it lies in each: CORE_BLEND_EPS above. Only plain ground stretches:
           // not a side road's piece under its through road's lanes (those stay the through road's), nor an abutment's fill,
           // nor an embankment, cutting or a road carried on past a deck's end (blended there, ground rose into decks))
-          if (d <= core) {
+          if (d <= coreHere) {
             // (a core that may not be blended over the pixel at all: then none is, the pixel keeps its owner's height)
             if (!yielding && !abutment && kind === 'ground' && !overDeck) { const wc = smoothstep(1 - q) + CORE_BLEND_EPS; t.cw[j] += wc; t.ch[j] += target * wc; if (target < t.clo[j]) t.clo[j] = target; if (target > t.chi[j]) t.chi[j] = target; } else t.cx[j] = 1;
           }

@@ -188,6 +188,14 @@ back on a fresh session, the saved log tail is `scratch/coverage/crash_log_tail.
 - **Seen:** twice on 2026-11-24, after leaving a test level with `endActiveGameMode()`; the next level never loaded.
 - **Fix:** only a game restart cleared it. Switch levels with `startFreeroam` from inside the loaded level (mod
   deactivated, zip replaced, mod activated) instead of ending the game mode.
+- **Also (2026-12-04/05, St. Augustine):** a test zip replaced in the mods folder while the game had the old one
+  mounted. The log: `Path not found` for every file of the level (`items.level.json`, its materials), `MissionGroup
+  not found`, then the camera loop; `FS:fileExists` says yes, `readFile` returns nil, `FS:fileSize` gives the old
+  zip's size. The game reads the new bytes through the old zip's index; `core_modmanager.initDB()` does not remount,
+  and a game restart doesn't help if the zip is swapped after the game starts. **Fix:** back to the menu,
+  `core_modmanager.deactivateMod('<name>')`, then `activateMod('<name>')`; check `readFile` returns the file, then
+  `freeroam_freeroam.startFreeroam('/levels/<name>/main.level.json')` (after `returnToMainMenu()` the menu stays drawn
+  over the level until `guihooks.trigger('ChangeState', {state = 'play'})`).
 
 
 ## Paving in spikes, wedges and gaps round paths that enclose a lawn

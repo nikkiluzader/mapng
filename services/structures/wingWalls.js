@@ -130,7 +130,8 @@ export function wingWallRuns(graph, { groundAt, onOtherRoad = () => false, shoul
         const tx = e.x[b] - e.x[a]; const ty = e.y[b] - e.y[a]; const L = fastHypot(tx, ty);
         if (L < 1e-6) { close(); continue; }
         const nx = (-ty / L) * side; const ny = (tx / L) * side;
-        const core = e.half + shoulderM;
+        // (and out past a street's sidewalks, which are lifted with it: beamngStageStructures.js e.walk)
+        const core = e.half + (e.walk || 0) + shoulderM;
         // (from the road's own edge: a block from the shoulder's edge left a 0.7 m slot, 2 m deep, between the road and
         // the wall wherever the terrain fell away at the edge itself: Fizz_Mechanic's "gap between the road and the wall")
         const inner = e.half - WALL_UNDER_EDGE_M; let outer = core + slopeM + WALL_PAST_M;
