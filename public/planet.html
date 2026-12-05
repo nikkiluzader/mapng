@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MapNG Planet Map Data</title>
-<meta name="description" content="MapNG's own copy of OpenStreetMap for the whole planet: built, uploaded and in use since MapNG 0.3.0. This page shows the build, block by block.">
+<meta name="description" content="MapNG's own copy of OpenStreetMap for the whole planet: in use since MapNG 0.3.0 and refreshed overnight. This page shows the data in use and the refresh under way, block by block.">
 <link rel="canonical" href="https://mapng.com/planet.html">
-<meta property="og:title" content="MapNG: planet map data, build progress">
-<meta property="og:description" content="MapNG's own OpenStreetMap copy for the whole planet: built, uploaded and in use since MapNG 0.3.0.">
+<meta property="og:title" content="MapNG: planet map data and its refresh">
+<meta property="og:description" content="MapNG's own OpenStreetMap copy for the whole planet: in use since MapNG 0.3.0 and refreshed overnight.">
 <meta property="og:url" content="https://mapng.com/planet.html">
 <meta property="og:image" content="https://mapng.com/og-image.jpg">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -53,7 +53,7 @@
   h1 { font-size: clamp(28px, 5vw, 40px); line-height: 1.15; margin: 22px 0 10px; letter-spacing: -0.01em; }
   .lede { font-size: 18px; max-width: 680px; margin: 0; color: rgba(255,255,255,.95); }
   main { padding: 0 0 64px; }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: -22px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 18px; }
   .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; }
   .stat .v { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); line-height: 1.25; }
   .stat .k { font-size: 13px; color: var(--muted); }
@@ -99,14 +99,14 @@
 <header class="top">
   <div class="wrap">
     <a class="brand" href="/"><img src="/favicon.svg" alt="">MapNG</a>
-    <h1>Planet map data: built and in use</h1>
-    <p class="lede">MapNG has its own copy of OpenStreetMap for the whole planet, so roads, buildings and everything else load fast anywhere, without waiting on the public OpenStreetMap servers. It is finished (a snapshot of 2 November 2026) and <a href="/updates/0.3.0/#planet">in use since MapNG 0.3.0</a>. This page shows how it was built, block by block.</p>
+    <h1>Planet map data: in use and kept current</h1>
+    <p class="lede">MapNG has its own copy of OpenStreetMap for the whole planet, so roads, buildings and everything else load fast anywhere, without waiting on the public OpenStreetMap servers. It has been <a href="/updates/0.3.0/#planet">in use since MapNG 0.3.0</a> and is refreshed overnight from newer OpenStreetMap data. <span id="lede-live"></span>This page shows the refresh, block by block.</p>
   </div>
 </header>
 
 <main class="wrap">
   <div class="stats">
-    <div class="stat"><div class="v" id="s-pct">…</div><div class="k">of the planet's data built</div></div>
+    <div class="stat"><div class="v" id="s-pct">…</div><div class="k" id="s-pct-k">of the planet's data built</div></div>
     <div class="stat"><div class="v" id="s-blocks">…</div><div class="k">blocks built</div></div>
     <div class="stat"><div class="v" id="s-running">…</div><div class="k">being built right now</div></div>
     <div class="stat"><div class="v" id="s-left">…</div><div class="k" id="s-left-k">time left (rough)</div></div>
@@ -122,27 +122,26 @@
       <li><span class="sw running"></span>Being built now</li>
       <li><span class="sw waiting"></span>Waiting</li>
       <li><span class="sw empty"></span>Done: no map data there (open ocean)</li>
-      <li><span class="sw live"></span>Already in MapNG today (earlier, smaller set)</li>
     </ul>
     <p>Each rectangle is one block of the build. Blocks are small where there is a lot of map data (cities, most of Europe) and large where there is little (oceans, deserts, the far north). Tap a block for its details.</p>
   </section>
 
   <section id="upload-section" hidden>
-    <h2>The upload</h2>
-    <p>Once built, the tiles are joined into one archive per region and uploaded to MapNG's storage. This map shows the upload, which is complete: 63 archives, 145 GB. MapNG reads them since version 0.3.0.</p>
+    <h2 id="u-title">Regions in use</h2>
+    <p id="u-text">Once built, the tiles are joined into one archive per region and uploaded to MapNG's storage. This map shows the upload, which is complete: 63 archives, 145 GB. MapNG reads them since version 0.3.0.</p>
     <div class="stats">
-      <div class="stat"><div class="v" id="u-pct">…</div><div class="k">of the tiles uploaded</div></div>
-      <div class="stat"><div class="v" id="u-groups">…</div><div class="k">regional archives uploaded</div></div>
-      <div class="stat"><div class="v" id="u-size">…</div><div class="k">uploaded so far</div></div>
+      <div class="stat"><div class="v" id="u-pct">…</div><div class="k" id="u-pct-k">of the tiles uploaded</div></div>
+      <div class="stat"><div class="v" id="u-groups">…</div><div class="k" id="u-groups-k">regional archives uploaded</div></div>
+      <div class="stat"><div class="v" id="u-size">…</div><div class="k" id="u-size-k">uploaded so far</div></div>
     </div>
     <div class="overall" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" id="u-overall"><span id="u-overall-bar"></span></div>
     <div id="upload-map"></div>
     <ul class="legend">
-      <li><span class="sw uploaded"></span>Uploaded</li>
+      <li><span class="sw uploaded"></span><span id="u-leg-u">Uploaded</span></li>
       <li><span class="sw running"></span>Uploading now</li>
-      <li><span class="sw waiting"></span>Waiting</li>
+      <li><span class="sw waiting"></span><span id="u-leg-w">Waiting</span></li>
     </ul>
-    <p>Each rectangle is one regional archive. Tap one for its size.</p>
+    <p id="u-foot">Each rectangle is one regional archive. Tap one for its size.</p>
   </section>
 
   <section id="order">
@@ -153,14 +152,14 @@
 
   <section id="about">
     <h2>What this is</h2>
-    <p>MapNG reads <a href="https://www.openstreetmap.org/">OpenStreetMap</a> to know where roads, buildings, rivers, forests and railways are. The public servers that hand out this data are often overloaded, so MapNG is making its own copy that it can serve by itself.</p>
-    <p>The build starts from the official planet file (<span id="src-date">a recent weekly snapshot</span>, about 90 GB), cuts the world into about 800 blocks, and turns each block into small map tiles. Every block is built twice and kept only if both results are identical. This copy keeps every tagged object in OpenStreetMap, not only the parts MapNG draws today, so new features will not need a rebuild.</p>
-    <p class="note"><b>Built is not yet live.</b> Built blocks are sitting on the build machine. They go live in MapNG after the build, together with an app update that reads them. Until then MapNG uses the smaller set outlined in blue on the map where it has one, and the public servers everywhere else.</p>
-    <p>The snapshot is a fixed point in time: edits made to OpenStreetMap after that date are not in it. Keeping the copy up to date with daily changes is planned for after the first full build.</p>
+    <p>MapNG reads <a href="https://www.openstreetmap.org/">OpenStreetMap</a> to know where roads, buildings, rivers, forests and railways are. The public servers that hand out this data are often overloaded, so MapNG has its own copy that it serves by itself.</p>
+    <p>A build starts from the official planet file (<span id="src-date">a recent weekly snapshot</span>, about 90 GB), cuts the world into about 800 blocks, and turns each block into small map tiles. Every block is checked before it is used: each tile must open, and its counts must stay close to the block's last build; a block that fails is built again and kept only when both builds agree. This copy keeps every tagged object in OpenStreetMap, not only the parts MapNG draws today, so new features will not need a rebuild.</p>
+    <p class="note"><b>Nothing goes missing during a refresh.</b> Each region's archive is replaced only once its new version is built, checked and uploaded. Until then MapNG keeps using the region's current data, so the map stays complete the whole time.</p>
+    <p>The refresh runs overnight. The first one rebuilds the whole planet over a few nights; after that, the planet file is brought up to date with OpenStreetMap's daily changes and regions are rebuilt in turn: busy regions every week, quiet ones every month. Edits made to OpenStreetMap after a region's snapshot date appear at its next rebuild.</p>
   </section>
 
   <footer>
-    <p>Map data and map tiles © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, available under the Open Database License. This page refreshes itself every minute; the build reports every five minutes.</p>
+    <p>Map data and map tiles © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, available under the Open Database License. This page refreshes itself every minute; the refresh reports every five minutes while it runs.</p>
     <p><a href="/">Back to MapNG</a></p>
   </footer>
 </main>
@@ -184,11 +183,31 @@
     attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom: 19,
   }).addTo(map);
   const blockLayer = L.layerGroup().addTo(map);
-  const liveLayer = L.layerGroup().addTo(map);
+
+  // each region's data in use (the planet manifest: one archive per zoom-3 region, with its snapshot date)
+  let liveSnap = {};
+  const loadLiveSnapshots = async () => {
+    try {
+      const r = await fetch('/api/osm-tiles/manifest-all');
+      if (!r.ok) return;
+      const m = await r.json();
+      liveSnap = {};
+      for (const a of m.archives || []) {
+        const g = /^planet-(\d+-\d+-\d+)$/.exec(a.region || '');
+        if (g && a.snapshot) liveSnap[g[1]] = a.snapshot;
+      }
+      const dates = Object.values(liveSnap).sort();
+      if (dates.length) {
+        const [a, b] = [dayName(dates[0]), dayName(dates[dates.length - 1])];
+        set('lede-live', a === b ? `The data in use is the snapshot of ${a}. ` : `The data in use ranges from the snapshot of ${a} to ${b}, region by region. `);
+      }
+    } catch { /* the dates are an extra; the page works without them */ }
+  };
+  const dayName = (iso) => new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
   // the upload's own map (made when the first upload report arrives)
   let uploadMap = null; let uploadLayer = null;
-  const drawUpload = (up) => {
+  const drawUpload = (up, refresh) => {
     const section = document.getElementById('upload-section');
     if (!up || !up.groups || !up.groups.length) { section.hidden = true; return; }
     section.hidden = false;
@@ -206,14 +225,28 @@
       r: { color: css('--running'), weight: 2, opacity: 1, fillOpacity: 0.6, className: 'blk-running' },
       u: { color: css('--live'), weight: 1, opacity: 0.9, fillOpacity: 0.42 },
     };
-    const names = { w: 'Waiting', r: 'Uploading now', u: 'Uploaded' };
+    const target = refresh && refresh.snapshot ? dayName(refresh.snapshot) : '';
+    const names = refresh
+      ? { w: 'Earlier snapshot, still in use', r: 'Uploading now', u: target ? `On the snapshot of ${target}` : 'Refreshed' }
+      : { w: 'Waiting', r: 'Uploading now', u: 'Uploaded' };
+    if (refresh) {
+      set('u-text', `MapNG reads one archive per region. Each is replaced when its refreshed version is uploaded${target ? ` (the snapshot of ${target})` : ''}; until then the region's earlier data stays in use.`);
+      set('u-pct-k', 'of the data on the new snapshot');
+      set('u-groups-k', 'regions on the new snapshot');
+      set('u-size-k', 'uploaded in this refresh');
+      set('u-leg-u', names.u);
+      set('u-leg-w', names.w);
+      set('u-foot', 'Each rectangle is one regional archive. Tap one for the snapshot it is on.');
+    }
     const order = { w: 0, u: 1, r: 2 };
     for (const [x, y, state, mb] of [...up.groups].filter((g) => style[g[2]]).sort((a, b) => order[a[2]] - order[b[2]])) {
       const rect = L.rectangle(tileBounds(3, x, y), style[state]);
       const tip = document.createElement('div');
       const title = document.createElement('b');
       title.textContent = names[state];
-      tip.append(title, document.createElement('br'), `Archive 3/${x}/${y}, ${gb(mb)}`);
+      const snap = liveSnap[`3-${x}-${y}`];
+      tip.append(title, document.createElement('br'), `Archive 3/${x}/${y}${mb > 0 ? `, ${gb(mb)}` : ''}`);
+      if (snap) tip.append(document.createElement('br'), `In use now: the snapshot of ${dayName(snap)}`);
       rect.bindPopup(tip);
       rect.addTo(uploadLayer);
     }
@@ -286,22 +319,6 @@
     });
   };
 
-  const drawLive = async () => {
-    try {
-      const r = await fetch('/api/osm-tiles/manifest');
-      if (!r.ok) return;
-      const m = await r.json();
-      liveLayer.clearLayers();
-      for (const a of m.archives || []) {
-        for (const ring of a.coverage || []) {
-          L.polygon(ring.map(([lon, lat]) => [lat, lon]), {
-            color: css('--live'), weight: 2, dashArray: '6 5', fill: false, interactive: false,
-          }).addTo(liveLayer);
-        }
-      }
-    } catch { /* the outline is an extra; the page works without it */ }
-  };
-
   const ago = (iso) => {
     const min = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
     if (min < 1) return { min, text: 'just now' };
@@ -331,7 +348,9 @@
       const real = doc.blocks.filter((b) => b[3] !== 'e');
       const built = real.filter((b) => b[3] === 'b').length;
       const running = real.filter((b) => b[3] === 'r').length;
+      const rf = doc.kind === 'refresh' ? (doc.refresh || {}) : null;
       const done = doc.phase === 'done';
+      if (rf) set('s-pct-k', 'of the planet rebuilt in this refresh');
       const pct = done ? 100 : Math.min(99.9, doc.done_mb / Math.max(1, doc.total_mb) * 100);
       set('s-pct', `${pct.toFixed(pct < 10 ? 1 : 0)}%`);
       set('s-blocks', `${fmt(built)} / ${fmt(real.length)}`);
@@ -346,25 +365,41 @@
       document.getElementById('overall-bar').style.width = `${pct}%`;
       document.getElementById('overall').setAttribute('aria-valuenow', String(Math.round(pct)));
       const when = ago(doc.updated);
-      const stale = when.min > 30 && !done;
-      status.className = stale ? 'status stale' : 'status';
-      status.textContent = stale
-        ? `The build last reported ${when.text}. It may be paused or restarting.`
-        : `${gb(doc.done_mb)} of ${gb(doc.total_mb)} of source data built. Last report: ${when.text}.`;
+      if (rf) {
+        const stale = rf.running && when.min > 30;
+        const target = rf.snapshot ? ` to the snapshot of ${dayName(rf.snapshot)}` : '';
+        const what = {
+          cutting: `Refreshing${target}: cutting the planet into blocks.`,
+          building: `Refreshing${target}: ${gb(doc.done_mb)} of ${gb(doc.total_mb)} of source data rebuilt.`,
+          uploading: `Refreshing${target}: every block is rebuilt; uploading the regions.`,
+          updating: 'Kept current: regions are rebuilt in turn from OpenStreetMap\'s daily changes.',
+        }[rf.stage] || 'Refreshing.';
+        status.className = stale ? 'status stale' : 'status';
+        status.textContent = stale
+          ? `The refresh last reported ${when.text}. It may be paused or restarting.`
+          : `${what} ${rf.running ? 'Running now' : 'Paused for the day; it continues overnight'}. Last report: ${when.text}.`;
+        if (!rf.running && !done && doc.phase !== 'cutting') { set('s-left', '–'); set('s-left-k', 'paused for the day'); }
+      } else {
+        const stale = when.min > 30 && !done;
+        status.className = stale ? 'status stale' : 'status';
+        status.textContent = stale
+          ? `The build last reported ${when.text}. It may be paused or restarting.`
+          : `${gb(doc.done_mb)} of ${gb(doc.total_mb)} of source data built. Last report: ${when.text}.`;
+      }
       const date = sourceDate(doc.source);
       if (date) set('src-date', `the snapshot of ${date}`);
       drawBlocks(doc);
       drawRegions(doc);
-      drawUpload(doc.upload);
+      drawUpload(doc.upload, rf);
     } catch {
       status.className = 'status stale';
       status.textContent = 'Could not load the progress right now. This page will try again in a minute.';
     }
   };
 
-  refresh();
-  drawLive();
+  loadLiveSnapshots().then(refresh);
   setInterval(refresh, 60000);
+  setInterval(loadLiveSnapshots, 300000);
 })();
 </script>
 </body>

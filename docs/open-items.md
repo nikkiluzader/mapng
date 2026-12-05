@@ -81,6 +81,9 @@ is where each item's full text, numbers and file names now live.
   - 2026-12-05: the first real night stopped 1 s in (bare `node` not on Task Scheduler's PATH, in the weekly
     handoff refresh, which the dry run skips). Fixed in 4e8f82ee, worktree moved to it; the seed split starts on
     the night of 2026-12-05/06, so every later step is a night late.
+  - Public page mapng.com/planet.html: the nightly job now writes osm/planet-progress.json every 5 min (stage,
+    blocks, regions on the new snapshot); the page reads each region's live date from the planet manifest. Needs
+    main for the new page; until then the frozen 2026-11-12 file stays so the old page isn't confused.
   - Checks owed: the first nights' log (~/osm-planet/live/nightly.log); disk at the first rotation night (planet
     update writes a second 96 GB copy: about 65 GB left on C: at that moment); compare a rebuilt group with live OSM
     (scripts/planet/compareTiles.mjs) before trusting the rotation.

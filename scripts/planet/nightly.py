@@ -36,6 +36,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -52,6 +53,9 @@ REPLICATION = "https://planet.openstreetmap.org/replication/day/"
 ARCHIVES = os.environ.get("PLANET_R2_ARCHIVES", "osm-all")
 MANIFEST_KEY = f"{ARCHIVES}/manifest.json"
 STATUS_KEY = os.environ.get("PLANET_R2_STATUS", "ops/planet/status.json")
+# the public page mapng.com/planet.html reads this one (served at /api/osm-tiles/progress, worker/index.js)
+PROGRESS_KEY = os.environ.get("PLANET_R2_PROGRESS", "osm/planet-progress.json")
+PROGRESS_EVERY_S = 300
 GZ = P.START_ZOOM
 RETIRE_AFTER_DAYS = 3
 UPLOAD_MB_S = 4.5                   # the developer's upload: about 40 Mbit/s
@@ -179,6 +183,98 @@ def due_groups(st):
             out.append((overdue, g, keys))
     out.sort(key=lambda t: (-t[0], t[1]))
     return out
+
+
+# ── public progress ────────────────────────────────────────────────────────
+
+def refresh_stage(st):
+    """Where the refresh stands, in the public page's words, from the state alone (so a reporter run beside an
+    older job gets the same answer): cutting, building, uploading (first refresh) or updating (the rotation)."""
+    bl = st.get("blocks", {})
+    if not bl or any(b["state"] == "extracted" for b in bl.values()):
+        return "cutting"
+    if st.get("nightly", {}).get("seeded"):
+        return "updating"
+    return "building" if any(b["state"] == "ready" for b in bl.values()) else "uploading"
+
+
+def job_running():
+    """True while a night run holds the lock (this process's own included: flock locks belong to each open file)."""
+    with open(os.path.join(LIVE, "nightly.lock"), "a") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return True
+        fcntl.flock(f, fcntl.LOCK_UN)
+        return False
+
+
+def public_progress():
+    """The public progress document: planet.py's block map (progress_doc) plus the refresh's own fields. Counts,
+    states and dates only: nothing about this PC (no paths, no names, no disk)."""
+    doc = P.progress_doc(WD)
+    st = P.load_state(WD)
+    ng = st.get("nightly", {})
+    target = (ng.get("data_ts") or "")[:10]
+    uploading = None
+    sp = os.path.join(LIVE, "status.json")
+    if os.path.exists(sp):
+        try:
+            uploading = json.load(open(sp)).get("uploading")
+        except ValueError:
+            pass
+    running = job_running()
+    groups, total, sent = [], 0.0, 0.0
+    for g, keys in sorted(groups_of(st).items()):
+        info = ng.get("groups", {}).get(g, {})
+        mb = sum(st["blocks"][k].get("out_mb", 0) for k in keys)
+        state = "u" if info.get("published") and target and info.get("snapshot") == target else "w"
+        if state == "w" and running and g == uploading:
+            state = "r"
+        total += mb
+        sent += mb if state == "u" else 0
+        _, x, y = (int(v) for v in g.split("-"))
+        groups.append([x, y, state, round(mb)])
+    doc["kind"] = "refresh"
+    doc["refresh"] = {"stage": refresh_stage(st), "running": running, "snapshot": target}
+    doc["upload"] = {"total_mb": round(total), "done_mb": round(sent), "groups": groups}
+    return doc
+
+
+def push_progress():
+    """Write the public progress document and upload it. Never stops the job."""
+    try:
+        doc = public_progress()
+        out = os.path.join(LIVE, "planet-progress.json")
+        json.dump(doc, open(out + ".tmp", "w"), separators=(",", ":"))
+        os.replace(out + ".tmp", out)
+        r2("copyto", out, f"r2:mapng-osm/{PROGRESS_KEY}")
+        return doc
+    except Exception as e:          # (state file mid-write, a network blip: the next round tries again)
+        log("progress upload failed:", str(e)[-200:])
+        return None
+
+
+def start_progress_reporter():
+    def loop():
+        while True:
+            push_progress()
+            time.sleep(PROGRESS_EVERY_S)
+    threading.Thread(target=loop, daemon=True, name="progress").start()
+
+
+def report_progress_beside():
+    """--report-progress: report for a night run started from older code, every five minutes until it ends."""
+    log("reporting public progress beside the running night job")
+    while True:
+        doc = push_progress()
+        if not job_running():
+            log("night job has ended: last progress report sent")
+            return
+        if doc:
+            log(f"progress: {doc['refresh']['stage']}, {doc['done_mb']}/{doc['total_mb']} MB built, "
+                f"{sum(1 for g in doc['upload']['groups'] if g[2] == 'u')} groups uploaded")
+        time.sleep(PROGRESS_EVERY_S)
 
 
 # ── building ───────────────────────────────────────────────────────────────
@@ -414,6 +510,8 @@ def night(args):
     log(f"night run: until {deadline:%Y-%m-%d %H:%M}, {args.jobs} jobs, planet {os.path.basename(plan)}, {P.free_gb():.0f} GB free")
     P.start_cache_trimmer(plan, os.path.join(WD, "blocks"), os.path.join(WD, "tmp"))
     refresh_handoff(st, args.dry_run)
+    if not args.dry_run:
+        start_progress_reporter()
 
     # 1. seed-split
     if not st["blocks"]:
@@ -465,6 +563,8 @@ def night(args):
                 STATUS["last_run"]["stopped_for_morning"] = True
                 break
             try:
+                STATUS["uploading"] = g
+                write_status()
                 key = publish_group(st, g, args.dry_run, side)
                 if key:
                     STATUS["last_run"]["uploaded"].append(g)
@@ -525,6 +625,7 @@ def night(args):
         if failed:
             STATUS["last_run"]["errors"].append(f"group {g}: {len(failed)} blocks failed ({', '.join(failed[:5])}); its archive stays as it was")
             continue
+        STATUS["uploading"] = g
         write_status(f"group {g}: upload")
         try:
             if publish_group(st, g, args.dry_run):
@@ -542,6 +643,7 @@ def finish(st, phase):
     pub = [i.get("snapshot") for i in st["nightly"].get("groups", {}).values() if i.get("published")]
     STATUS["oldest_block"] = min(pub) if pub else "not published yet"
     STATUS["last_run"]["finished"] = now_iso()
+    STATUS.pop("uploading", None)
     log(f"night run ends ({phase}); {P.free_gb():.0f} GB free")
     write_status("done" if phase == "done" else f"{phase} (continues tomorrow)" if STATUS["last_run"].get("stopped_for_morning") else phase)
 
@@ -552,8 +654,13 @@ def main():
     ap.add_argument("--jobs", type=int, default=7)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--force-group", help="rebuild these groups tonight whether due or not (tests)")
+    ap.add_argument("--report-progress", action="store_true",
+                    help="only report public progress for a night run already going (started from older code)")
     args = ap.parse_args()
     os.makedirs(LIVE, exist_ok=True)
+    if args.report_progress:
+        report_progress_beside()
+        return
     lock = open(os.path.join(LIVE, "nightly.lock"), "w")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -568,6 +675,10 @@ def main():
         STATUS["last_run"]["finished"] = now_iso()
         write_status("stopped with an error")
         raise
+    finally:
+        if not args.dry_run:            # (the lock let go first, so the page shows the night as over)
+            fcntl.flock(lock, fcntl.LOCK_UN)
+            push_progress()
 
 
 if __name__ == "__main__":
