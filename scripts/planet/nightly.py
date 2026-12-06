@@ -225,7 +225,7 @@ def uploading_from_log():
         if m:
             current = m.group(1)
         elif current and (f"group {current} live" in line or f"group {current} failed" in line
-                          or " night run " in line or "STOPPED" in line):
+                          or " night run: " in line or " night run ends" in line or "STOPPED" in line):
             current = None
     return current
 
