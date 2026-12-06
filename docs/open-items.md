@@ -79,11 +79,13 @@ is where each item's full text, numbers and file names now live.
   uploads until every block is built), then all 63 groups uploaded (~9 h at 40 Mbit/s), then the rotation.
   Morning email 13:00 UTC (mapng-planet-ops); status in R2 ops/planet/status.json and the admin dashboard card.
   - 2026-12-05: the first real night stopped 1 s in (bare `node` not on Task Scheduler's PATH, in the weekly
-    handoff refresh, which the dry run skips). Fixed in 4e8f82ee, worktree moved to it; the seed split starts on
-    the night of 2026-12-05/06, so every later step is a night late.
+    handoff refresh, which the dry run skips). Fixed in 4e8f82ee and run by hand from 08:07 instead: seed split,
+    all 831 blocks built (0 failed) by 18:36, then all 63 groups uploaded 18:36-04:13 on 2026-12-06 (Europe 40 GB
+    took 2 h 20 min). Every group is now live on the 2026-11-30 snapshot. The 01:00 scheduled run found the lock
+    and left it be, as it should. Next: the nightly rotation from 2026-12-06/07.
   - Public page mapng.com/planet.html: the nightly job now writes osm/planet-progress.json every 5 min (stage,
-    blocks, regions on the new snapshot); the page reads each region's live date from the planet manifest. Needs
-    main for the new page; until then the frozen 2026-11-12 file stays so the old page isn't confused.
+    blocks, regions on the new snapshot); the page reads each region's live date from the planet manifest. On
+    main (c8d3ceb9, 81c2e9cd); a run started from older code gets `nightly.py --report-progress` beside it.
   - Checks owed: the first nights' log (~/osm-planet/live/nightly.log); disk at the first rotation night (planet
     update writes a second 96 GB copy: about 65 GB left on C: at that moment); compare a rebuilt group with live OSM
     (scripts/planet/compareTiles.mjs) before trusting the rotation.
