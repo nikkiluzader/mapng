@@ -33,6 +33,7 @@ import fcntl
 import gzip
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -209,6 +210,26 @@ def job_running():
         return False
 
 
+def uploading_from_log():
+    """The group being uploaded, from the log's last "uploading planet-<g>-..." line with no "group <g> live" after
+    it (a job started from code older than the status file's "uploading" field)."""
+    lp = os.path.join(LIVE, "nightly.log")
+    if not os.path.exists(lp):
+        return None
+    with open(lp, "rb") as f:
+        f.seek(max(0, os.path.getsize(lp) - 200_000))
+        tail = f.read().decode("utf-8", "replace").splitlines()
+    current = None
+    for line in tail:
+        m = re.search(r" uploading planet-(\d+-\d+-\d+)-", line)
+        if m:
+            current = m.group(1)
+        elif current and (f"group {current} live" in line or f"group {current} failed" in line
+                          or " night run " in line or "STOPPED" in line):
+            current = None
+    return current
+
+
 def public_progress():
     """The public progress document: planet.py's block map (progress_doc) plus the refresh's own fields. Counts,
     states and dates only: nothing about this PC (no paths, no names, no disk)."""
@@ -223,6 +244,8 @@ def public_progress():
             uploading = json.load(open(sp)).get("uploading")
         except ValueError:
             pass
+    if not uploading:
+        uploading = uploading_from_log()
     running = job_running()
     groups, total, sent = [], 0.0, 0.0
     for g, keys in sorted(groups_of(st).items()):
