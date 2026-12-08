@@ -128,7 +128,7 @@ export async function exportChunked({ JSZip, footprint, W, H, center, mpp, level
         ...options, levelName: chunkLevel, previewTitle: options.levelName || levelName,
         ...(terrain ? { groundAsModels: false, levelTerrainChunk: true } : { groundAsModels: true, groundShape: { size: c.size, runs: c.runs } }),
         chunkCore: [c.core[0] - c.x0, c.core[1] - c.y0, c.core[2] - c.x0, c.core[3] - c.y0],
-        seamBlend, seamRoads, keepFinalHeights: true,
+        seamBlend, seamRoads, keepFinalHeights: true, levelCenter: center, chunkOffsetM: off,
       }));
     }
     // (the merge sets every chunk at its own height from this: without it a chunk would sit hundreds of metres off)

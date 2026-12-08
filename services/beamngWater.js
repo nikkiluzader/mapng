@@ -244,6 +244,19 @@ function hasRoom(poly, r) {
   }
   return false;
 }
+/**
+ * One water outline's own key for a plan made beforehand: its OSM id with where it starts and how many points it
+ * has. The id alone is not one outline's: a multipolygon's outer rings all carry their relation's. Chicago's South
+ * Branch, a ribbon, shares rel 13462125 with a 5-point ring that is standing water; by the id alone the whole branch
+ * took that ring's level in every chunk, was drawn as water tiles with no bed dug, and stood 0.5 m and more over the
+ * one-grid export's for 2.7 km. The map's features reach every chunk whole, so the key is the same in all of them.
+ * Null for an outline with no id.
+ */
+export function waterOutlineKey(f) {
+  const g = f?.geometry;
+  if (f?.id == null || !Array.isArray(g) || !g.length) return null;
+  return `${f.id}@${Number(g[0].lat).toFixed(7)},${Number(g[0].lng).toFixed(7)}/${g.length}`;
+}
 /** A riverbank outline drawn as area water: tidal or wide, and flat (see WIDE_RIVER_M). */
 function isRiverArea(tags, poly, heightAt) {
   const g = groundInside(poly, heightAt);
@@ -696,7 +709,7 @@ export function planLakes({ features = [], toWorld, heightAt, seaZ = null, minCe
       const area = Math.abs(poly.outer.reduce((a, p, i) => { const q = poly.outer[(i + 1) % poly.outer.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
       if (river) stats.riverAreas++;
       stats.levelsPlanned = (stats.levelsPlanned || 0) + 1;
-      lakes.push({ poly, level: planned, tags: t, river, area, id: f.id ?? null, planned: true });
+      lakes.push({ poly, level: planned, tags: t, river, area, id: f.id ?? null, key: waterOutlineKey(f), planned: true });
       continue;
     }
     if (!river && !isLakeWater(t)) continue;
@@ -746,7 +759,7 @@ export function planLakes({ features = [], toWorld, heightAt, seaZ = null, minCe
     // tidal water: 1,978 blocks under it)
     if (Number.isFinite(seaZ) && level <= seaZ + 0.02) { stats.underSea = (stats.underSea || 0) + 1; continue; }
     const area = Math.abs(poly.outer.reduce((a, p, i) => { const q = poly.outer[(i + 1) % poly.outer.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
-    lakes.push({ poly, level, tags: t, river, area, id: f.id ?? null });
+    lakes.push({ poly, level, tags: t, river, area, id: f.id ?? null, key: waterOutlineKey(f) });
   }
   // Water bodies that meet (the Allegheny, the Monongahela and the Ohio's
   // Emsworth Pool at Pittsburgh's Point: three outlines, one pool) stand at

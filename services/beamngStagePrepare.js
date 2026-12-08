@@ -336,10 +336,12 @@ export async function exportTerrainFrame(ex) {
   if (includeRoads && includeBridges && options.lidarDecks !== false && (options.structureSolver ?? 'v2') === 'v2') {
     beginStep('lidar', 'Reading measured bridge heights (US lidar survey)…');
     try {
-      lidar = await prefetchLidarDecks(exportTerrainData, squareSize, options, (k, n) => report(`Reading measured bridge heights (US lidar survey): node ${k + 1} of ${n}…`, n ? k / n : 0));
+      // (a chunk: the survey read once for the whole level, in this chunk's metres)
+      lidar = typeof options.levelLidarFor === 'function' ? options.levelLidarFor(options.chunkOffsetM) : await prefetchLidarDecks(exportTerrainData, squareSize, options, (k, n) => report(`Reading measured bridge heights (US lidar survey): node ${k + 1} of ${n}…`, n ? k / n : 0));
     } catch (err) {
       lidar = { skipped: `the survey could not be read (${err?.message || err})` };
     }
+    if (lidar?.fromLevel) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: measured bridge heights from the survey read once for the whole level (moved by ${(-(Number(options.chunkOffsetM?.x) || 0)).toFixed(0)}, ${(-(Number(options.chunkOffsetM?.y) || 0)).toFixed(0)} m into this chunk's metres).`);
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Lidar decks: ${lidar.skipped ? `skipped: ${lidar.skipped}` : `${lidar.dataset}, ${lidar.nodes} nodes, ${(lidar.bytes / 1e6).toFixed(1)} MB, ${lidar.points} points; datum ${lidar.datum.scale === 1 ? 'm' : 'ft'} ${lidar.datum.offset >= 0 ? '+' : ''}${lidar.datum.offset.toFixed(2)} m (spread ${lidar.datum.spread.toFixed(2)} m)`}`);
   }
   if (includeRoads) {
@@ -391,7 +393,7 @@ export async function exportRoads(ex) {
     return yield_();
   };
   const decalRoads = includeRoads
-    ? await generateDecalRoadsYielding(exportTerrainData, squareSize, yield_, { onStatus: roadPart, raisedFootways: includeSidewalks, sidewalkStrips, junctionMouths: options.junctionMouths, roadsFollowSurvey: options.roadsFollowSurvey !== false, structureSolver: options.structureSolver, includeBridges, includeTunnels, includeDams: includeBuildings && options.includeDams !== false, includeRailways: options.includeRailways !== false, shaping: shapingOptions, lidar: lidar?.grid ? lidar : null, rawAt: rawAtWorld, keepSeamRoads: keepFinalHeights, seam: seamRoads && seamWeightAt ? { lookup: seamRoads, weightAt: seamWeightAt } : null, levelTunnels })
+    ? await generateDecalRoadsYielding(exportTerrainData, squareSize, yield_, { onStatus: roadPart, levelRoadNodeSpacingM: options.levelRoadNodeSpacingM, raisedFootways: includeSidewalks, sidewalkStrips, junctionMouths: options.junctionMouths, roadsFollowSurvey: options.roadsFollowSurvey !== false, structureSolver: options.structureSolver, includeBridges, includeTunnels, includeDams: includeBuildings && options.includeDams !== false, includeRailways: options.includeRailways !== false, shaping: shapingOptions, lidar: lidar?.grid ? lidar : null, rawAt: rawAtWorld, keepSeamRoads: keepFinalHeights, seam: seamRoads && seamWeightAt ? { lookup: seamRoads, weightAt: seamWeightAt } : null, levelTunnels })
     : [];
   Object.assign(ex, { roadPart, decalRoads });
 }

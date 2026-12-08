@@ -104,6 +104,22 @@ export function exportDataInputs(terrainData, options = {}) {
 }
 
 /**
+ * A level's survey as one of its chunks reads it: the same points, in the chunk's own metres (level metres = chunk
+ * metres + offsetM). The survey is read once for the whole level (services/exportBeamNGLevel.js): a chunk asking for
+ * its own part asked for other pieces of it than Generate had downloaded, the export downloads nothing, and every
+ * chunk went without ("Lidar decks: skipped" four times for one 4096 map whose one-grid export read 400 nodes):
+ * its bridges were then guessed, a viaduct the survey holds at 15 to 20 m dipping to the street between its ramps.
+ */
+export function surveyForChunk(survey, offsetM) {
+  if (!survey || survey.skipped || !survey.grid) return survey || null;
+  const dx = Number(offsetM?.x) || 0; const dy = Number(offsetM?.y) || 0;
+  const g = survey.grid;
+  const near = (x, y, r, fn) => g.near(x + dx, y + dy, r, (px, py, pz, c) => fn(px - dx, py - dy, pz, c));
+  // (result: each chunk's own pins, not shared)
+  return { ...survey, grid: { count: g.count, cell: g.cell, grid: g.grid, near }, result: undefined, fromLevel: true };
+}
+
+/**
  * Measured bridge heights (US lidar, lidarDecks.js): the survey along the
  * export's bridge ways, read before the roads are laid out (the solver takes
  * it as pins). Returns prepareSurvey's lookups or { skipped }.

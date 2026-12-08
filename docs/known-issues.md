@@ -8,6 +8,20 @@ Last updated: 2026-12-08.
 
 ---
 
+
+## A chunked map's bridges dip to the street between their ramps (measured bridge heights skipped in every chunk)
+
+- **Seen:** a map over 2048 px (built in chunks): a long viaduct rises, drops to ground level mid-span and rises
+  again, where the one-grid export holds it level (Chicago, Lake Shore Drive: 15 to 20 m in one grid, 7 m at y 800
+  in the chunked level). The export log has "Lidar decks: skipped: the survey could not be read (fetch refused: the
+  export downloads nothing, and this is not in the download cache ...)" once per chunk.
+- **Cause:** each chunk read the US lidar survey for its own bridges, which asks for other pieces of the survey than
+  the data step downloaded for the whole map; the export never downloads, so every chunk went without.
+- **Fix (2026-12-08):** the survey is read once for the level (services/exportBeamNGLevel.js) and each chunk reads
+  its part in its own metres (services/beamngLidarDecks.js surveyForChunk). Check any new per-export download the
+  same way: a chunk must not ask for anything the whole map's data step did not.
+- **How to check:** scratch/chunkab/heights.py and sect.py on a one-grid zip and a chunked zip of the same place.
+
 ## A flat grey or dark sheet over a big level after loading another big level (mesh buffers full)
 
 **Looks like:** a large part of the level shows a flat grey or dark sheet at about ground height, with no ground

@@ -17,6 +17,16 @@ const LEVEL_WIDE = new Set(['TerrainBlock', 'LevelInfo', 'ScatterSky', 'TimeOfDa
 const LINES = new Set(['DecalRoad', 'River', 'MeshRoad']);
 // (single objects of other classes: the MapNG flag at the spawn)
 const LEVEL_WIDE_NAMES = new Set(['mapng_flag_marker']);
+// (level-wide objects that stand at a place in the level: moved with their chunk. The others (sky, clouds, the water
+// plane, grass) keep the place the one-grid export gives them: moved with the first chunk they stood a chunk off it)
+const PLACED_LEVEL_WIDE = new Set(['TerrainBlock', 'SpawnSphere', 'CameraBookmark']);
+// Files every chunk writes the same: kept once at the level's root, not once per chunk. The reflection cubemap alone
+// was 30 MB a chunk (a 4096 map's zip 581 MB against one grid's 461; a 16384 map's 64 copies would be 2 GB).
+const SHARED_DIRS = ['art/cubemaps/', 'map_assets/custom_assets/mapng_flag/'];
+// (the map data bundled for bug reports: every chunk's is the whole map's; the first one's kept, at the root)
+const FIRST_ONLY_DIRS = ['mapng_source/'];
+const DEFAULT_SPAWN = 'spawn_default';
+const AUTO_SPAWN_LABEL = 'Default Spawnpoint';   // (services/spawnPoints.js: the automatic spawn's entry)
 // (level files every chunk has a part of: joined here, see mergeLevelData)
 const JOINED = new Set(['city.sites.json', 'signals.json', 'mapng_probes.json']);
 const SITES_MAX_SPOTS = 3000;   // (BeamNG's Sites loader is n² log n: as exportBeamNGLevel.js SITES_MAX_PARKING_SPOTS)
@@ -207,6 +217,7 @@ function capSpots(spots, max = SITES_MAX_SPOTS) {
 
 /** Text with the chunk's level paths rewritten: its own assets to chunks/<key>/, the game's bundled models to the root. */
 export function rewritePaths(text, fromLevel, toLevel, key) {
+  for (const [i, d] of SHARED_DIRS.entries()) text = text.split(`levels/${fromLevel}/${d}`).join(`levels/${toLevel}/__SHARED${i}__/`);
   return text
     .split(`levels/${fromLevel}/map_assets/official_assets/`).join(`levels/${toLevel}/__OFFICIAL__/`)
     // (the texture pack's files: the same in every chunk, kept once at the root)
@@ -217,7 +228,8 @@ export function rewritePaths(text, fromLevel, toLevel, key) {
     .split(`levels/${toLevel}/__OFFICIAL__/../art/terrains/terrain.`).join(`levels/${toLevel}/art/terrains/terrain.`)
     .split(`levels/${toLevel}/__OFFICIAL__/`).join(`levels/${toLevel}/map_assets/official_assets/`)
     .split(`levels/${toLevel}/__PACKTEX__/`).join(`levels/${toLevel}/${PACK_LEVEL_DIR}/`)
-    .split('mapng_ground_').join(`mapng_ground_c${key}_`);
+    .split('mapng_ground_').join(`mapng_ground_c${key}_`)
+    .replace(/__SHARED(\d+)__\//g, (m, i) => SHARED_DIRS[Number(i)]);
 }
 
 /** One object line moved by (dx, dy, dz) and renamed for the chunk. */
@@ -256,6 +268,13 @@ export function createChunkMerger(sink, levelName, { log = () => {}, bounds = nu
   // that is not at the level's root, so in the game's map the roads stood far off any picture (user, road mode,
   // 2026-11-24). Every chunk's tile is kept, its picture under chunks/<key>/, its corner moved with the chunk)
   let info = null; const minimap = [];
+  // Where the car starts is the level's, not the first chunk's: every chunk offers its spawn (the sphere, the camera
+  // bookmark over it, the flag beside it) with how good it is for the level (info.json mapngSpawnScore: the distance
+  // from the level's centre and the road's class, services/beamngSpawn.js), and finish() keeps the best. The first
+  // chunk's stood at that chunk's middle, a kilometre off the centre of a 4096 map. The user's own points come from
+  // the chunks that hold them.
+  const spawns = [];   // { key, score, entries, parts: [{ path, o }], userDefault }
+  let overview = null; // the first chunk's map_overview bookmark, set over the whole level in finish()
   async function add(c) {
     if (!Number.isFinite(Number(c.minHeight))) throw new Error(`chunk ${c.key} has no lowest height: it cannot be set at its height in the level`);
     if (ref === null) ref = Number(c.minHeight);
@@ -269,7 +288,8 @@ export function createChunkMerger(sink, levelName, { log = () => {}, bounds = nu
       const s = lt.stats;
       log(`chunk ${c.key}: its core (${c.core.join(', ')}) written into the level's terrain; ${s.holes - before.holes} hole pixel(s) added${lt.materialNames.length > before.mats ? `, ${lt.materialNames.length - before.mats} new material(s)` : ''}${lt.base !== before.base || lt.maxHeight !== before.max ? `; the terrain's range widened to ${lt.base} m + ${lt.maxHeight} m for it` : ''}`);
     }
-    let objects = 0; let assets = 0;
+    let objects = 0; let assets = 0; let sharedSkipped = 0;
+    const spawn = { key: c.key, score: Infinity, entries: [], parts: [], userDefault: false }; spawns.push(spawn);
     for (const name of Object.keys(c.zip.files)) {
       const f = c.zip.files[name]; if (f.dir || !name.startsWith(from)) continue;
       const rel = name.slice(from.length);
@@ -277,7 +297,15 @@ export function createChunkMerger(sink, levelName, { log = () => {}, bounds = nu
       const isForest = /^forest\/.*\.forest4\.json$/.test(rel);
       if (isItems || isForest) {
         const text = rewritePaths(await f.async('string'), c.levelName, levelName, c.key);
-        const lines = text.split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((o) => first || (!LEVEL_WIDE.has(o.class) && !LEVEL_WIDE_NAMES.has(o.name))
+        const path = `levels/${levelName}/${rel}`;
+        const lines = text.split('\n').filter(Boolean).map((l) => JSON.parse(l))
+          .filter((o) => {
+            // (the spawn's parts: set aside per chunk, the level's chosen in finish())
+            const part = o.class === 'SpawnSphere' || (o.class === 'CameraBookmark' && o.name === 'spawn_area') || o.name === 'mapng_flag_marker';
+            if (part) spawn.parts.push({ path, own: o.class === 'SpawnSphere' && o.name !== DEFAULT_SPAWN, o: { ...moveObject(o, dx, dy, dz, c.key), name: o.name } });
+            return !part;
+          })
+          .filter((o) => first || (!LEVEL_WIDE.has(o.class) && !LEVEL_WIDE_NAMES.has(o.name))
             // (one real terrain: grass grows on the level's terrain by its layers, so every chunk's kinds of it are kept,
             // each once: a first chunk all streets or water left the level without grass)
             || (terrain && o.class === 'GroundCover'))
@@ -289,16 +317,21 @@ export function createChunkMerger(sink, levelName, { log = () => {}, bounds = nu
             if (groundCoverNames.has(name)) o.name = `${name}_c${c.key}`; groundCoverNames.add(o.name);
             return true;
           })
-          .map((o) => (isForest ? { ...o, pos: [o.pos[0] + dx, o.pos[1] + dy, o.pos[2] + dz] } : moveObject(o, dx, dy, dz, c.key)))
+          .map((o) => (isForest ? { ...o, pos: [o.pos[0] + dx, o.pos[1] + dy, o.pos[2] + dz] }
+            : LEVEL_WIDE.has(o.class) && !PLACED_LEVEL_WIDE.has(o.class) ? moveObject(o, 0, 0, dz, c.key) : moveObject(o, dx, dy, dz, c.key)))
           // (the level's settings for the whole level, not the first chunk's: its view distance)
           .map((o) => (o.class === 'LevelInfo' && levelInfo ? { ...o, ...levelInfo } : o));
-        const path = `levels/${levelName}/${rel}`;
+        for (const o of lines) if (o.class === 'CameraBookmark' && o.name === 'map_overview') overview = { o, chunkSizeM: c.win && terrain ? c.win.size * terrain.squareSize : null };
         const list = gathered.get(path) || []; for (const o of lines) list.push(JSON.stringify(o)); gathered.set(path, list); objects += lines.length;
         continue;
       }
       if (rel === 'info.json') {
         const j = JSON.parse(await f.async('string'));
         if (first) info = j;
+        spawn.entries = Array.isArray(j.spawnPoints) ? j.spawnPoints : [];
+        spawn.score = Number.isFinite(Number(j.mapngSpawnScore)) ? Number(j.mapngSpawnScore) : Infinity;
+        const d = spawn.entries.find((e) => e?.objectname === DEFAULT_SPAWN);
+        spawn.userDefault = !!d && d.translationId !== AUTO_SPAWN_LABEL;
         if (terrain) continue;   // (one real terrain: one map tile, the level's base texture, in finish())
         for (const t of Array.isArray(j.minimap) ? j.minimap : []) {
           if (!t?.file || !Array.isArray(t.offset)) continue;
@@ -323,7 +356,7 @@ export function createChunkMerger(sink, levelName, { log = () => {}, bounds = nu
       // (materials, and the forest's item types: one object per file, every chunk's entries joined; the forest's types
       // once at the root, as each chunk declares the same ones and the game refuses a type declared twice)
       if ((rel.endsWith('materials.json') && rel !== 'art/terrains/main.materials.json') || rel === 'art/forest/managedItemData.json') {
-        const shared = rel.startsWith('map_assets/official_assets/') || rel === 'art/forest/managedItemData.json';
+        const shared = rel.startsWith('map_assets/official_assets/') || rel === 'art/forest/managedItemData.json' || SHARED_DIRS.some((d) => rel.startsWith(d));
         const path = shared ? `levels/${levelName}/${rel}` : `levels/${levelName}/chunks/${c.key}/${rel}`;
         const obj = JSON.parse(rewritePaths(await f.async('string'), c.levelName, levelName, c.key));
         materials.set(path, { ...(materials.get(path) || {}), ...obj }); continue;
@@ -331,6 +364,21 @@ export function createChunkMerger(sink, levelName, { log = () => {}, bounds = nu
       // the game's bundled models, and the texture pack's files (every chunk carries the sets it uses: the same
       // files, and a level of many chunks held a copy in each): once, at the level root
       if (rel.startsWith('map_assets/official_assets/') || rel.startsWith(`${PACK_LEVEL_DIR}/`)) {
+        const path = `levels/${levelName}/${rel}`;
+        if (!sink.has(path)) { await put(path, await f.async('uint8array')); assets++; }
+        continue;
+      }
+      if (SHARED_DIRS.some((d) => rel.startsWith(d))) {
+        const path = `levels/${levelName}/${rel}`;
+        if (!sink.has(path)) { await put(path, /\.(dae|json|lua|cs)$/.test(rel) ? rewritePaths(await f.async('string'), c.levelName, levelName, c.key) : await f.async('uint8array')); assets++; } else sharedSkipped++;
+        continue;
+      }
+      if (FIRST_ONLY_DIRS.some((d) => rel.startsWith(d))) {
+        if (first) { await put(`levels/${levelName}/${rel}`, await f.async('uint8array')); assets++; } else sharedSkipped++;
+        continue;
+      }
+      // (a spawn point's photo, services/spawnPreview.js: at the root, from the chunk that holds the point)
+      if (/^spawn_[^/]+\.jpg$/.test(rel)) {
         const path = `levels/${levelName}/${rel}`;
         if (!sink.has(path)) { await put(path, await f.async('uint8array')); assets++; }
         continue;
@@ -363,12 +411,47 @@ export function createChunkMerger(sink, levelName, { log = () => {}, bounds = nu
       else await put(path, await f.async('uint8array'));
       assets++;
     }
-    log(`chunk ${c.key}: moved by (${dx.toFixed(1)}, ${dy.toFixed(1)}, ${dz.toFixed(2)}) m; ${objects} object line(s), ${assets} asset file(s)`);
+    log(`chunk ${c.key}: moved by (${dx.toFixed(1)}, ${dy.toFixed(1)}, ${dz.toFixed(2)}) m; ${objects} object line(s), ${assets} asset file(s)${sharedSkipped ? `, ${sharedSkipped} file(s) the level already holds once at its root left out (cubemap, flag, bundled map data)` : ''}`);
     first = false; n++;
+  }
+  /** The level's spawn chosen from the chunks' offers and written with the user's points; info.json's spawnPoints. */
+  function placeSpawns() {
+    if (!spawns.length) return [];
+    const pushLine = (path, o) => { const list = gathered.get(path) || []; list.push(JSON.stringify(o)); gathered.set(path, list); };
+    // (the user's own default point where a chunk holds it; else the automatic spawn that is best for the level)
+    // (a level whose ground is models keeps the first chunk's automatic spawn: its small anchor terrain, the first
+    // chunk's too, is set under that spawn)
+    const best = spawns.find((s) => s.userDefault) || (terrain ? spawns.reduce((a, b) => (b.score < a.score ? b : a), spawns[0]) : spawns[0]);
+    const names = new Set(); const entries = []; let own = 0;
+    for (const s of [best, ...spawns.filter((x) => x !== best)]) {
+      for (const { path, o, own: userPoint } of s.parts) {
+        const forDefault = !userPoint;
+        if (forDefault ? s !== best : names.has(o.name)) continue;
+        if (!forDefault) { names.add(o.name); own++; }
+        pushLine(path, o);
+      }
+      for (const e of s.entries) {
+        if (!e?.objectname || (e.objectname === DEFAULT_SPAWN ? s !== best : entries.some((q) => q.objectname === e.objectname))) continue;
+        if (e.objectname === DEFAULT_SPAWN) entries.unshift(e); else entries.push(e);
+      }
+    }
+    const at = best.parts.find((q) => q.o.name === DEFAULT_SPAWN)?.o.position;
+    log(`spawn: the level's default is chunk ${best.key}'s${at ? ` at (${at.map((v) => v.toFixed(1)).join(', ')})` : ''}, ${best.userDefault ? 'the user\'s own default point' : Number.isFinite(best.score) ? `the best of ${spawns.length} chunk offer(s) (score ${best.score.toFixed(0)}: metres from the level's centre plus its road class's penalty; the others ${spawns.filter((s) => s !== best).map((s) => `${s.key} ${Number.isFinite(s.score) ? s.score.toFixed(0) : 'none'}`).join(', ') || 'none'})` : 'no chunk scored its spawn: the first chunk\'s kept'}; ${own} of the user's point(s) from the chunks that hold them`);
+    // (the overview bookmark over the whole level, as the one-grid export sets it over its square: 0.35 of the width
+    // south of the middle and as far over the highest ground)
+    if (overview && Array.isArray(sizeM)) {
+      const ws = Math.max(sizeM[0], sizeM[1]); const { o, chunkSizeM } = overview;
+      const moved = { ...o, position: [0, Math.round(-ws * 0.35 * 10) / 10, Math.round(((o.position?.[2] || 0) + (chunkSizeM ? (ws - chunkSizeM) * 0.35 : 0)) * 10) / 10] };
+      for (const [, lines] of gathered) { if (!Array.isArray(lines)) continue; const i = lines.findIndex((l) => l.includes('"map_overview"') && l.includes('"CameraBookmark"')); if (i >= 0) { lines[i] = JSON.stringify(moved); break; } }
+    }
+    return entries;
   }
   async function finish() {
     if (terrain) await finishTerrain();
+    const spawnEntries = placeSpawns();
     if (info) {
+      if (spawnEntries.length) info = { ...info, spawnPoints: spawnEntries };
+      if ('mapngSpawnScore' in info) { info = { ...info }; delete info.mapngSpawnScore; }
       const out = { ...info, ...(minimap.length ? { minimap } : {}), ...(Array.isArray(sizeM) ? { size: sizeM.map((v) => Math.round(v * 100) / 100) } : {}) };
       await put(`levels/${levelName}/info.json`, JSON.stringify(out, null, 2));
       log(`map view: ${minimap.length} picture tile(s), one per chunk, each at its own place${Array.isArray(sizeM) ? `; level size ${sizeM.map((v) => Math.round(v)).join(' x ')} m` : ''}`);

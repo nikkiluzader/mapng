@@ -10,7 +10,7 @@
 //
 // Memory: the beds' edits (services/pixelEdits.js), as the one-grid export's lake step holds them, and the river
 // nodes, kept until the last chunk is exported.
-import { carveLakeBeds, planLakes, planRivers, SURFACE_ABOVE_M, RIVER_KINDS } from './beamngWater.js';
+import { carveLakeBeds, planLakes, planRivers, waterOutlineKey, SURFACE_ABOVE_M, RIVER_KINDS } from './beamngWater.js';
 import { geoToWorldPoint } from './terrainLookup.js';
 import { getTerrainHeightAtWorldXY } from './beamngExportBase.js';
 
@@ -43,12 +43,13 @@ export function planLevelWater(td, { squareSize, seaLevelOffset = 0, shallow = f
       .map((f) => ({ line: f.geometry.map((p) => toWorld(p.lat, p.lng)), height: f.tags.height ?? null })),
     shallow,
   }) : { pixels: 0, lakes: [], get: () => undefined };
-  // (a lake's level by its outline's OSM id; outlines joined to one body share the lowest)
+  // (a lake's level by its outline's own key, services/beamngWater.js waterOutlineKey; outlines joined to one body
+  // share the lowest)
   const levels = new Map();
   let unkeyed = 0;
   for (const lk of plan.lakes) {
-    if (lk.id == null) { unkeyed++; continue; }
-    levels.set(String(lk.id), lk.level + minHeight);
+    if (lk.key == null) { unkeyed++; continue; }
+    levels.set(lk.key, lk.level + minHeight);
   }
   // (river nodes by cell: [x, y, absolute surface, kind], whole-map world metres)
   const riverCells = new Map(); let riverNodes = 0;
@@ -74,7 +75,7 @@ export function planLevelWater(td, { squareSize, seaLevelOffset = 0, shallow = f
      * A feature's planned level (absolute metres); null: judged here and no standing water; undefined: an outline
      * with no id, left to the chunk.
      */
-    levelOfFeature: (f) => (f?.id == null ? undefined : levels.has(String(f.id)) ? levels.get(String(f.id)) : null),
+    levelOfFeature: (f) => { const k = waterOutlineKey(f); return k == null ? undefined : levels.has(k) ? levels.get(k) : null; },
     /**
      * The bed on a chunk's window: { apply(set, keep) } with set(chunkIdx, raw) (returning false where it left the
      * pixel) and keep(chunkIdx) the chunk's ground left as it is. Absolute heights. Returns the pixels set.

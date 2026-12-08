@@ -241,9 +241,10 @@ export async function exportStructures(ex) {
   const offShape = footprint
     ? (x, y) => { const N = footprint.size; const i = Math.floor(x / squareSize + N / 2); const j = Math.floor(y / squareSize + N / 2); return !footprint.keepSquare(i, j); }
     : null;
-  const roadSpawn = findRoadSpawn(groundCarriageways, (x, y) => getTerrainHeightAtWorldXY(x, y, exportTerrainData, squareSize), offShape ? (x, y, z, zt) => offShape(x, y) || underDeck(x, y, z, zt) : underDeck, { leftHandTraffic: resolvedRightHandDrive });
+  const roadSpawn = findRoadSpawn(groundCarriageways, (x, y) => getTerrainHeightAtWorldXY(x, y, exportTerrainData, squareSize), offShape ? (x, y, z, zt) => offShape(x, y) || underDeck(x, y, z, zt) : underDeck, { leftHandTraffic: resolvedRightHandDrive, centre: ex.levelCentreXY });
   if (footprint) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Shape: spawn ${roadSpawn ? 'on a road inside the footprint' : 'not found on a road inside the footprint (the fallback stands)'}.`);
-  if (roadSpawn) ({ position: ex.spawnPosition, rotationMatrix: ex.spawnRotationMatrix } = roadSpawn);
+  if (roadSpawn) ({ position: ex.spawnPosition, rotationMatrix: ex.spawnRotationMatrix, score: ex.spawnScore } = roadSpawn);
+  if (ex.levelCentreXY) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: spawn offered to the level: ${roadSpawn ? `on a road at (${roadSpawn.position.map((v) => v.toFixed(1)).join(', ')}), score ${roadSpawn.score.toFixed(0)} (metres from the level's centre at (${ex.levelCentreXY.map((v) => v.toFixed(0)).join(', ')}) here, plus the road class's penalty)` : 'none on a road (the fallback stands, offered last)'}.`);
   await yield_();
   await roadPart('beds');
   // water under the decks: its bed carved there (the elevation data often

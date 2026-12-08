@@ -73,16 +73,48 @@ is where each item's full text, numbers and file names now live.
 
 - **Every map size exports in chunks; one terrain.ter; parallel on the desktop** (user 2026-12-06, after
   thecoachtoma's 27 GB 16k export). Plan: refs/output/chunked-pipeline-plan.md "Phase 2"; layouts
-  scratch/chunk1ter/layouts.png. Status: steps 1-2 code working, uncommitted (layout, chunk cutter, level terrain,
+  scratch/chunk1ter/layouts.png. Status: on dev since 7eb9c1cd (layout, chunk cutter, level terrain,
   merge terrain mode; Chicago 4096: one 4096 terrain from 4 chunks, peak 7.1 GB vs 10.6 GB one grid, land within 1 mm,
   scratch/chunk1ter/terdiff_chi4k.png). Open:
+  - **Review against the one-grid export, 2026-12-08 (Chicago 4096, same cached sources; tools scratch/chunkab:
+    cmp.py objects and level-wide files, heights.py terrain and road nodes, roaddiff.py roads by name, sect.py long
+    sections, rivers.py).** Fixed in this pass, each with a test: (1) measured bridge heights (US lidar) were skipped
+    in every chunk (each asked for survey pieces Generate had not downloaded): read once for the level now and handed
+    to each chunk; roads over 0.5 m off one grid 478 -> 93 (0.16 % of nodes), terrain over 1 m off 1.31 % -> 0.33 %;
+    Lake Shore Drive's viaduct no longer dips to the street (scratch/chunkab/sect_lsd.png, in game
+    scratch/chunkab/ingame_f52.jpg); (2) the spawn, its camera bookmark and the flag were the first chunk's (943 m
+    off the centre): every chunk offers a spawn scored from the level's centre, the merge keeps the best; the user's
+    spawn points come from the chunks that hold them (they were lost outside the first chunk); (3) road node spacing
+    chosen for the whole level (chunks at 2 m made 740,858 DecalRoad nodes against one grid's 474,995; past ~800k
+    no road draws); (4) the water plan keyed by outline, not OSM id (a multipolygon's small ring made the whole South
+    Branch standing water with no bed); (5) cubemap, flag and bundled map data once at the root (zip 581 -> 467 MB,
+    one grid 460); (6) the level's centre stands for the place in every chunk (road rules, sky, clock, description,
+    mapng.json); fog with the view distance; sky, clouds and water plane not moved with the first chunk; (7) long
+    tunnels planned once on the square route too.
+  - **Still different from one grid (open):**
+    - **No backdrop on a chunked map.** Chunks are told not to build one (each would stand round its own chunk); the
+      level's own, round the merged terrain, is not built yet. The log says so. Done means: one backdrop from the
+      merged terrain's border, backdrop water included.
+    - **River surface steps at a seam:** South Branch 4.39 m in chunk 0_0, 3.14 m where chunk 0_1 takes over at y 0
+      (one grid holds 4.39 to y -300, then 2.73); each chunk judges its own river surface. Seen as a pale band in
+      game. The level's plan has the surfaces (riversFor) but, made on Generate's ground, came out 1.6 m off one
+      grid's; wanted: a later chunk takes the finished neighbour's surface at the seam, as roads do.
+    - **Content caps are per chunk:** one grid stops at 50,000 barrier pieces for the level (Chicago 4096 hits it,
+      fences missing in the south-west), each chunk has its own 50,000: the chunked level has 4,000 more fences.
+      A decision for the user: caps per level (the same as one grid) or per chunk (more built).
+    - **93 roads over 0.5 m off,** nearly all at the seams' tunnels and stacked streets (Lower Wacker by (-564, 71),
+      Garvey Court by (-20, 704)) and West Jackson Boulevard's bridge by (-721, -215), 6.7 m high: not traced.
+    - **The export's result** has no structure checks, in-game probes or report JSON for a chunked map (the app
+      treats all three as optional).
+    - Terrain paint differs on 0.9 % of squares; TerrainBlock stores 105 m (40 m margins) against one grid's 30 m:
+      1.6 mm steps, left as planned.
   - water: lakes now planned once from the whole map (services/levelWater.js, 2026-12-07): which outlines are water,
     their levels and beds; chunks take their part (Lake Michigan 2.4 m as one grid; Chicago 4096 |dh| p99 0.16 m,
     scratch/chunk1ter/terdiff_chi4k_water.png). River surfaces stay per chunk: planned on Generate's ground they came
     out 1.6 m over one grid down the South Branch (one grid plans them after the roads cut the ground at bridges);
     per chunk ~0.2 m off. Left: the seam spot x 2023, y 1243 (one grid 13 m higher just south of the river, by
     Wacker Drive: scratch/chunk1ter/zoom_seam1250.png, terzoom.py), the dark patch near x 1400, y 2300.
-  - Wired in 2026-12-07 (uncommitted): exportBeamNGLevel sends every square map over 2048 px to the chunks (web,
+  - Wired in 2026-12-07 (dev 7eb9c1cd): exportBeamNGLevel sends every square map over 2048 px to the chunks (web,
     desktop runner, sweep); `squareChunks: false` exports one grid; shaped levels and ground as models stay one grid.
     Each chunk's input (heights, land cover, textures as PNG, its part of the lake beds) is cut to disk before the first
     export (services/chunkWork.js; desktop userData/chunk-work, web OPFS mapng-chunks), the map let go on the desktop;
@@ -93,14 +125,14 @@ is where each item's full text, numbers and file names now live.
     scratch/chunk1ter/terdiff_chi4k_app.png). Left: parallel waves (desktop, from free RAM); 8192/16384 runs; the web
     run checked in a browser (OPFS).
   - In game 2026-12-07 (ab_app4kb, then ab_app4kc): one TerrainBlock; ground and roads continuous across both seams
-    (x seam worst extra step 0.25 m; y seam one spot 0.74 m at x -1357). Found and fixed (uncommitted): each chunk
+    (x seam worst extra step 0.25 m; y seam one spot 0.74 m at x -1357). Found and fixed (dev 7eb9c1cd): each chunk
     judged riverbank outlines as area water or ribbon from its own window: a ribbon down the main stem to the seam over
     the plan's lake tiles (a colour line in the water at x 0), and ribbon plus tiles on the South Branch. planRivers now
     takes the plan's levelOf (beamngWater.js, test in beamngWater.test.mjs); plots scratch/chunk1ter/river_seam_before.png
     / _after.png, shots river4k_after_sheet.jpg, sbranch4k_sheet.jpg. The South Branch is now lake tiles where one grid
     has a ribbon (the plan judges on Generate's ground). Resume: heights identical to an uninterrupted run; layers vary
     ~0.09 % between ANY two runs (resume or not): own item, not traced.
-  - Hole in the main stem's water by x -30 (Chicago 4096), found 2026-12-07, fixed 2026-12-08 (uncommitted, in-game
+  - Hole in the main stem's water by x -30 (Chicago 4096), found 2026-12-07, fixed 2026-12-08 (dev 007f5602, in-game
     check of ab_app4kd owed): a tunnel portal on the bank at (-20, 759), its road 6.7 m over the river; its open-cut
     and headwall dry zones (33-37 m wide from a 22 m widening at the portal) and its tube zone cleared every lake tile
     within reach, ~40 m into the river. Every dry zone now carries its road height and clears only water standing
@@ -117,6 +149,16 @@ is where each item's full text, numbers and file names now live.
   - zip 584 MB vs 461 MB one grid at Chicago 4096: cause not traced yet.
   Step 0 done (Chicago 4096 A/B: per-chunk fixed cost ~5 s; the overview must be coarse). Done means a 16384 export on the
   desktop within a few GB, sweep matrix clean, seams clean in game, terrain paintable in the World Editor.
+
+## Discord, last 100 messages checked 2026-12-08
+
+- **Multipolygons do not make paved areas** (thecoachtoma 2026-12-07, with a picture; the user said they would look
+  in the morning). Not looked at yet. Where: the paved-area pass (plazas and courtyards in
+  services/beamngStageObjects.js, area highways). Done means: a multipolygon relation tagged as a paved area gets
+  its paving, holes kept, with a scene in the test levels.
+- **koenqr 2026-12-07** asks whether the point-cloud conversion code can be shared (Netherlands): the user's to
+  answer.
+- thecoachtoma's 2026-12-05 notes are in refs/output/backlog.md; nothing else unanswered.
 
 ## Now: nightly planet updates and the dead man's switch (2026-12-04)
 

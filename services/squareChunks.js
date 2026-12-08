@@ -9,6 +9,7 @@ import { computeSquareSize } from './beamngExportBase.js';
 import { getTerrainTextureBlob, fitBaseTexture, heightmapPngFromStored } from './beamngLevelImages.js';
 import { makeAoBlob, makeNormalBlob, makeRoughnessBlob } from './osmTerrainMaterials.js';
 import { planLevelWater } from './levelWater.js';
+import { waterOutlineKey } from './beamngWater.js';
 import { bedWindow, bedsFromWindow } from './chunkWork.js';
 
 const TEXTURE_KINDS = ['osm', 'game', 'hybrid'];
@@ -203,7 +204,7 @@ export async function exportSquareInChunks({ JSZip, td, center, levelName, expor
     } else log(`level water: the plan kept from the run that stopped (${waterMeta.none ? 'none' : `${waterMeta.levels.length} lake level(s)`})`);
   }
   const levels = waterMeta?.levels ? new Map(waterMeta.levels) : null;
-  const levelOf = levels ? (f) => (f?.id == null ? undefined : levels.has(String(f.id)) ? levels.get(String(f.id)) : null) : null;
+  const levelOf = levels ? (f) => { const k = waterOutlineKey(f); return k == null ? undefined : levels.has(k) ? levels.get(k) : null; } : null;
   const waterFor = (ctd) => (levelOf && ctd.levelWindow
     // (river surfaces stay each chunk's own: the one-grid export plans them after the roads have cut the ground at
     // their bridges, and the never-rising rule carries those dips downstream; planned on Generate's ground they came

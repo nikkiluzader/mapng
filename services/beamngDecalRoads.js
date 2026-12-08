@@ -142,7 +142,7 @@ const DECAL_LAYERS_PER_ROAD = 2.3;   // surface, paint and AI layers per road me
 const MAX_ROAD_NODE_SPACING_M = 6;
 
 /** The node spacing that keeps this export's road decals within budget (and sets it). */
-export function chooseRoadNodeSpacing(osmFeatures = []) {
+export function chooseRoadNodeSpacing(osmFeatures = [], { apply = true } = {}) {
   let lengthM = 0;
   for (const f of osmFeatures) {
     if (f?.type !== 'road' || !(f.geometry?.length >= 2)) continue;
@@ -154,8 +154,10 @@ export function chooseRoadNodeSpacing(osmFeatures = []) {
     }
   }
   const nodes = (lengthM / ROAD_NODE_SPACING_M) * DECAL_LAYERS_PER_ROAD;
-  exportState.roadNodeSpacingM = Math.min(MAX_ROAD_NODE_SPACING_M, ROAD_NODE_SPACING_M * Math.max(1, nodes / DECAL_NODE_BUDGET));
-  return { spacing: exportState.roadNodeSpacingM, lengthKm: lengthM / 1000, estimatedNodes: Math.round(nodes) };
+  const spacing = Math.min(MAX_ROAD_NODE_SPACING_M, ROAD_NODE_SPACING_M * Math.max(1, nodes / DECAL_NODE_BUDGET));
+  // (apply false: asked for a whole level whose chunks are exported one by one, services/exportBeamNGLevel.js)
+  if (apply) exportState.roadNodeSpacingM = spacing;
+  return { spacing, lengthKm: lengthM / 1000, estimatedNodes: Math.round(nodes) };
 }
 
 const EASE_ROOF_TOL_M = 0.15;   // a street's ground this little under a tunnel's roof still counts as on it
@@ -393,7 +395,13 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
   // (each yield names the part about to run: generateDecalRoadsYielding's onStatus, the progress card's line)
   yield 'network';
   const budget = chooseRoadNodeSpacing(terrainData.osmFeatures || []);
-  if (budget.spacing > ROAD_NODE_SPACING_M) {
+  // A chunk of a chunked level: the game builds the whole level's roads in one pass, so the spacing is the level's
+  // (opts.levelRoadNodeSpacingM, from all its roads), not what this chunk's own roads would allow. Each chunk at
+  // 2 m made a 4096 px downtown 740,858 nodes where one grid, at 3.58 m, made 474,995; past ~800k no road is drawn.
+  if (Number(opts.levelRoadNodeSpacingM) >= ROAD_NODE_SPACING_M) {
+    exportState.roadNodeSpacingM = Math.min(MAX_ROAD_NODE_SPACING_M, Number(opts.levelRoadNodeSpacingM));
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: road nodes every ${exportState.roadNodeSpacingM.toFixed(2)} m, the spacing chosen for the whole level's roads (this chunk's own ${budget.lengthKm.toFixed(0)} km would allow ${budget.spacing.toFixed(2)} m).`);
+  } else if (budget.spacing > ROAD_NODE_SPACING_M) {
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Road nodes every ${budget.spacing.toFixed(2)} m (not ${ROAD_NODE_SPACING_M} m): ${budget.lengthKm.toFixed(0)} km of roads would make ~${budget.estimatedNodes} DecalRoad nodes, past what BeamNG draws at load.`);
   }
   if (!terrainData.osmFeatures?.length) return [];

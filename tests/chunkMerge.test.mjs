@@ -188,7 +188,8 @@ test('terrain mode: one terrain.ter from the cores, chunk terrain files dropped,
     z.file(`${b}main/MissionGroup/items.level.json`, items.map((o) => JSON.stringify(o)).join('\n'));
     z.file(`${b}art/terrains/main.materials.json`, JSON.stringify({ g: { class: 'TerrainMaterial', baseColorBaseTex: `/levels/${lv}/art/terrains/terrain.png`, baseColorBaseTexSize: 8 } }));
     z.file(`${b}art/terrains/terrain.ter`, 'anchor'); z.file(`${b}art/terrains/terrain.png`, 'chunktex'); z.file(`${b}terrain.terrain.json`, '{}');
-    z.file(`${b}info.json`, JSON.stringify({ title: 'x', minimap: [{ file: 'art/terrains/terrain.png', offset: [-8, 8], size: [16, 16] }] }));
+    z.file(`${b}info.json`, JSON.stringify({ title: 'x', mapngSpawnScore: key === '1_0' ? 5 : 50, spawnPoints: [{ name: 'Default', objectname: 'spawn_default', preview: 'preview.png', translationId: 'Default Spawnpoint' }], minimap: [{ file: 'art/terrains/terrain.png', offset: [-8, 8], size: [16, 16] }] }));
+    z.file(`${b}main/MissionGroup/PlayerDropPoints/items.level.json`, JSON.stringify({ class: 'SpawnSphere', name: 'spawn_default', position: [1, 1, 2] }));
     const size = 10; const heights = new Float32Array(size * size).fill(100); const layers = new Uint8Array(size * size);
     await merger.add({ zip: z, key, levelName: lv, offsetM: { x: x0 - 3, y: 0 }, minHeight: 95, win: { x0, y0: 0, size }, core, heights, layers, materialNames: ['A'] });
   };
@@ -196,6 +197,8 @@ test('terrain mode: one terrain.ter from the cores, chunk terrain files dropped,
   await chunk('1_0', 6, [8, 0, 16, 10], 'weed');
   await merger.finish();
   assert.ok(files.has('levels/L/art/terrains/terrain.ter'));
+  // (the spawn: the chunk's whose offer scores best for the level, moved with that chunk; not the first chunk's)
+  assert.deepEqual((await new Response(files.get('levels/L/main/MissionGroup/PlayerDropPoints/items.level.json')).text()).split('\n').filter(Boolean).map((l) => JSON.parse(l).position), [[4, 1, 7]]);
   const ter = files.get("levels/L/art/terrains/terrain.ter");
   assert.equal(ter.length, 5 + N * N * 3 + 4 + 2);
   assert.ok(![...files.keys()].some((p) => p.includes('/chunks/') && p.includes('art/terrains/')), 'no chunk terrain files');
@@ -209,4 +212,71 @@ test('terrain mode: one terrain.ter from the cores, chunk terrain files dropped,
   const mats = JSON.parse(files.get('levels/L/art/terrains/main.materials.json'));
   assert.equal(mats.g.baseColorBaseTex, '/levels/L/art/terrains/terrain.png'); assert.equal(mats.g.baseColorBaseTexSize, N);
   const info = JSON.parse(files.get('levels/L/info.json')); assert.equal(info.minimap.length, 1); assert.deepEqual(info.minimap[0].size, [32, 32]);
+});
+test('a level of ground models keeps the first chunk\'s spawn (its anchor terrain is under it); the user\'s points come from their chunks; shared files once', async () => {
+  const nd = (list) => list.map((o) => JSON.stringify(o)).join('\n');
+  const chunk = (levelName, { score, spawn, extra = [], entries = [], userDefault = false }) => {
+    const z = new JSZip(); const b = `levels/${levelName}`;
+    z.file(`${b}/info.json`, JSON.stringify({ title: 'x', mapngSpawnScore: score, spawnPoints: [userDefault ? { translationId: 'Home', objectname: 'spawn_default', preview: 'spawn_h.jpg' } : { name: 'Default', objectname: 'spawn_default', preview: 'preview.png', translationId: 'Default Spawnpoint' }, ...entries] }));
+    z.file(`${b}/main/MissionGroup/PlayerDropPoints/items.level.json`, nd([{ class: 'SpawnSphere', name: 'spawn_default', position: spawn }, ...extra]));
+    z.file(`${b}/main/MissionGroup/CameraBookmarks/items.level.json`, nd([{ class: 'CameraBookmark', name: 'map_overview', position: [0, -179.2, 190] }, { class: 'CameraBookmark', name: 'spawn_area', position: [spawn[0], spawn[1] - 25, spawn[2] + 15] }]));
+    z.file(`${b}/main/MissionGroup/level_objects/items.level.json`, nd([{ class: 'TSStatic', name: 'mapng_flag_marker', position: spawn, shapeName: `/levels/${levelName}/map_assets/custom_assets/mapng_flag/flagng.dae` }, { class: 'WaterPlane', name: 'sea', position: [0, 0, 2] }]));
+    z.file(`${b}/map_assets/custom_assets/mapng_flag/flagng.dae`, 'flag');
+    z.file(`${b}/art/cubemaps/u/face.dds`, new Uint8Array([1])); z.file(`${b}/mapng_source/map.json`, levelName);
+    if (userDefault) z.file(`${b}/spawn_h.jpg`, new Uint8Array([9]));
+    return z;
+  };
+  const logs = [];
+  const run = async (second) => mergeChunks(JSZip, [
+    { zip: chunk('lv_c0_0', { score: 900, spawn: [10, 0, 1] }), key: '0_0', levelName: 'lv_c0_0', offsetM: { x: -256, y: 0 }, minHeight: 0 },
+    { zip: chunk('lv_c1_0', second), key: '1_0', levelName: 'lv_c1_0', offsetM: { x: 256, y: 0 }, minHeight: 0 },
+  ], 'lv', { sizeM: [1024, 512], log: (m) => logs.push(m) });
+  const lines = async (out, p) => (await out.file(`levels/lv/main/MissionGroup/${p}/items.level.json`).async('string')).split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  let out = await run({ score: 40, spawn: [-240, 5, 1], extra: [{ class: 'SpawnSphere', name: 'spawn_mapng_a', position: [1, 1, 1] }], entries: [{ translationId: 'A', objectname: 'spawn_mapng_a', preview: 'spawn_a.jpg' }] });
+  let spheres = await lines(out, 'PlayerDropPoints');
+  assert.deepEqual(spheres.map((s) => [s.name, s.position]), [['spawn_default', [-246, 0, 1]], ['spawn_mapng_a', [257, 1, 1]]], 'the first chunk\'s spawn, moved with its chunk; the user\'s point from the chunk that holds it');
+  const marks = await lines(out, 'CameraBookmarks');
+  assert.deepEqual(marks.find((m) => m.name === 'spawn_area').position, [-246, -25, 16]);
+  assert.equal(marks.filter((m) => m.name === 'spawn_area').length, 1);
+  assert.equal(marks.find((m) => m.name === 'map_overview').position[1], -358.4, 'the overview bookmark over the whole level');
+  const objs = await lines(out, 'level_objects');
+  assert.deepEqual(objs.filter((o) => o.name === 'mapng_flag_marker').map((o) => [o.position, o.shapeName]), [[[-246, 0, 1], '/levels/lv/map_assets/custom_assets/mapng_flag/flagng.dae']]);
+  assert.deepEqual(objs.find((o) => o.class === 'WaterPlane').position, [0, 0, 2], 'a level-wide object without a place is not moved with the first chunk');
+  let info = JSON.parse(await out.file('levels/lv/info.json').async('string'));
+  assert.deepEqual(info.spawnPoints.map((e) => e.objectname), ['spawn_default', 'spawn_mapng_a']); assert.equal('mapngSpawnScore' in info, false);
+  // shared files once at the root, the bundled map data the first chunk's
+  assert.ok(out.file('levels/lv/art/cubemaps/u/face.dds')); assert.ok(out.file('levels/lv/map_assets/custom_assets/mapng_flag/flagng.dae'));
+  assert.equal(await out.file('levels/lv/mapng_source/map.json').async('string'), 'lv_c0_0');
+  assert.deepEqual(Object.keys(out.files).filter((f) => /chunks\/.*(cubemaps|mapng_flag|mapng_source)/.test(f)), []);
+  assert.ok(logs.some((l) => /spawn: the level's default is chunk 0_0's/.test(l)));
+  // the user's own default point wins over any score, and its photo is kept
+  out = await run({ score: 5000, spawn: [100, 0, 1], userDefault: true });
+  spheres = await lines(out, 'PlayerDropPoints');
+  assert.deepEqual(spheres.map((s) => s.position), [[356, 0, 1]]);
+  info = JSON.parse(await out.file('levels/lv/info.json').async('string'));
+  assert.equal(info.spawnPoints[0].translationId, 'Home'); assert.ok(out.file('levels/lv/spawn_h.jpg'));
+});
+test('a chunk reads the level\'s lidar survey in its own metres', async () => {
+  const { surveyForChunk } = await import('../services/beamngLidarDecks.js');
+  const { pointGrid } = await import('../services/lidarDecks.js');
+  // (one surveyed point at level (1000, -500), 12 m up)
+  const grid = pointGrid([{ x: [1000], y: [-500], z: [12], cls: [17] }], (x, y) => [x, y]);
+  const level = { grid, datum: { scale: 1, offset: 0 }, dataset: 'd', nodes: 1, bytes: 1, points: 1, result: { pins: [1] } };
+  const forChunk = surveyForChunk(level, { x: 960, y: -960 });
+  const seen = []; forChunk.grid.near(40, 460, 2, (x, y, z) => seen.push([x, y, z]));
+  assert.deepEqual(seen, [[40, 460, 12]], 'the point at the chunk\'s own place');
+  const none = []; forChunk.grid.near(1000, -500, 2, (x, y, z) => none.push(z)); assert.deepEqual(none, []);
+  assert.equal(forChunk.result, undefined, 'each chunk keeps its own pins'); assert.equal(forChunk.fromLevel, true);
+  assert.deepEqual(surveyForChunk({ skipped: 'no bridges' }, { x: 1, y: 1 }), { skipped: 'no bridges' });
+});
+test('the road node spacing can be asked for a whole level without setting it', async () => {
+  const { chooseRoadNodeSpacing } = await import('../services/beamngDecalRoads.js');
+  const { exportState, ROAD_NODE_SPACING_M } = await import('../services/beamngExportState.js');
+  // (700 km of road: past the budget at 2 m)
+  const long = [{ type: 'road', geometry: [{ lat: 0, lng: 0 }, { lat: 0, lng: 700000 / 111320 }] }];
+  exportState.roadNodeSpacingM = ROAD_NODE_SPACING_M;
+  const b = chooseRoadNodeSpacing(long, { apply: false });
+  assert.ok(b.spacing > ROAD_NODE_SPACING_M); assert.equal(exportState.roadNodeSpacingM, ROAD_NODE_SPACING_M);
+  assert.equal(chooseRoadNodeSpacing(long).spacing, b.spacing); assert.equal(exportState.roadNodeSpacingM, b.spacing);
+  exportState.roadNodeSpacingM = ROAD_NODE_SPACING_M;
 });

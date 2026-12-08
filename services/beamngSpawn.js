@@ -91,7 +91,11 @@ const SPAWN_CLASS_PENALTY_M = { service: 150, track: 400, unclassified: 50, livi
  * clear of its ends, on a gentle grade, on the terrain and with nothing over
  * it, facing along the road. Null without one (findSpawnPosition stands).
  */
-export function findRoadSpawn(carriageways, groundAt, covered = () => false, { leftHandTraffic = false } = {}) {
+export function findRoadSpawn(carriageways, groundAt, covered = () => false, { leftHandTraffic = false, centre = null } = {}) {
+  // (centre: [x, y], the middle the spawn is wanted near; a chunk of a chunked level gives the level's, which is not
+  // its own grid's. The result's score says how good the spawn is: metres from that middle plus the road class's
+  // penalty, for the level to choose among its chunks' offers)
+  const cx = Number(centre?.[0]) || 0; const cy = Number(centre?.[1]) || 0;
   let best = null;
   for (const cw of carriageways) {
     const n = cw.nodes;
@@ -103,7 +107,7 @@ export function findRoadSpawn(carriageways, groundAt, covered = () => false, { l
     for (let i = 1; i + 1 < n.length; i++) {
       if (s[i] < SPAWN_END_CLEAR_M || total - s[i] < SPAWN_END_CLEAR_M) continue;
       const [x, y, z] = n[i];
-      const score = fastHypot(x, y) + penalty;
+      const score = fastHypot(x - cx, y - cy) + penalty;
       if (best && score >= best.score) continue;
       let a = i; while (a > 0 && s[i] - s[a] < SPAWN_GRADE_M) a--;
       let b = i; while (b + 1 < n.length && s[b] - s[i] < SPAWN_GRADE_M) b++;
@@ -122,5 +126,5 @@ export function findRoadSpawn(carriageways, groundAt, covered = () => false, { l
       };
     }
   }
-  return best && { position: best.position, rotationMatrix: best.rotationMatrix };
+  return best && { position: best.position, rotationMatrix: best.rotationMatrix, score: best.score };
 }

@@ -9,7 +9,8 @@ import { exportState, setSafeCaps, setPaintSwitches } from './beamngExportState.
 import { exportPhaseWeights } from './beamngExportReport.js';
 
 export function exportSetup(ex) {
-  const { options, center } = ex;
+  const { options } = ex;
+  let { center } = ex;
   // (the map data as it came in, before What to build leaves anything out: bundled for bug reports, addSourceData)
   const sourceOsmFeatures = ex.terrainData?.osmFeatures;
   const {
@@ -50,6 +51,11 @@ export function exportSetup(ex) {
     levelTunnels = null,
     // hand back the final heights (Float32Array, rows from the north) for the neighbours' seams
     keepFinalHeights = false,
+    // a chunk: the whole level's centre { lat, lng } (the place the level is at: its country and road rules, sky, clock,
+    // description and stamp are the level's, not the chunk's own middle's) and the chunk's place in the level
+    // { x, y }: level metres = chunk metres + this (the spawn is wanted near the level's middle)
+    levelCenter = null,
+    chunkOffsetM = null,
     // (tests: the ground models' error bound in metres; groundMesh.js GROUND_MAX_ERROR_M when unset)
     groundMaxError = undefined,
     // the local tree mix (treeSpecies.js) when already known; undefined: fetched
@@ -84,6 +90,12 @@ export function exportSetup(ex) {
     rightHandDrive,
     onProgress,
   } = options;
+  if (Array.isArray(chunkCore) && Number.isFinite(levelCenter?.lat) && Number.isFinite(levelCenter?.lng)) {
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: the level's centre ${levelCenter.lat.toFixed(5)}, ${levelCenter.lng.toFixed(5)} stands for the place (road rules, sky, clock, description), not this chunk's own ${center?.lat?.toFixed?.(5)}, ${center?.lng?.toFixed?.(5)}.`);
+    center = { lat: levelCenter.lat, lng: levelCenter.lng }; ex.center = center;
+  }
+  ex.levelCentreXY = Array.isArray(chunkCore) && Number.isFinite(chunkOffsetM?.x) && Number.isFinite(chunkOffsetM?.y) ? [-chunkOffsetM.x, -chunkOffsetM.y] : null;
+  ex.spawnScore = null;
   exportState.groundAsModels = !!groundAsModels;
   exportState.chunkZAdjust = null;
   {

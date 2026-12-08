@@ -727,3 +727,26 @@ test('a lake planned beforehand (a chunk of a level) keeps the planned level; nu
   assert.ok(Math.abs(own.level - 10.05) < 1e-9, 'an outline with no id reads its level from the ground'); assert.ok(!own.planned);
   assert.ok(plan.tiles.filter((t) => t.lake === plan.lakes.indexOf(w1)).every((t) => t.z === 3.5));
 });
+
+test('a plan made beforehand tells a multipolygon\'s outlines apart: a ribbon river is not standing water for a small ring of the same relation', async () => {
+  const { planLakes, planRivers, waterOutlineKey } = await import('../services/beamngWater.js');
+  // (lat/lng = metres here) one relation, two outer rings: a 40 m wide, 600 m long river with its waterway line, and
+  // a small ring with no line through it (standing water by the outline rule)
+  const ringOf = (pts) => [...pts, pts[0]].map(([x, y]) => ({ lat: y, lng: x }));
+  const river = { type: 'water', id: 'rel_1', tags: { natural: 'water', water: 'river' }, geometry: ringOf([[-20, -300], [20, -300], [20, 300], [-20, 300]]) };
+  const pond = { type: 'water', id: 'rel_1', tags: { natural: 'water', water: 'river' }, geometry: ringOf([[100, 0], [115, 0], [115, 15], [100, 15]]) };
+  const line = { type: 'water', id: 5, tags: { waterway: 'river' }, geometry: [{ lat: -300, lng: 0 }, { lat: 0, lng: 0 }, { lat: 300, lng: 0 }] };
+  const toWorld = (lat, lng) => [lng, lat]; const heightAt = () => 5;
+  assert.notEqual(waterOutlineKey(river), waterOutlineKey(pond), 'two outlines of one relation have their own keys');
+  assert.equal(waterOutlineKey({ geometry: river.geometry }), null, 'no id: no key');
+  const whole = planLakes({ features: [river, pond, line], toWorld, heightAt });
+  assert.deepEqual(whole.lakes.map((l) => l.key), [waterOutlineKey(pond)], 'on the whole map only the small ring is standing water');
+  // the plan as a chunk reads it: by the outline's key the river keeps its ribbon; by the id alone it was area water
+  const levels = new Map(whole.lakes.map((l) => [l.key, l.level]));
+  const levelOf = (f) => { const k = waterOutlineKey(f); return k == null ? undefined : levels.has(k) ? levels.get(k) : null; };
+  const inChunk = planLakes({ features: [river, pond, line], toWorld, heightAt, levelOf });
+  assert.deepEqual(inChunk.lakes.map((l) => l.key), [waterOutlineKey(pond)]);
+  const rivers = planRivers({ features: [river, pond, line], toWorld, heightAt, roads: [], levelOf });
+  assert.equal(rivers.rivers.length, 1, 'the river keeps its ribbon');
+  assert.ok(!(rivers.stats.nodesInAreaWater > 0), 'none of its nodes left out as inside area water');
+});
