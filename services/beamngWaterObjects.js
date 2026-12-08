@@ -242,8 +242,17 @@ export function buildWaterBlockObjects(terrainData, squareSize, biome, stats = {
   // (each kind's look: the count of tiles per kind, for the log)
   stats.byKind = {};
   for (const t of pieces) stats.byKind[t.kind || 'lake'] = (stats.byKind[t.kind || 'lake'] || 0) + 1;
-  return pieces.map((tile) => { const want = bedDepth(tile); return { tile, want, depth: clipLakeTile(tile, want, dryZones) }; })
-    .filter(({ depth }) => depth > 0)
+  stats.droppedOverTunnels = 0; stats.droppedAt = [];
+  return pieces.map((tile) => { const want = bedDepth(tile); const why = {}; return { tile, want, why, depth: clipLakeTile(tile, want, dryZones, why) }; })
+    .filter(({ depth, tile, why }) => {
+      if (depth > 0) return true;
+      // (for the log: where a tunnel kept the water out, and the water's level there)
+      stats.droppedOverTunnels++;
+      const z = why.zone;
+      const by = !z ? '' : z.top === Infinity ? `, an open trench, road at ${z.road?.toFixed(2)} m` : `, a tube, road at ${z.road?.toFixed(2)} m, roof ${z.top.toFixed(2)} m`;
+      if (stats.droppedAt.length < 8) stats.droppedAt.push(`(${Math.round(tile.cx)}, ${Math.round(tile.cy)}) ${Math.round(tile.sx)}x${Math.round(tile.sy)} m, water at ${tile.z.toFixed(2)} m${by}`);
+      return false;
+    })
     .map(({ tile, depth, want }, index) => {
       if (depth < want) stats.clippedOverTunnels++;
       stats.deepestBlock = Math.max(stats.deepestBlock || 0, depth);

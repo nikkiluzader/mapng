@@ -62,6 +62,27 @@ test('rivers and lakes over a tunnel are held over its roof', () => {
   assert.equal(clipLakeTile({ cx: 300, cy: 0, sx: 10, sy: 10, z: 0 }, 6, zones), 6);
 });
 
+test('a tunnel keeps out only water that would stand over its road, not a river metres under it', () => {
+  // (Chicago 2026-12-07: a portal on a river bank, its road ~7 m over the river; its headwall square and wide cut
+  // reached ~40 m into the river and cleared the lake tiles there: a hole in the water)
+  const t = tunnel();
+  const zones = tunnelDryZones([t]);
+  const p = t.line[Math.max(0, t.iS - 10)];
+  const tile = (z) => ({ cx: p.x, cy: p.y, sx: 4, sy: 4, z });
+  assert.equal(clipLakeTile(tile(p.z + 1), 6, zones), 0, 'water over the road: the trench stays dry');
+  assert.equal(clipLakeTile(tile(p.z - 0.2), 6, zones), 0, 'water just under the road still kept out');
+  assert.equal(clipLakeTile(tile(p.z - 5), 6, zones), 6, 'a river 5 m under the road: left whole');
+  const { nodes } = clipRiverNodes([[p.x, p.y, p.z - 5, 8, 3], [p.x, p.y, p.z + 1, 8, 3]], zones);
+  assert.equal(nodes[0][4], 3);
+  assert.ok(nodes[1][4] < 3);
+  // the tube's roof still holds water standing over it ...
+  const mid = t.line[(t.iS + t.iN) >> 1];
+  assert.ok(clipLakeTile({ cx: mid.x, cy: mid.y, sx: 4, sy: 4, z: 0 }, 40, zones) < 40);
+  assert.equal(clipLakeTile({ cx: mid.x, cy: mid.y, sx: 4, sy: 4, z: mid.z + 1 }, 40, zones), 0, 'water up in the tube: none');
+  // ... but water well under the tube's road is left whole (a tube along a river bank, over the water)
+  assert.equal(clipLakeTile({ cx: mid.x, cy: mid.y, sx: 4, sy: 4, z: mid.z - 5 }, 3, zones), 3);
+});
+
 test('a polder behind its dyke stays dry; the sea in front of it is water', async () => {
   const { planSeaBlocks, hasInlandBelowSea } = await import('../services/beamngWaterClip.js');
   // 512 m map, x from -256: sea (-5 m) west of x = -100, a 40 m dyke (+3 m), a polder (-4 m) east of it

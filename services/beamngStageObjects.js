@@ -302,6 +302,10 @@ export async function exportWater(ex) {
   if (includeWater) {
     const kinds = Object.entries(waterStats.lakes.byKind || {});
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Still water looks: ${kinds.length ? kinds.map(([k, n]) => `${n} ${k} tile(s)${STILL_WATER_LOOKS[k] ? '' : ' (the biome\'s look)'}`).join(', ') : 'no lake tiles'}.`);
+    {
+      const L = waterStats.lakes;
+      console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Lake tiles at tunnels: ${dryZones.length} dry zone(s) from ${tunnelList.length} tunnel(s); ${L.splitForTunnels ?? 0} extra piece(s) from cutting tiles where a zone crosses them, ${L.clippedOverTunnels ?? 0} held over a tube's roof, ${L.droppedOverTunnels ?? 0} left out (water that would stand in a trench or a tube; water well under a tunnel's road is left whole)${L.droppedAt?.length ? `: ${L.droppedAt.join('; ')}` : ''}.`);
+    }
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Water: ${waterStats.lakes.tiles ?? 0} lake tiles in ${waterStats.lakes.lakes ?? 0} lakes (${waterStats.lakes.riverAreas ?? 0} of them wide or tidal rivers), ${waterStats.rivers.pieces ?? 0} rivers; left out ${waterStats.rivers.dry ?? 0} dry washes, ${waterStats.rivers.underground ?? 0} culverts, ${waterStats.rivers.otherKinds ?? 0} drains/ditches, ${waterStats.lakes.dry ?? 0} dry lakes; ${waterStats.rivers.cutAtRoads ?? 0} cut at roads.`);
   }
   const cloudObjects = buildCloudObjects(biome);

@@ -15,6 +15,7 @@ import { fastHypot } from './fastMath.js';
 const ROOF_CLEAR_M = 0.3;      // water stops this far over a tube's roof
 const TUBE_PAD_M = 1.5;        // past the lining
 const OPEN_PAD_M = 2;          // past a trench's walls
+const DRY_CLEAR_M = 0.5;       // a tunnel keeps out water whose surface is less than this under its road (or over it)
 const MIN_DEPTH_M = 0.25;      // water shallower than this is left out (a River's depth is 0.25..500 m: BeamNG docs)
 const SEA_CELL_M = 64;         // the sea's blocks away from tunnels ...
 const NEAR_CELL_M = 8;         // ... and near them
@@ -24,7 +25,11 @@ const FRAME_M = 4000;          // the sea runs on past the map's edge this far
 
 /**
  * Dry zones of solved tunnels: strips along their lines, [{ a, b, half, top }]
- * (top: the water may reach no lower; Infinity for an open trench: none).
+ * (top: the water may reach no lower; Infinity for an open trench: none, and
+ * road: the lowest road there, as water standing well under a tunnel's road
+ * floods nothing: a tunnel and its portal on a river bank, the road metres over
+ * the river, kept a 40 m bite of the river dry, a hole in the water; Chicago
+ * 2026-12-07).
  */
 export function tunnelDryZones(tunnels = []) {
   const zones = [];
@@ -34,9 +39,9 @@ export function tunnelDryZones(tunnels = []) {
       const inTube = i >= t.iS && i < t.iN;
       const extra = Math.max(extraAt(t, p, 1), extraAt(t, p, -1), extraAt(t, q, 1), extraAt(t, q, -1));
       if (inTube) {
-        zones.push({ a: [p.x, p.y], b: [q.x, q.y], half: t.W + extra + LINING_M + TUBE_PAD_M, top: Math.max(p.z, q.z) + t.crown + LINING_M + ROOF_CLEAR_M });
+        zones.push({ a: [p.x, p.y], b: [q.x, q.y], half: t.W + extra + LINING_M + TUBE_PAD_M, top: Math.max(p.z, q.z) + t.crown + LINING_M + ROOF_CLEAR_M, road: Math.min(p.z, q.z) });
       } else if (p.kind === 'cut' || q.kind === 'cut') {
-        zones.push({ a: [p.x, p.y], b: [q.x, q.y], half: (t.wingD ?? t.W) + extra + (t.wingT ?? 1.5) + OPEN_PAD_M, top: Infinity });
+        zones.push({ a: [p.x, p.y], b: [q.x, q.y], half: (t.wingD ?? t.W) + extra + (t.wingT ?? 1.5) + OPEN_PAD_M, top: Infinity, road: Math.min(p.z, q.z) });
       }
     }
     // the headwalls: open in front, the tube behind; a square around each
@@ -44,12 +49,12 @@ export function tunnelDryZones(tunnels = []) {
       if (!on) continue;
       const p = t.line[i];
       const r = (t.headHalf ?? t.W) + Math.max(extraAt(t, p, 1), extraAt(t, p, -1)) + OPEN_PAD_M;
-      zones.push({ a: [p.x - p.tx * r, p.y - p.ty * r], b: [p.x + p.tx * r, p.y + p.ty * r], half: r, top: Infinity });
+      zones.push({ a: [p.x - p.tx * r, p.y - p.ty * r], b: [p.x + p.tx * r, p.y + p.ty * r], half: r, top: Infinity, road: p.z });
     }
     for (const cut of t.cuts || []) {
       for (let i = 0; i + 1 < cut.line.length; i++) {
         const p = cut.line[i]; const q = cut.line[i + 1];
-        zones.push({ a: [p.x, p.y], b: [q.x, q.y], half: cut.half + WALKWAY_M + 1.5 + OPEN_PAD_M, top: Infinity });
+        zones.push({ a: [p.x, p.y], b: [q.x, q.y], half: cut.half + WALKWAY_M + 1.5 + OPEN_PAD_M, top: Infinity, road: Math.min(p.z, q.z) });
       }
     }
   }
@@ -94,14 +99,18 @@ const segDist = (x, y, a, b) => {
 /**
  * The lowest the water may reach over the box x0..x1, y0..y1: -Infinity
  * (anywhere), a height (a tube under it), or Infinity (a trench: none).
+ * level: the water's surface, when known; a zone whose road is over it (by
+ * DRY_CLEAR_M) is left out, as that water floods nothing there.
  */
-export function waterFloorIn(zones, x0, y0, x1, y1) {
+export function waterFloorIn(zones, x0, y0, x1, y1, level = Infinity, why = null) {
   let floor = -Infinity;
   const cx = (x0 + x1) / 2; const cy = (y0 + y1) / 2;
   const r = fastHypot(x1 - x0, y1 - y0) / 2;
   for (const z of zonesIn(zones, x0, y0, x1, y1)) {
     if (z.box[0] > x1 || z.box[2] < x0 || z.box[1] > y1 || z.box[3] < y0) continue;
+    if (level < z.road - DRY_CLEAR_M) continue;
     if (segDist(cx, cy, z.a, z.b) > z.half + r) continue;
+    if (why && z.top >= floor) why.zone = z;
     floor = Math.max(floor, z.top);
     if (floor === Infinity) return floor;
   }
@@ -244,7 +253,7 @@ export function planSeaBlocks({ size, seaZ, heightAt, zones, minZ, seaAt = null 
   };
   // a cell's depth: the full sea, clipped over a tube, 0 over a trench
   const depthIn = (x0, y0, cell) => {
-    const floor = waterFloorIn(zones, x0, y0, x0 + cell, y0 + cell);
+    const floor = waterFloorIn(zones, x0, y0, x0 + cell, y0 + cell, seaZ);
     const d = floor === -Infinity ? floorDepth : seaZ - floor;
     return d < MIN_DEPTH_M ? 0 : Math.round(Math.min(floorDepth, d) * 10) / 10;
   };
@@ -295,7 +304,7 @@ export function clipRiverNodes(nodes, zones) {
   const out = nodes.map((n) => {
     const [x, y, z, width, depth] = n;
     const r = width / 2;
-    const floor = waterFloorIn(zones, x - r, y - r, x + r, y + r);
+    const floor = waterFloorIn(zones, x - r, y - r, x + r, y + r, z);
     if (floor === -Infinity) return n;
     const d = floor === Infinity ? MIN_DEPTH_M : Math.max(MIN_DEPTH_M, Math.min(depth, z - floor));
     if (d < depth) clipped++;
@@ -315,7 +324,7 @@ export function clipRiverNodes(nodes, zones) {
  */
 const PIECE_M = 8;
 export function splitLakeTile(tile, zones) {
-  const floorOf = (t) => waterFloorIn(zones, t.cx - t.sx / 2, t.cy - t.sy / 2, t.cx + t.sx / 2, t.cy + t.sy / 2);
+  const floorOf = (t) => waterFloorIn(zones, t.cx - t.sx / 2, t.cy - t.sy / 2, t.cx + t.sx / 2, t.cy + t.sy / 2, t.z);
   const out = [];
   const visit = (t) => {
     const f = floorOf(t);
@@ -331,8 +340,8 @@ export function splitLakeTile(tile, zones) {
  * A lake tile ({ cx, cy, sx, sy, z }, full depth `depth`) over the dry
  * zones: its depth there, 0 to leave it out.
  */
-export function clipLakeTile(tile, depth, zones) {
-  const floor = waterFloorIn(zones, tile.cx - tile.sx / 2, tile.cy - tile.sy / 2, tile.cx + tile.sx / 2, tile.cy + tile.sy / 2);
+export function clipLakeTile(tile, depth, zones, why = null) {
+  const floor = waterFloorIn(zones, tile.cx - tile.sx / 2, tile.cy - tile.sy / 2, tile.cx + tile.sx / 2, tile.cy + tile.sy / 2, tile.z, why);
   if (floor === -Infinity) return depth;
   if (floor === Infinity) return 0;
   const d = Math.min(depth, tile.z - floor);
