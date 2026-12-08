@@ -127,7 +127,12 @@ is where each item's full text, numbers and file names now live.
       at y 0; the Garvey Court tunnel is one line. Not seen: the dry strips beside tunnels and the streets over the
       station tracks (towers in the way of every 35-degree view: wants driver's-seat shots).
     - Sweep matrix 2026-12-08: 147 cells, none failing (scratch/sweep_chunk2.log).
-    - Not run yet: the 16384 export; parallel waves on the desktop. Owed: a test-level scene for the tunnel fork
+    - **16384 run, 2026-12-08** (Chicago, 64 chunks, the app's route with the disk store; log
+      scratch/chunk1ter/chi16k_app.log): Generate 232 s, export 2062 s (city chunks 36-49 s, lake chunks 6-11 s),
+      zip 3.7 GB, 56,298 files; memory 10.4 GB at the median, 11.7 GB at the peak (4096: about 5 GB), so something
+      grows with the map: to trace. 8406 km of roads: nodes every 6 m to stay within what the game draws. Not loaded
+      in game.
+    - Not run yet: parallel waves on the desktop. Owed: a test-level scene for the tunnel fork
       (the unit test has the case).
   - water: lakes now planned once from the whole map (services/levelWater.js, 2026-12-07): which outlines are water,
     their levels and beds; chunks take their part (Lake Michigan 2.4 m as one grid; Chicago 4096 |dh| p99 0.16 m,
