@@ -340,7 +340,19 @@ function buildRoadEdgeDistance(roads, cell = 32) {
  * null: none; undefined: judged here). A chunk judging a riverbank outline from its window alone found Chicago's main
  * stem not flat or not wide enough and ran a ribbon down it to the seam, over the lake tiles the plan gave it.
  */
-export function planRivers({ features = [], toWorld, heightAt, roads = [], surfaceOf = null, levelOf = null }) {
+/**
+ * A chunk of a level (services/chunkedExport.js) knows the ground only inside its own window: known(x, y) says where.
+ * Its toWorld must not squeeze points outside the window onto its edge (services/chunkSeamRivers.js freeProjection):
+ * squeezed, a river ran along the window's edge and took the lowest ground it met there down into the chunk. A node
+ * outside the window takes no height from this chunk's ground (read there, it was the window's edge pixel: the
+ * South Branch stood 1.25 m lower south of a seam than north of it); it takes pinOf(x, y, kind, i), the surface a
+ * finished neighbour planned for the same river at that place, or none, and the never-rising rule runs through it. Nodes a finished neighbour planned inside this window are taken as planned too,
+ * so both chunks' pieces meet at one height at the seam. Returns surfaces: [[x, y, surface, kind, chain, i]] for every node
+ * known here, for the chunks after this one.
+ */
+export const RIVER_SEAM_RAMP_M = 100;   // a surface under a finished neighbour's at the seam rises to it over this
+
+export function planRivers({ features = [], toWorld, heightAt, roads = [], surfaceOf = null, levelOf = null, known = null, pinOf = null }) {
   const stats = { dry: 0, underground: 0, otherKinds: 0, chains: 0, pieces: 0, cutAtRoads: 0, widthFromOutline: 0, nodesInAreaWater: 0, nodesInOtherWater: 0 };
   const ways = [];
   for (const f of features) {
@@ -414,7 +426,10 @@ export function planRivers({ features = [], toWorld, heightAt, roads = [], surfa
 
   const edgeDistance = buildRoadEdgeDistance(roads);
   const rivers = [];
+  const surfaces = [];
+  let chainNo = -1;
   for (const chain of chains) {
+    chainNo++;
     const spec = RIVER_KINDS[chain.kind];
     const pts = resample(chain.pts, spec.spacing);
     if (pts.length < 2) continue;
@@ -474,26 +489,70 @@ export function planRivers({ features = [], toWorld, heightAt, roads = [], surfa
       const t = tangents[i]; const n = [-t[1], t[0]]; const r = CHANNEL_PROBE_M;
       return Math.min(heightAt(x, y), heightAt(x + n[0] * r, y + n[1] * r), heightAt(x - n[0] * r, y - n[1] * r));
     });
+    // (a chunk: the nodes whose ground it does not know, and the surfaces its finished neighbours planned)
+    const free = known ? centres.map(([x, y]) => !known(x, y)) : null;
+    const pin = pinOf ? centres.map(([x, y], i) => pinOf(x, y, chain.kind, i)) : null;
+    if (free) {
+      // (the median near the window's edge reads only ground from inside it: the nearest known node's)
+      const filled = new Uint8Array(ground.length); let last = NaN;
+      for (let i = 0; i < ground.length; i++) { if (!free[i]) last = ground[i]; else if (Number.isFinite(last)) { ground[i] = last; filled[i] = 1; } }
+      last = NaN;
+      for (let i = ground.length - 1; i >= 0; i--) { if (!free[i]) last = ground[i]; else if (!filled[i] && Number.isFinite(last)) ground[i] = last; }
+    }
     const med = runningMedian(ground, MEDIAN_N);
+    const acrossLow = free || pin ? new Float64Array(med.length).fill(Infinity) : null;
     // The median ignores a node's own low ground, and the ±3 m probe misses
     // the ribbon's edges: a surface kept at its neighbours' level over a dip
     // in the bed, or across a side slope, hangs metres above the ground (the
     // floating rivers of the 16k Salt Lake County report). Never above the
     // lowest ground across the full width at that node; this only lowers.
     for (let i = 0; i < med.length; i++) {
+      if (free?.[i]) continue;
       const [x, y] = centres[i]; const t = tangents[i]; const n = [-t[1], t[0]];
       let across = ground[i];
       for (let s = -1; s <= 1; s += 0.25) across = Math.min(across, heightAt(x + n[0] * s * widths[i] / 2, y + n[1] * s * widths[i] / 2));
       med[i] = Math.min(med[i], across);
+      if (acrossLow) acrossLow[i] = across;
     }
     // the water runs straight between nodes: where the ground halfway along
     // is far lower (a bend cutting across a bank), bring both ends down so it
     // clears by at most MID_FLOAT_M. Lowering more buries the streams below.
     for (let i = 1; i < med.length; i++) {
+      if (free && (free[i] || free[i - 1])) continue;
       const cap = heightAt((centres[i][0] + centres[i - 1][0]) / 2, (centres[i][1] + centres[i - 1][1]) / 2) + MID_FLOAT_M;
       if ((med[i] + med[i - 1]) / 2 > cap) { med[i] = Math.min(med[i], cap); med[i - 1] = Math.min(med[i - 1], cap); }
     }
-    for (let i = 1; i < med.length; i++) med[i] = Math.min(med[i], med[i - 1]);
+    if (!free && !pin) for (let i = 1; i < med.length; i++) med[i] = Math.min(med[i], med[i - 1]);
+    else {
+      const pinned = (i) => pin != null && Number.isFinite(pin[i]);
+      // a neighbour's surface where it planned one; no height of this chunk's own where it does not know the ground
+      for (let i = 0; i < med.length; i++) {
+        if (pinned(i)) { med[i] = pin[i]; stats.surfacesPinned = (stats.surfacesPinned || 0) + 1; }
+        else if (free?.[i]) { med[i] = Infinity; stats.surfacesUnknown = (stats.surfacesUnknown || 0) + 1; }
+      }
+      // never rising downstream, through the nodes with none of their own; a neighbour's surface stands as planned
+      for (let i = 1; i < med.length; i++) if (!pinned(i)) med[i] = Math.min(med[i], med[i - 1]);
+      // (a surface of this chunk's own under the neighbour's it runs into: it rises to it over the last
+      // RIVER_SEAM_RAMP_M, never over the lowest ground across the channel, so the two pieces meet without a step
+      // where the ground allows)
+      for (let i = 1; i < med.length; i++) {
+        if (!pinned(i) || pinned(i - 1) || !(med[i - 1] < med[i] - 0.02)) continue;
+        let d = 0; const top = med[i];
+        for (let k = i - 1; k >= 0 && !pinned(k); k--) {
+          d += fastHypot(centres[k + 1][0] - centres[k][0], centres[k + 1][1] - centres[k][1]);
+          if (d >= RIVER_SEAM_RAMP_M) break;
+          const want = Math.min(top - (top - med[k]) * (d / RIVER_SEAM_RAMP_M), acrossLow[k]);
+          if (want > med[k]) { med[k] = want; stats.surfacesRamped = (stats.surfacesRamped || 0) + 1; }
+        }
+        const step = top - med[i - 1];
+        if (step > 0.05) { stats.seamSteps = (stats.seamSteps || 0) + 1; stats.seamStepWorst = Math.max(stats.seamStepWorst || 0, step); }
+      }
+      // (nodes with no height at all, outside the window and before any known node: the next one's, so nothing
+      // downstream reads a number that is none; they lie outside what this chunk keeps)
+      let next = NaN;
+      for (let i = med.length - 1; i >= 0; i--) { if (Number.isFinite(med[i])) next = med[i]; else med[i] = Number.isFinite(next) ? next : 0; }
+      for (let i = 0; i < med.length; i++) if (!free?.[i]) surfaces.push([centres[i][0], centres[i][1], med[i], chain.kind, chainNo, i]);
+    }
     if (surfaceOf) {
       for (let i = 0; i < med.length; i++) {
         const z = surfaceOf(centres[i][0], centres[i][1], chain.kind);
@@ -514,6 +573,8 @@ export function planRivers({ features = [], toWorld, heightAt, roads = [], surfa
     };
     centres.forEach(([x, y], i) => {
       if (foreign[i]) { flush(); return; }
+      // (a chunk: of the nodes outside its window only the one next to a node inside is kept, for the cut at its edge)
+      if (free?.[i] && free[i - 1] !== false && free[i + 1] !== false) { flush(); return; }
       if (areas.some((a) => a.contains(x, y))) { stats.nodesInAreaWater++; flush(); return; }
       let edge = edgeDistance(x, y);
       if (i > 0) { // a road crossing between this node and the last
@@ -529,7 +590,7 @@ export function planRivers({ features = [], toWorld, heightAt, roads = [], surfa
     });
     flush();
   }
-  return { rivers, stats };
+  return { rivers, stats, surfaces };
 }
 
 // x ranges inside the polygon along the line at y (even-odd over every ring).

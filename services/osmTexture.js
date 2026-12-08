@@ -1999,6 +1999,11 @@ const createNoisePattern = (baseColor) => {
   if (_noiseCache.has(key)) return _noiseCache.get(key);
 
   const size = 256; // 256px is sufficient for a repeating noise tile
+  // (the same grain for the same colour every time (mulberry32 seeded from the colour): with Math.random two
+  // Generates of one map painted ~0.1 % of the terrain's squares with a different material, where the grain tipped a
+  // pixel across a material's colour threshold, and no two exports of one place could be compared square by square)
+  let seed = 0x9e3779b9; for (let k = 0; k < key.length; k++) seed = Math.imul(seed ^ key.charCodeAt(k), 0x01000193) >>> 0;
+  const rand = () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
@@ -2013,7 +2018,7 @@ const createNoisePattern = (baseColor) => {
   const data = imageData.data;
 
   for (let i = 0; i < data.length; i += 4) {
-    const val = (Math.random() - 0.5) * 20;
+    const val = (rand() - 0.5) * 20;
     data[i] = Math.max(0, Math.min(255, data[i] + val));
     data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + val));
     data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + val));
@@ -2024,9 +2029,9 @@ const createNoisePattern = (baseColor) => {
   // Larger grit
   ctx.fillStyle = "rgba(0,0,0,0.03)";
   for (let i = 0; i < 50; i++) {
-    const x = Math.random() * size;
-    const y = Math.random() * size;
-    const r = Math.random() * 2 + 1;
+    const x = rand() * size;
+    const y = rand() * size;
+    const r = rand() * 2 + 1;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();

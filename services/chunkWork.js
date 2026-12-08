@@ -12,7 +12,7 @@
 // private storage (services/chunkWorkOpfs.js). Its calls: write(name, data), read(name) -> Uint8Array | null,
 // remove(prefix), clear(), free() -> bytes free or null. Names are 'a/b' paths.
 
-const VERSION = 2;   // (2: the level's water plan keyed by outline, not by OSM id: a kept plan of the old kind is not read)
+const VERSION = 3;   // (2: the level's water plan keyed by outline, not by OSM id; 3: the plan keeps the lakes at the map's edge for the backdrop, and chunks take the level's look: a kept run of an older kind is not read)
 
 // (typed arrays as their bytes, and back)
 const bytesOf = (a) => (a instanceof Uint8Array ? a : new Uint8Array(a.buffer, a.byteOffset, a.byteLength));

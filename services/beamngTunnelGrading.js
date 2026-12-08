@@ -278,6 +278,15 @@ export function* solveExportTunnels(drivableRoads, terrainData, squareSize, brid
     if (freeZ && (freeZ[0] !== null || freeZ[1] !== null)) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: tunnel ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'}: ${freeZ.filter((v) => v !== null).length} end(s) cut by this chunk's grid take the level's own line for the tunnel (${freeZ.map((v) => (v === null ? 'its own end' : `${(v + terrainData.minHeight).toFixed(1)} m`)).join(', ')}).`);
     if (knownZ) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: tunnel ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'}: ${t.ok ? (t.seam ? `${t.seam.held} station(s) where the finished neighbours have the say at their heights, its own line moved by up to ${t.seam.shift.toFixed(2)} m to meet them` : 'no station in the seam\'s band on a road the neighbours handed on') : `left on the ground (${t.reason})`}${seamSeen.size ? `; the neighbours have this road as: ${[...seamSeen.keys()].map((k) => { const [from, kind] = k.split(':'); return `chunk ${from} ${kind === 'open' ? 'in the open' : `a ${kind} tunnel`}`; }).join(', ')}` : ''}.`);
     if (!t.ok) { out.skipped.push({ osm, reason: t.reason, length: t.length }); return null; }
+    // (a chunked level: the finished neighbours have this tunnel's road in the open where they keep the ground, and
+    // this chunk's own line lies more than a cut-and-cover dig under it there: the neighbour, with the tunnel's other
+    // end in sight, left it on the ground. Bored here it came up out of the ground at the seam, and the streets over
+    // its trench were carried on decks 8 m up (Chicago's station tracks, 2026-12-08). The neighbour's verdict holds.)
+    if (neighbourLeftTunnelOpen(t.seam, seamSeen)) {
+      const reason = `the finished neighbour${seamSeen.size > 1 ? 's have' : ' has'} this road on the ground at the seam, ${Math.abs(t.seam.shift).toFixed(1)} m over this chunk's own line for the tunnel (left on the ground, as there)`;
+      console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: tunnel ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'}: ${reason}.`);
+      out.skipped.push({ osm, reason, length: t.length }); return null;
+    }
     t.osm = osm;
     t.approachKinds = approaches.map((a) => (!a ? null : Number.isFinite(a.deckZ) ? `bridge (${(a.rock || []).length} rock pts)` : a.onBridge ? 'bridge (deck solved later)' : `road ${Math.round(pathLength(a.xy))} m`));
     t.key = `t${String(out.tunnels.length + 1).padStart(3, '0')}`;
@@ -488,6 +497,18 @@ export const DAM_BANKS_AGREE_M = 1.5;   // a dam's crest from its road's two end
 const CUTCOVER_MAX_DIG_M = 3;
 
 /** How deep a cut-and-cover tunnel's approaches cut below the ground (m). */
+/**
+ * A chunk's tunnel against its finished neighbours: true when they hold its road only in the open where they keep
+ * the ground (seen: Map "<chunk>:<tunnel kind or open>" -> stations) and the tunnel's own line had to move more than
+ * a cut-and-cover dig to meet them (seam: { held, shift }). The tunnel is then left on the ground, as the neighbour
+ * left it.
+ */
+export function neighbourLeftTunnelOpen(seam, seen) {
+  if (!seam || !seen?.size) return false;
+  for (const k of seen.keys()) if (!String(k).endsWith(':open')) return false;
+  return Math.abs(seam.shift) > CUTCOVER_MAX_DIG_M;
+}
+
 export function cutCoverDig(t) {
   let worst = 0;
   t.line.forEach((p, k) => {

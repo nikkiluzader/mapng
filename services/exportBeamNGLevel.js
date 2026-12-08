@@ -8,7 +8,10 @@ import { getTerrainHeightWorld } from './terrainLookup.js';
 import { viewDistanceMeters, fogDensityFor } from './viewDistance.js';
 import { planLevelTunnels } from './levelTunnelPlan.js';
 import { chooseRoadNodeSpacing } from './beamngDecalRoads.js';
-import { exportDataInputs, prefetchLidarDecks, surveyForChunk } from './beamngLidarDecks.js';
+import { exportDataInputs, prefetchLidarDecks, surveyForChunk, sampleMeanHeight } from './beamngLidarDecks.js';
+import { resolveRegionalBiome } from './beamngRegion.js';
+import { getBeamNGBiomeById } from './beamngBiomeCatalog.js';
+import { buildLevelBackdrop } from './levelBackdrop.js';
 import { BEAMNG_EXPORT_SERVICE_LOG, sanitizeLevelId, computeBeamNGTerrainSize, computeSquareSize } from './beamngExportBase.js';
 import { squareChunkLayout, SQUARE_CORE_PX, SQUARE_MARGIN_PX } from './chunkLayout.js';
 import { exportSquareInChunks } from './squareChunks.js';
@@ -210,24 +213,46 @@ async function exportSquareFromMap(terrainData, center, options, N) {
     } catch (err) { levelLidar = { skipped: `the survey could not be read (${err?.message || err})` }; }
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: lidar decks for the whole level: ${levelLidar.skipped ? `skipped: ${levelLidar.skipped}` : `${levelLidar.dataset}, ${levelLidar.nodes} nodes, ${(levelLidar.bytes / 1e6).toFixed(1)} MB, ${levelLidar.points} points; each chunk reads its part`}.`);
   }
+  // The regional look (biome) is the level's: chosen once from the whole map, as one grid chooses it (services/
+  // beamngStagePrepare.js). Each chunk chose its own from its own mean height, land cover and area before this.
+  let levelBiomeId = options.biomeId || null;
+  if (!levelBiomeId && n > 1) {
+    try {
+      const regional = resolveRegionalBiome({ lat: center.lat, lon: center.lng, meanHeightM: sampleMeanHeight(td), features: td.osmFeatures || [], mapAreaM2: (N * mpp) ** 2, landCover: td.landCover || null });
+      levelBiomeId = regional.biomeId;
+      console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: regional look for the whole level: ${getBeamNGBiomeById(levelBiomeId)?.label || levelBiomeId} (${regional.reason}); every chunk takes it.`);
+    } catch (e) { console.warn(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: the regional look could not be chosen for the whole level (${e?.message || e}); each chunk chooses its own.`); }
+  }
   // The surrounding backdrop is the level's, round its outer edge: no chunk builds one (each chunk's own stood round
-  // that chunk, through its neighbours). The level's own is not built yet for a map made in chunks: said here and in
-  // docs/open-items.md, not left to look like a failed download.
-  if (options.includeBackdrop) console.warn(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: backdrop asked for, left out: a map over ${SQUARE_CORE_PX} px is built in chunks and the surrounding backdrop is not built for those yet; the level ends at the map's edge (squareChunks: false exports one grid with its backdrop).`);
+  // that chunk, through its neighbours). The merge builds it once from the level terrain's finished border
+  // (services/levelBackdrop.js), with the water out over it.
+  const levelBounds = td.bounds; const levelMin = Number(td.minHeight); const hasBackgroundMask = !!(td.backgroundMask || options.backgroundMask);
+  const levelExtras = options.includeBackdrop ? async (ctx) => {
+    const src = options.backdropElevationSource || 'global30m';
+    const say = (text, f) => onProgress?.({ step: text, pct: 93, phase: 'zip', phaseFraction: 0.1 + 0.5 * (f || 0), phaseWeights: CHUNKED_PHASE_WEIGHTS });
+    say(`Building the surrounding backdrop (${src === 'global30m' ? 'global 30 m' : src.toUpperCase()} elevation + satellite imagery, 8 tiles)…`, 0);
+    return buildLevelBackdrop({
+      ...ctx, bounds: levelBounds, mapMinHeight: levelMin, options, biome: getBeamNGBiomeById(levelBiomeId) || null, hasBackgroundMask,
+      onProgress: (text, f) => say(`Backdrop: ${String(text).replace(/\.\.\.$/, '…')}`, f),
+      log: (m) => console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: ${m}`),
+    });
+  } : null;
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: backdrop: ${options.includeBackdrop ? 'one for the whole level, built by the merge from the finished terrain\'s border; no chunk builds its own' : 'not asked for'}.`);
   // (the DecalRoad node spacing for the whole level's roads, as one grid chooses it: services/beamngDecalRoads.js)
   const nodeBudget = chooseRoadNodeSpacing(td.osmFeatures || [], { apply: false });
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: road nodes every ${nodeBudget.spacing.toFixed(2)} m in every chunk: ${nodeBudget.lengthKm.toFixed(0)} km of roads in the whole level, ~${nodeBudget.estimatedNodes} DecalRoad nodes at 2 m${nodeBudget.spacing > 2 ? ', past what BeamNG draws at load' : ', within what BeamNG draws at load'}.`);
   const memory = options.zipSink ? null : memorySink();
   const writer = createZipStreamWriter(options.zipSink || memory);
-  const { chunks, report } = await exportSquareInChunks({
+  const { chunks, report, reportJson, structureChecks, ingameProbes } = await exportSquareInChunks({
     JSZip, td, center, levelName, work, releaseMap: options.releaseMap === true,
     sink: { put: (p, d) => writer.add(p, d), has: (p) => writer.has(p) },
     signal: options.signal || null,
     exportChunk: (ctd, cc, opts) => exportBeamNGLevel(ctd, cc, opts),
     levelInfo: levelInfoFor(options.viewDistance, N * mpp),
+    levelExtras,
     // (each chunk's own steps stay in the log; the card shows the chunk being made. No step cache: a chunk is not the
     // map the cache knows)
-    options: { ...options, includeBackdrop: false, levelName, levelTunnels, levelRoadNodeSpacingM: nodeBudget.spacing, ...(levelLidar ? { levelLidarFor: (off) => surveyForChunk(levelLidar, off) } : {}), zipSink: undefined, stepCache: null, onProgress: undefined, chunkWork: undefined, releaseMap: undefined },
+    options: { ...options, includeBackdrop: false, ...(levelBiomeId ? { biomeId: levelBiomeId } : {}), levelName, levelTunnels, levelRoadNodeSpacingM: nodeBudget.spacing, ...(levelLidar ? { levelLidarFor: (off) => surveyForChunk(levelLidar, off) } : {}), zipSink: undefined, stepCache: null, onProgress: undefined, chunkWork: undefined, releaseMap: undefined },
     // (the lines the window shows: translated there by services/statusLines.js, statusLines.chunkCutting /
     // chunkExporting / chunkDone / chunksPlanWater / chunksMerging)
     onProgress: (p) => {
@@ -250,7 +275,7 @@ async function exportSquareFromMap(terrainData, center, options, N) {
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: level ZIP: ${written.files} file(s), ${(written.bytes / 2 ** 20).toFixed(1)} MB${written.zip64 ? ', ZIP64 (over 65,535 files or 4 GB)' : ''}.`);
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square map written in ${((performance.now() - t0) / 1000).toFixed(1)} s: ${chunks.map((c) => `${c.key} ${(c.ms / 1000).toFixed(1)} s`).join(', ')}.`);
   onProgress?.({ step: 'Done', pct: 100, elapsedMs: performance.now() - t0 });
-  return { blob: memory ? memory.blob() : null, filename: `${levelName}.zip`, structureChecks: [], ingameProbes: null, report: report || '', reportJson: null, steps: chunks.map((c) => ({ step: `chunk ${c.key}`, ms: c.ms })), reused: [] };
+  return { blob: memory ? memory.blob() : null, filename: `${levelName}.zip`, structureChecks: structureChecks || null, ingameProbes: ingameProbes || null, report: report || '', reportJson: reportJson || null, steps: chunks.map((c) => ({ step: `chunk ${c.key}`, ms: c.ms })), reused: [] };
 }
 
 async function runBeamNGLevelExport(terrainData, center, options, jobLog) {

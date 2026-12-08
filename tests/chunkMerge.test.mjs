@@ -280,3 +280,51 @@ test('the road node spacing can be asked for a whole level without setting it', 
   assert.equal(chooseRoadNodeSpacing(long).spacing, b.spacing); assert.equal(exportState.roadNodeSpacingM, b.spacing);
   exportState.roadNodeSpacingM = ROAD_NODE_SPACING_M;
 });
+
+test('terrain mode: what is built once for the level (its backdrop) goes in at the root, and the report is the level\'s', async () => {
+  const N = 16; const files = new Map(); const logs = []; let asked = null;
+  const sink = { put: (p, d) => { files.set(p, d); }, has: (p) => files.has(p) };
+  const merger = createMergerT(sink, 'L', { log: (m) => logs.push(m), terrain: {
+    N, squareSize: 2, base: 90, maxHeight: 20, texture: null,
+    levelExtras: async (ctx) => {
+      asked = { ref: ctx.ref, N: ctx.lt.N, sq: ctx.squareSize, level: ctx.levelName, sample: ctx.sampleObject('WaterBlock'), none: ctx.sampleObject('River') };
+      return { files: [{ rel: 'map_assets/custom_assets/terrain_backdrop/terrain_backdrop.dae', data: 'DAE' }], objects: [{ group: 'level_objects', o: { class: 'TSStatic', name: 'terrain_backdrop' } }, { group: 'Water', o: { class: 'WaterBlock', name: 'lake_bd0_0' } }] };
+    },
+  } });
+  const chunk = async (key, x0, core) => {
+    const z = new JSZipT(); const lv = `L_c${key}`; const b = `levels/${lv}/`;
+    z.file(`${b}main/MissionGroup/items.level.json`, JSON.stringify({ class: 'TerrainBlock', name: 'theTerrain', position: [-8, -8, 1], squareSize: 2, maxHeight: 5 }));
+    z.file(`${b}main/MissionGroup/Water/items.level.json`, JSON.stringify({ class: 'WaterBlock', name: 'lake_0_0', position: [1, 1, 1], rippleTex: `/levels/${lv}/map_assets/official_assets/x/ripple.dds` }));
+    z.file(`${b}info.json`, JSON.stringify({ title: 'x' }));
+    z.file(`${b}mapng_source/export_report.json`, JSON.stringify({ format: 'mapng-export-report', level: lv, terrain: { width: 10 }, options: { levelName: lv, chunkCore: [0, 0, 8, 10] }, mapData: { count: 3 }, report: `chunk ${key}` }));
+    const size = 10;
+    await merger.add({ zip: z, key, levelName: lv, offsetM: { x: x0 - 3, y: 0 }, minHeight: 95, win: { x0, y0: 0, size }, core, heights: new Float32Array(size * size).fill(100), layers: new Uint8Array(size * size), materialNames: ['A'] });
+  };
+  await chunk('0_0', 0, [0, 0, 8, 10]);
+  await chunk('1_0', 6, [8, 0, 16, 10]);
+  await merger.finish();
+  assert.deepEqual({ ref: asked.ref, N: asked.N, sq: asked.sq, level: asked.level, none: asked.none }, { ref: 90, N, sq: 2, level: 'L', none: null });
+  assert.equal(asked.sample.rippleTex, '/levels/L/map_assets/official_assets/x/ripple.dds', 'a chunk\'s water object, its paths the level\'s');
+  assert.equal(files.get('levels/L/map_assets/custom_assets/terrain_backdrop/terrain_backdrop.dae'), 'DAE');
+  const lines = async (p) => (await new Response(files.get(p)).text()).split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  assert.ok((await lines('levels/L/main/MissionGroup/level_objects/items.level.json')).some((o) => o.name === 'terrain_backdrop'));
+  const water = await lines('levels/L/main/MissionGroup/Water/items.level.json');
+  assert.ok(water.some((o) => o.name === 'lake_bd0_0') && water.length === 3, 'the backdrop\'s water beside the chunks\' own');
+  // the first chunk's report as data is held back for the level's own (services/chunkedExport.js writes it)
+  assert.ok(!files.has('levels/L/mapng_source/export_report.json'));
+  const j = await merger.takeReportJson();
+  assert.equal(j.level, 'L_c0_0'); assert.equal(j.mapData.count, 3);
+  assert.equal(await merger.takeReportJson(), null, 'taken once');
+});
+
+test('terrain mode: a failing level extra leaves the level whole', async () => {
+  const files = new Map(); const logs = [];
+  const merger = createMergerT({ put: (p, d) => { files.set(p, d); }, has: (p) => files.has(p) }, 'L', { log: (m) => logs.push(m), terrain: { N: 16, squareSize: 2, base: 90, maxHeight: 20, texture: null, levelExtras: async () => { throw new Error('no tiles'); } } });
+  const z = new JSZipT();
+  z.file('levels/L_c0_0/main/MissionGroup/items.level.json', JSON.stringify({ class: 'TerrainBlock', name: 'theTerrain', position: [-8, -8, 1], squareSize: 2, maxHeight: 5 }));
+  z.file('levels/L_c0_0/info.json', JSON.stringify({ title: 'x' }));
+  await merger.add({ zip: z, key: '0_0', levelName: 'L_c0_0', offsetM: { x: 0, y: 0 }, minHeight: 95, win: { x0: 0, y0: 0, size: 16 }, core: [0, 0, 16, 16], heights: new Float32Array(256).fill(100), layers: new Uint8Array(256), materialNames: ['A'] });
+  await merger.finish();
+  assert.ok(files.has('levels/L/art/terrains/terrain.ter'));
+  assert.ok(logs.some((l) => /level extras: left out.*no tiles/.test(l)));
+});

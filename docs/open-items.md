@@ -91,23 +91,44 @@ is where each item's full text, numbers and file names now live.
     one grid 460); (6) the level's centre stands for the place in every chunk (road rules, sky, clock, description,
     mapng.json); fog with the view distance; sky, clouds and water plane not moved with the first chunk; (7) long
     tunnels planned once on the square route too.
+  - **Second pass, 2026-12-08 (Chicago 4096 with the backdrop on, both exports from the same code: ab_one4kg /
+    ab_app4kh, logs scratch/chunk1ter/chi4k_oneg.log, chi4k_apph.log).** Done, each with a test:
+    - **The level's backdrop** (services/levelBackdrop.js): built once by the merge from the finished terrain's
+      border, backdrop water included. Against one grid: 12 meshes, the same 149,508 vertices in plan, heights within
+      1 mm at p99; 183 water objects at the same places, surfaces within 0.11 m.
+    - **Regional look** chosen once for the level (each chunk chose from its own window).
+    - **River surfaces across a seam** (services/chunkSeamRivers.js): a chunk plans rivers with a projection that
+      does not squeeze outside points onto its edge, and takes the finished neighbour's surface by place. South Branch:
+      4.39 m both sides of y 0 (was 4.39 / 3.14), then down to 2.73 by y -558 (one grid by y -471).
+    - **The level's report data and the export's result** (structure checks, in-game probes, report JSON).
+    - **Paint between two runs**: the ground texture's grain was random; seeded. One grid against chunks still differs
+      on 0.83 % of squares (real, at seams and tunnels).
+    - **Folded tunnel** (Lower Wacker Service Drive at Garvey Court): docs/known-issues.md; plot
+      scratch/riverhole/chain_before_after.png.
+    - **A tunnel the finished neighbour left on the ground** is left on the ground in the next chunk too when its own
+      line lies over 3 m under the neighbour's road (two station tunnels no longer come up out of the ground at y 0).
+    - **The web app's chunk store** (browser private storage) checked in a headless browser: Flagstaff 4096, 4 chunks,
+      3 min 35 s, 243 MB zip, heap peak 2.4 GB, 511 MB of inputs in the store, emptied afterwards
+      (scratch/verify-pw/e2e_chunks_web.mjs, chunks_web.log).
   - **Still different from one grid (open):**
-    - **No backdrop on a chunked map.** Chunks are told not to build one (each would stand round its own chunk); the
-      level's own, round the merged terrain, is not built yet. The log says so. Done means: one backdrop from the
-      merged terrain's border, backdrop water included.
-    - **River surface steps at a seam:** South Branch 4.39 m in chunk 0_0, 3.14 m where chunk 0_1 takes over at y 0
-      (one grid holds 4.39 to y -300, then 2.73); each chunk judges its own river surface. Seen as a pale band in
-      game. The level's plan has the surfaces (riversFor) but, made on Generate's ground, came out 1.6 m off one
-      grid's; wanted: a later chunk takes the finished neighbour's surface at the seam, as roads do.
+    - **A long tunnel chain cut by a chunk's grid gets its own verdict in each chunk.** Chicago's station tracks
+      (33 ways, 1712 m): one grid leaves the whole chain on the ground (a cut-and-cover box would dig 7.0 m into ground
+      at road level); chunk 0_0 sees part of it with its south end cut, bores 13 ways; chunk 0_1 bores 963 m. The
+      streets over the trench (West Adams, South Canal by (-800, -75)) are then carried on a deck 8 m up
+      (scratch/chunkab/sect_adams_g.png): most of the 93 roads over 0.5 m off. Wanted: the bored-or-not verdict made
+      once for the level, like the water plan (services/levelTunnelPlan.js has the lines, not the verdicts). West
+      Jackson Boulevard's bridge by (-721, -215), 6.5 m lower in the chunk, is beside it: look again after.
     - **Content caps are per chunk:** one grid stops at 50,000 barrier pieces for the level (Chicago 4096 hits it,
-      fences missing in the south-west), each chunk has its own 50,000: the chunked level has 4,000 more fences.
+      fences missing in the south-west), each chunk has its own 50,000: the chunked level has ~4,500 more objects.
       A decision for the user: caps per level (the same as one grid) or per chunk (more built).
-    - **93 roads over 0.5 m off,** nearly all at the seams' tunnels and stacked streets (Lower Wacker by (-564, 71),
-      Garvey Court by (-20, 704)) and West Jackson Boulevard's bridge by (-721, -215), 6.7 m high: not traced.
-    - **The export's result** has no structure checks, in-game probes or report JSON for a chunked map (the app
-      treats all three as optional).
-    - Terrain paint differs on 0.9 % of squares; TerrainBlock stores 105 m (40 m margins) against one grid's 30 m:
-      1.6 mm steps, left as planned.
+    - TerrainBlock stores 105 m (40 m margins) against one grid's 30 m: 1.6 mm steps, left as planned.
+    - In game 2026-12-08 (ab_app4kh; sheets scratch/chunkab/ingame2/sheet1.jpg, sheet2.jpg, cameras on them): the
+      backdrop stands round the map and joins it, its river carries on from the map's; the South Branch has no band
+      at y 0; the Garvey Court tunnel is one line. Not seen: the dry strips beside tunnels and the streets over the
+      station tracks (towers in the way of every 35-degree view: wants driver's-seat shots).
+    - Sweep matrix 2026-12-08: 147 cells, none failing (scratch/sweep_chunk2.log).
+    - Not run yet: the 16384 export; parallel waves on the desktop. Owed: a test-level scene for the tunnel fork
+      (the unit test has the case).
   - water: lakes now planned once from the whole map (services/levelWater.js, 2026-12-07): which outlines are water,
     their levels and beds; chunks take their part (Lake Michigan 2.4 m as one grid; Chicago 4096 |dh| p99 0.16 m,
     scratch/chunk1ter/terdiff_chi4k_water.png). River surfaces stay per chunk: planned on Generate's ground they came
@@ -140,13 +161,11 @@ is where each item's full text, numbers and file names now live.
     scratch/riverhole/hole_zone_before_after.png. The export log now has a "Lake tiles at tunnels" line (pieces cut,
     held, left out, and where, with the zone that decided). Chicago 4096 still drops 224-737 tiles per chunk where a
     tube runs along the river at water level (water between its road and roof, beside its wall): look at those strips.
-    Follow-up: that tunnel's line folds back on itself at the portal (a hairpin, 642 -> 767 -> 683) and the 22 m
-    widening comes from it: look at how the two ways got joined.
   - In game 2026-12-08, Chicago 8192 (ab_app8k, 16 chunks): seams clean (worst extra steps 0.42 / 0.31 m at x -2048,
     0.31 at x 0, 0.30 at y 2048, none elsewhere); 838 s level load, 70 s texture reload after it (as intended).
     Innsbruck 4096 (ab_ibk4k): seams clean in 12 shots (scratch/chunk1ter/ibk_seam_sheet.jpg); a grey sheet over
     the east bank was the engine's mesh budget after loading the 8k level first, not the export (docs/known-issues.md).
-  - zip 584 MB vs 461 MB one grid at Chicago 4096: cause not traced yet.
+  - zip: 479 MB against one grid's 470 MB at Chicago 4096 (was 584: the cubemap, flag and map data were in every chunk).
   Step 0 done (Chicago 4096 A/B: per-chunk fixed cost ~5 s; the overview must be coarse). Done means a 16384 export on the
   desktop within a few GB, sweep matrix clean, seams clean in game, terrain paintable in the World Editor.
 

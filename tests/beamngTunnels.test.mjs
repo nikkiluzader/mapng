@@ -190,6 +190,24 @@ test('a ramp splitting off inside a tunnel: one group, the main path and its bra
   assert.deepEqual(trees[0].branches[0].xy[0], [0, 100], 'the branch starts at the junction');
 });
 
+test('two carriageways that part and meet again inside a tunnel: the main path does not fold back through the fork', () => {
+  // a stem from the south to a fork at (0, 0); two carriageways 5 m apart run north 60 m; a short link joins their
+  // north ends; the east one runs on 10 m to the portal
+  const stem = { xy: [[0, -40], [0, 0]] };
+  const west = { xy: [[0, 0], [-2.5, 5], [-2.5, 60]] };
+  const east = { xy: [[0, 0], [2.5, 5], [2.5, 60]] };
+  const link = { xy: [[-2.5, 60], [2.5, 60]] };
+  const out = { xy: [[2.5, 60], [2.5, 70]] };
+  const { trees } = chainTunnelParts([stem, west, east, link, out]);
+  assert.equal(trees.length, 1);
+  const xy = trees[0].main.xy;
+  const keys = xy.map((p) => p.join(','));
+  assert.equal(new Set(keys).size, keys.length, `no point passed twice: ${keys.join(' ')}`);
+  // (north all the way: no step back south)
+  for (let i = 1; i < xy.length; i++) assert.ok(xy[i][1] >= xy[i - 1][1] - 1e-9, `the main path runs on north: ${keys.join(' ')}`);
+  assert.deepEqual(xy[xy.length - 1], [2.5, 70]);
+});
+
 test('a branch off a branch inside a tunnel: the main tunnel and its branch built, only the sub-branch left over', () => {
   const main = [{ xy: [[0, -200], [0, 100]] }, { xy: [[0, 100], [0, 200]] }];
   const ramp = [{ xy: [[0, 100], [20, 150]] }, { xy: [[20, 150], [30, 220]] }];
@@ -827,4 +845,15 @@ test('twin bores side by side: the wingwalls facing each other meet as one media
   // a tunnel far off is left alone
   const c = twin(200);
   assert.equal(fitTwinBores([twin(0), c]), 0);
+});
+
+test('a chunk leaves a tunnel on the ground where its finished neighbour has the road in the open, metres over its line', async () => {
+  const { neighbourLeftTunnelOpen } = await import('../services/beamngTunnelGrading.js');
+  assert.equal(neighbourLeftTunnelOpen({ held: 65, shift: -6.76 }, new Map([['0_0:open', 65]])), true);
+  // (the neighbour built the tunnel too: its tube is followed, however far the line moved)
+  assert.equal(neighbourLeftTunnelOpen({ held: 65, shift: -6.76 }, new Map([['0_0:open', 5], ['0_0:bored', 60]])), false);
+  // (an open approach that meets this chunk's line: the portal lies in this chunk)
+  assert.equal(neighbourLeftTunnelOpen({ held: 12, shift: 0.4 }, new Map([['0_0:open', 12]])), false);
+  assert.equal(neighbourLeftTunnelOpen(null, new Map()), false);
+  assert.equal(neighbourLeftTunnelOpen({ held: 3, shift: 9 }, new Map()), false);
 });

@@ -141,7 +141,7 @@ export function levelTerrainRange(min, max, margin = LEVEL_TERRAIN_MARGIN_M) {
  * terrain.ter, heightmap and base texture are written once for the whole map. Maps up to the core size are one chunk.
  * Returns exportChunked's result.
  */
-export async function exportSquareInChunks({ JSZip, td, center, levelName, exportChunk, options = {}, levelInfo = null, onProgress = () => {}, log = () => {}, signal = null, sink = null, core = SQUARE_CORE_PX, margin, work = null, releaseMap = false }) {
+export async function exportSquareInChunks({ JSZip, td, center, levelName, exportChunk, options = {}, levelInfo = null, levelExtras = null, onProgress = () => {}, log = () => {}, signal = null, sink = null, core = SQUARE_CORE_PX, margin, work = null, releaseMap = false }) {
   const W = Number(td.width);
   if (td.height !== td.width || (W & (W - 1)) !== 0) throw new Error(`a map exported in chunks with one terrain must be a square power of two (${td.width} x ${td.height})`);
   const mpp = computeSquareSize(td);
@@ -167,6 +167,8 @@ export async function exportSquareInChunks({ JSZip, td, center, levelName, expor
       { path: 'shared_nm_sm.png', blob: await makeNormalBlob(0, 1024) }, { path: 'shared_r_sm.png', blob: await makeRoughnessBlob(180, 0, 1024) },
     ],
     heightmapPng: (lt) => heightmapPngFromStored(lt.heights, lt.N),
+    // (built once from the merged terrain: the caller's, with the water plan's lakes that reach the map's edge)
+    levelExtras: levelExtras ? (ctx) => levelExtras({ ...ctx, edgeLakes: waterMeta?.edgeLakes || [] }) : null,
   };
   // the level's standing water, decided once from the whole map (services/levelWater.js); a single chunk is the map
   // (work: the chunk store, services/chunkWork.js; what a run that stopped finished, and the inputs it cut)
@@ -199,7 +201,7 @@ export async function exportSquareInChunks({ JSZip, td, center, levelName, expor
       try {
         water = planLevelWater(td, { squareSize: mpp, seaLevelOffset: options.seaLevelOffset, shallow: !(options.shapeTerrain !== false && options.shapeExtras !== false), log });
       } catch (e) { log(`level water: the whole map's plan failed (${e?.message || e}); each chunk plans its own`); water = null; }
-      waterMeta = water ? { levels: water.levelEntries(), report: water.report } : { none: true };
+      waterMeta = water ? { levels: water.levelEntries(), report: water.report, edgeLakes: water.edgeLakes() } : { none: true };
       if (work) await work.putMeta('water', waterMeta);
     } else log(`level water: the plan kept from the run that stopped (${waterMeta.none ? 'none' : `${waterMeta.levels.length} lake level(s)`})`);
   }
@@ -269,6 +271,8 @@ export async function exportSquareInChunks({ JSZip, td, center, levelName, expor
   return exportChunked({
     JSZip, W, H: W, center, mpp, levelName, options, levelInfo, onProgress, log, signal, sink, layout, terrain, overlap,
     work, finishedKeys,
+    // (the level's own terrain for its report: the whole map's, not the first chunk's)
+    reportTerrain: { bounds: td.bounds, minHeight: Number(td.minHeight), maxHeight: Number(td.maxHeight), mpp },
     // (a chunk's input goes once its finished result is kept)
     onChunkSaved: work ? (c) => work.dropInput(c.key) : null,
     generateChunk: (c) => (work ? restore(c) : cutter.cut(c)),

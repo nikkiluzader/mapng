@@ -6,8 +6,9 @@ import { levelCrossingBarriers } from './levelCrossingBarriers.js';
 import { findBridgeTowers, towerHouseTags } from './bridgeTowers.js';
 import {
   CHANNEL_BED_MAX_M, CHANNEL_ROAD_CLEAR_M, carveRiverChannels, carveWaterUnderDecks, fillRemnants, levelUnderDecks,
-  lowerSeabed, planLakes, planRivers,
+  lowerSeabed, planLakes, planRivers, RIVER_SEAM_RAMP_M,
 } from './beamngWater.js';
+import { chunkRiverRules, freeProjection } from './chunkSeamRivers.js';
 import { geoToWorldPoint } from './terrainLookup.js';
 import { part } from './tagModels.js';
 import { buildingsUnderDecks } from './buildingsUnderDecks.js';
@@ -286,20 +287,32 @@ export async function exportStructures(ex) {
   // bed: 1.3 m under the lake beside it)
   let riverPlan = null;
   const waterPlan = ex.options?.levelWater || null;
+  const chunkRivers = ex.options?.levelTerrainChunk === true && Number.isFinite(ex.options?.levelSizeM) && ex.levelCentreXY
+    ? chunkRiverRules({ windowM: exportTerrainData.width * squareSize, levelSizeM: ex.options.levelSizeM, levelCentreXY: ex.levelCentreXY, seamRivers: ex.options.seamRivers || null, chunkMin: Number(exportTerrainData.minHeight) || 0 })
+    : null;
   // (a lake's level from the level's plan, here world z over this chunk's lowest point)
   const plannedLevelOf = waterPlan ? (f) => { const v = waterPlan.levelOf(f); return v == null ? v : v - (Number(exportTerrainData.minHeight) || 0); } : null;
   if (includeWater) {
     try {
       riverPlan = planRivers({
         features: exportTerrainData.osmFeatures || [],
-        toWorld: (lat, lng) => geoToWorldPoint(lat, lng, exportTerrainData, squareSize, 0),
+        // (a chunk: places outside its window stay where they are, services/chunkSeamRivers.js)
+        toWorld: chunkRivers ? freeProjection(exportTerrainData, squareSize) : (lat, lng) => geoToWorldPoint(lat, lng, exportTerrainData, squareSize, 0),
         heightAt: (x, y) => getTerrainHeightAtWorldXY(x, y, exportTerrainData, squareSize),
         roads: riverRoads(),
         // (a chunk of a level: the surfaces the whole map planned, services/levelWater.js)
         surfaceOf: waterPlan?.riversFor ? waterPlan.riversFor(Number(exportTerrainData.minHeight) || 0) : null,
         // (and which outlines are area water, with no ribbon in them)
         levelOf: plannedLevelOf,
+        // (a chunk of a level: where it knows the ground, and its finished neighbours' surfaces, services/chunkSeamRivers.js)
+        ...(chunkRivers ? { known: chunkRivers.known, pinOf: chunkRivers.pinOf } : {}),
       });
+      if (chunkRivers) {
+        const st = riverPlan.stats; const zMin = Number(exportTerrainData.minHeight) || 0;
+        // (handed to the chunks after this one, absolute heights)
+        ex.finalRivers = (riverPlan.surfaces || []).map(([x, y, z, kind, chain, i]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100, Math.round((z + zMin) * 1000) / 1000, kind, chain, i]);
+        console.log(`${BEAMNG_EXPORT_SERVICE_LOG} River surfaces in this chunk: ${st.surfacesPinned || 0} node(s) at the height a finished neighbour planned, ${st.surfacesUnknown || 0} outside this chunk's window take no height from its ground (the never-rising rule runs through them), ${st.surfacesRamped || 0} raised toward a neighbour's surface over the last ${RIVER_SEAM_RAMP_M} m before it; ${st.seamSteps ? `${st.seamSteps} place(s) where this chunk's surface still meets a neighbour's from below (the ground across the channel is lower; worst ${st.seamStepWorst.toFixed(2)} m)` : 'no step up to a neighbour\'s surface left'}; ${ex.finalRivers.length} node(s) handed to the chunks after this one.`);
+      }
       if (waterPlan?.riversFor) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} River surfaces from the level's plan: ${riverPlan.stats.surfacesPlanned || 0} node(s) at the whole map's surface, ${riverPlan.stats.surfacesOwn || 0} judged here (no planned node of their kind near).`);
       if (plannedLevelOf) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} River outlines from the level's plan: ${riverPlan.stats.areasPlanned || 0} area water (no ribbon in them), ${riverPlan.stats.nodesInAreaWater || 0} river node(s) left out inside area water.`);
       // (a test hook, as __MAPNG_STRUCT_DEBUG: the planned rivers)

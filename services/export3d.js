@@ -47,7 +47,8 @@ let _cachedTurned = null;
 
 const _ensureCache = (data) => {
   // Use bounds as identity — same bounds = same projection
-  const dataId = `${data.bounds.north},${data.bounds.south},${data.bounds.east},${data.bounds.west},${data.bounds.angle || 0},${data.width},${data.height}`;
+  // (cacheTag: a second set of heights over the same footprint, the level backdrop's, services/levelBackdrop.js)
+  const dataId = `${data.bounds.north},${data.bounds.south},${data.bounds.east},${data.bounds.west},${data.bounds.angle || 0},${data.width},${data.height},${data.cacheTag || ''}`;
   if (_cachedDataId !== dataId) {
     _cachedDataId = dataId;
     const realWidthMeters = mapWidthMetres(data.bounds);

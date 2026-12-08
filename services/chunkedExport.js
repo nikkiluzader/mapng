@@ -5,6 +5,7 @@
 import { chunkLayout, levelLattice, CHUNK_PX, OVERLAP_PX } from './chunkLayout.js';
 import { createChunkMerger } from './chunkMerge.js';
 import { seamRoadLookup } from './chunkSeamRoads.js';
+import { seamRiverLookup } from './chunkSeamRivers.js';
 
 export const SEAM_EASE_PX = 64;
 
@@ -74,7 +75,7 @@ export function chunkReportLine(text) {
  * cache: the export never downloads); exportChunk(terrainData, center, options) -> the export's result (blob,
  * finalHeights, finalMinHeight); options: the export's options for every chunk.
  */
-export async function exportChunked({ JSZip, footprint, W, H, center, mpp, levelName, generateChunk, exportChunk, options = {}, size = CHUNK_PX, overlap = OVERLAP_PX, levelInfo = null, onProgress = () => {}, log = () => {}, signal = null, sink = null, layout = null, terrain = null, work = null, finishedKeys = null, onChunkSaved = null }) {
+export async function exportChunked({ JSZip, footprint, W, H, center, mpp, levelName, generateChunk, exportChunk, options = {}, size = CHUNK_PX, overlap = OVERLAP_PX, levelInfo = null, onProgress = () => {}, log = () => {}, signal = null, sink = null, layout = null, terrain = null, work = null, finishedKeys = null, onChunkSaved = null, reportTerrain = null }) {
   const L = levelLattice(center, mpp, W, H);
   // (layout: chunks laid out by the caller, a square map's (services/chunkLayout.js squareChunkLayout), cut from the
   // finished map by generateChunk; terrain: the level gets one real terrain from every chunk's core
@@ -82,7 +83,7 @@ export async function exportChunked({ JSZip, footprint, W, H, center, mpp, level
   const chunks = layout || chunkLayout(footprint, W, H, { size, overlap });
   if (layout) log(`${chunks.length} chunk(s) over a ${W} x ${H} map (windows ${[...new Set(chunks.map((c) => c.size))].join(', ')} px; cores ${[...new Set(chunks.map((c) => `${c.core[2] - c.core[0]} x ${c.core[3] - c.core[1]}`))].join(', ')})${terrain ? '; one real terrain' : ''}`);
   else log(`${chunks.length} chunk(s) of ${size} px (overlap ${overlap}) over a ${W} x ${H} footprint grid`);
-  const finished = []; const times = []; const reports = []; const lines = [];
+  const finished = []; const times = []; const reports = []; const lines = []; const checks = {};
   const say = (m) => { lines.push(m); log(m); };
   // (each chunk goes into the level as soon as it is exported, and its zip is let go: services/chunkMerge.js
   // createChunkMerger. The sink is the caller's streamed zip (services/zipStreamWriter.js, ZIP64 when needed) or,
@@ -111,7 +112,7 @@ export async function exportChunked({ JSZip, footprint, W, H, center, mpp, level
     if (work && done.has(c.key)) {
       const rec = await work.getResult(c.key).catch((e) => { log(`chunk ${c.key}: its kept result could not be read (${e?.message || e}); exported again`); return null; });
       if (rec?.zip) {
-        res = { blob: rec.zip, report: rec.report || '', finalHeights: rec.finalHeights, finalLayers: rec.finalLayers, finalMaterialNames: rec.finalMaterialNames, finalMinHeight: rec.finalMinHeight, finalRoads: rec.finalRoads || [] };
+        res = { blob: rec.zip, report: rec.report || '', finalHeights: rec.finalHeights, finalLayers: rec.finalLayers, finalMaterialNames: rec.finalMaterialNames, finalMinHeight: rec.finalMinHeight, finalRoads: rec.finalRoads || [], finalRivers: rec.finalRivers || [], structureChecks: rec.structureChecks || null };
         reused = true;
         onProgress({ chunk: k + 1, of: chunks.length, step: 'reused' });
       } else done.delete(c.key);
@@ -122,13 +123,15 @@ export async function exportChunked({ JSZip, footprint, W, H, center, mpp, level
       seamBlend = seamBlendFor(c, finished);
       // (the finished chunks' solved road heights, in this chunk's own metres: held in the seam's band)
       const seamRoads = seamBlend && options.seamRoadPins !== false ? seamRoadLookup(finished.filter((f) => f.roads?.length).map((f) => ({ key: f.key, roads: f.roads, owns: (x, y) => { const gx = c.x0 + c.size / 2 + x / mpp; const gy = c.y0 + c.size / 2 - y / mpp; return gx >= f.core[0] && gx <= f.core[2] && gy >= f.core[1] && gy <= f.core[3]; }, dx: f.off.x - off.x, dy: f.off.y - off.y }))) : null;
+      // (and the river surfaces they planned: taken where this chunk's rivers meet them, services/chunkSeamRivers.js)
+      const seamRivers = seamRiverLookup(finished.filter((f) => f.rivers?.length).map((f) => ({ key: f.key, rivers: f.rivers, dx: f.off.x - off.x, dy: f.off.y - off.y, owns: (x, y) => { const gx = c.x0 + c.size / 2 + x / mpp; const gy = c.y0 + c.size / 2 - y / mpp; return gx >= f.core[0] && gx <= f.core[2] && gy >= f.core[1] && gy <= f.core[3]; } })));
       signal?.throwIfAborted?.();
       onProgress({ chunk: k + 1, of: chunks.length, step: 'export' });
       res = await inChunk(c, k, 'exporting it', () => exportChunk(td, L.chunkCenter(c), {
         ...options, levelName: chunkLevel, previewTitle: options.levelName || levelName,
         ...(terrain ? { groundAsModels: false, levelTerrainChunk: true } : { groundAsModels: true, groundShape: { size: c.size, runs: c.runs } }),
         chunkCore: [c.core[0] - c.x0, c.core[1] - c.y0, c.core[2] - c.x0, c.core[3] - c.y0],
-        seamBlend, seamRoads, keepFinalHeights: true, levelCenter: center, chunkOffsetM: off,
+        seamBlend, seamRoads, seamRivers, keepFinalHeights: true, levelCenter: center, chunkOffsetM: off, levelSizeM: Math.max(W, H) * mpp,
       }));
     }
     // (the merge sets every chunk at its own height from this: without it a chunk would sit hundreds of metres off)
@@ -139,7 +142,7 @@ export async function exportChunked({ JSZip, footprint, W, H, center, mpp, level
       await out.put(`levels/${levelName}/reports/chunk_${c.key}.md`, res.report);
       reports.push({ key: c.key, line: chunkReportLine(res.report) });
     }
-    finished.push({ key: c.key, x0: c.x0, y0: c.y0, size: c.size, core: c.core, runs: c.runs, heights: res.finalHeights, roads: res.finalRoads || [], off });
+    finished.push({ key: c.key, x0: c.x0, y0: c.y0, size: c.size, core: c.core, runs: c.runs, heights: res.finalHeights, roads: res.finalRoads || [], rivers: res.finalRivers || [], off });
     // (a finished chunk's heights are needed only while a later chunk can still touch it: rows two chunks back drop)
     for (let i = finished.length - 1; i >= 0; i--) if (finished[i].y0 + finished[i].size < c.y0 - overlap) finished.splice(i, 1);
     // (a Blob in the browser; JSZip in Node reads its bytes)
@@ -152,7 +155,7 @@ export async function exportChunked({ JSZip, footprint, W, H, center, mpp, level
         const kept = await work.putResult(c.key, {
           zip: bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), report: typeof res.report === 'string' ? res.report : '',
           finalHeights: res.finalHeights || null, finalLayers: res.finalLayers || null, finalMaterialNames: res.finalMaterialNames || null,
-          finalMinHeight: res.finalMinHeight, finalRoads: res.finalRoads || [],
+          finalMinHeight: res.finalMinHeight, finalRoads: res.finalRoads || [], finalRivers: res.finalRivers || [], structureChecks: res.structureChecks || null,
         }, done);
         say(`chunk ${c.key}: kept on disk for a resume (${(kept / 2 ** 20).toFixed(1)} MB)`);
         await onChunkSaved?.(c);
@@ -162,6 +165,7 @@ export async function exportChunked({ JSZip, footprint, W, H, center, mpp, level
       zip: await JSZip.loadAsync(bytes), key: c.key, levelName: chunkLevel, offsetM: L.chunkOffsetM(c), minHeight: res.finalMinHeight,
       ...(terrain ? { win: { x0: c.x0, y0: c.y0, size: c.size }, core: c.core, heights: res.finalHeights, layers: res.finalLayers, materialNames: res.finalMaterialNames } : {}),
     });
+    if (res.structureChecks) checks[c.key] = res.structureChecks;
     times.push({ key: c.key, ms: Date.now() - t0 });
     onProgress({ chunk: k + 1, of: chunks.length, step: 'done', ms: Date.now() - t0, reused });
     say(`chunk ${c.key} (${k + 1}/${chunks.length}): ${((Date.now() - t0) / 1000).toFixed(1)} s${reused ? ', read back from the run that stopped' : ''}${seamBlend ? ', seam blended toward finished neighbours' : ''}`);
@@ -186,5 +190,26 @@ export async function exportChunked({ JSZip, footprint, W, H, center, mpp, level
     '',
   ].join('\n');
   await out.put(`levels/${levelName}/export_report.md`, report);
-  return { zip: own, chunks: times, report };
+  // The report as data (export_report.json: every check, and the map data the level was built from): the level's own,
+  // from the first chunk's (the map data is the whole map's in every chunk), with every chunk's structure checks.
+  let reportJson = null;
+  try {
+    const j = await merger.takeReportJson();
+    if (j) {
+      const { chunkCore, seamBlend, seamRoads, seamRivers, chunkOffsetM, levelCenter, levelSizeM, levelWater, groundShape, ...levelOptions } = j.options || {};
+      void chunkCore; void seamBlend; void seamRoads; void seamRivers; void chunkOffsetM; void levelCenter; void levelSizeM; void levelWater; void groundShape;
+      reportJson = JSON.stringify({
+        ...j, level: levelName, center: { lat: Number(center?.lat), lng: Number(center?.lng) },
+        terrain: { ...(j.terrain || {}), width: W, height: H, ...(reportTerrain || {}) },
+        options: { ...levelOptions, levelName },
+        chunked: { chunks: chunks.length, size, shared: overlap, keys: chunks.map((c) => c.key), note: 'built in chunks and merged; jobLog is the first chunk\'s, every chunk\'s own report is under reports/' },
+        processingLog: times.map((t) => ({ step: `chunk ${t.key}`, durationMs: t.ms })),
+        structureChecks: { chunks: checks },
+        report,
+      });
+      await out.put(`levels/${levelName}/mapng_source/export_report.json`, reportJson);
+      log(`report: the level's export_report.json written (${(reportJson.length / 1048576).toFixed(1)} MB: the map data, ${Object.keys(checks).length} chunk(s)' structure checks)`);
+    } else log('report: no export_report.json (the first chunk brought none)');
+  } catch (e) { log(`report: the level's export_report.json was not written (${e?.message || e})`); reportJson = null; }
+  return { zip: own, chunks: times, report, reportJson, structureChecks: { chunks: checks }, ingameProbes: merger.probes() };
 }

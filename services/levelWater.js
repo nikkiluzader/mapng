@@ -72,6 +72,16 @@ export function planLevelWater(td, { squareSize, seaLevelOffset = 0, shallow = f
     // (the levels as [id, level] pairs: what a chunk store keeps of the plan, services/chunkWork.js)
     levelEntries: () => [...levels],
     /**
+     * The lakes that reach the map's edge, as [{ outer, level }] (outline in whole-map world metres, level absolute):
+     * the level's backdrop gives the same lake outside the map their level (services/levelBackdrop.js). Kept with the
+     * plan in a chunk store.
+     */
+    edgeLakes: () => {
+      const half = (W * squareSize) / 2 - 5;
+      return plan.lakes.filter((lk) => { const [x0, y0, x1, y1] = lk.poly.box; return x0 < -half || y0 < -half || x1 > half || y1 > half; })
+        .map((lk) => ({ outer: lk.poly.outer.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]), level: lk.level + minHeight }));
+    },
+    /**
      * A feature's planned level (absolute metres); null: judged here and no standing water; undefined: an outline
      * with no id, left to the chunk.
      */

@@ -1138,7 +1138,7 @@ export async function exportCompress(ex) {
   return {
     blob: zipBlob, filename: `${levelName}.zip`, structureChecks, ingameProbes,
     // (a chunk: its final heights for its neighbours' seams, services/chunkedExport.js)
-    ...(keepFinalHeights ? { finalHeights: Float32Array.from(exportTerrainData.heightMap), finalMinHeight: exportTerrainData.minHeight, finalRoads: decalRoads?.seamRoads || [],
+    ...(keepFinalHeights ? { finalHeights: Float32Array.from(exportTerrainData.heightMap), finalMinHeight: exportTerrainData.minHeight, finalRoads: decalRoads?.seamRoads || [], finalRivers: ex.finalRivers || [],
       // (and its material layers, holes 255, with their names: the merge writes the level's one terrain from them,
       // services/levelTerrain.js; the layers as the chunk's terrain would hold them, rows from the south)
       finalLayers: terLayerMap || null, finalMaterialNames: pbrResult?.materialNames || null } : {}),

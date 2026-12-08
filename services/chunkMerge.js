@@ -242,6 +242,17 @@ export function moveObject(o, dx, dy, dz, key) {
   return out;
 }
 
+const REPORT_JSON = 'mapng_source/export_report.json';
+// (bytes held small until the level is whole: gzip where the platform has it, as they are where it does not)
+async function squeeze(bytes) {
+  if (typeof CompressionStream !== 'function') return { raw: bytes };
+  return { gz: new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()) };
+}
+async function unsqueeze(held) {
+  if (held.raw) return held.raw;
+  return new Uint8Array(await new Response(new Blob([held.gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+}
+
 /**
  * The merge, a chunk at a time: createChunkMerger(sink, levelName, opts) -> { add(chunk), finish() }.
  * sink: { put(path, data) -> Promise|void, has(path) -> bool } (a JSZip, or services/zipStreamWriter.js); chunk:
@@ -255,7 +266,8 @@ export function moveObject(o, dx, dy, dz, key) {
 export function createChunkMerger(sink, levelName, { log = () => {}, bounds = null, levelInfo = null, refMinHeight = null, sizeM = null, terrain = null } = {}) {
   const put = (path, data) => sink.put(path, data);
   // One real terrain (plan "Phase 2"): terrain = { N, squareSize, base, maxHeight, texture: { blob, size } | null,
-  // sharedTextures(size) -> [{ path, blob }], heightmapPng(levelTerrain) -> Blob | null }. Each chunk then brings
+  // sharedTextures(size) -> [{ path, blob }], heightmapPng(levelTerrain) -> Blob | null,
+  // levelExtras({ lt, ref, squareSize, levelName, sampleObject }) -> { files, objects } | null }. Each chunk then brings
   // { win: { x0, y0, size }, core, heights, layers, materialNames } and its core goes into the level's terrain.ter; its
   // own terrain files are dropped; heights are set from terrain.base (refMinHeight), so the TerrainBlock sits at 0.
   if (terrain) refMinHeight = terrain.base;
@@ -274,6 +286,7 @@ export function createChunkMerger(sink, levelName, { log = () => {}, bounds = nu
   // chunk's stood at that chunk's middle, a kilometre off the centre of a 4096 map. The user's own points come from
   // the chunks that hold them.
   const spawns = [];   // { key, score, entries, parts: [{ path, o }], userDefault }
+  let reportJsonHeld = null;
   let overview = null; // the first chunk's map_overview bookmark, set over the whole level in finish()
   async function add(c) {
     if (!Number.isFinite(Number(c.minHeight))) throw new Error(`chunk ${c.key} has no lowest height: it cannot be set at its height in the level`);
@@ -371,6 +384,12 @@ export function createChunkMerger(sink, levelName, { log = () => {}, bounds = nu
       if (SHARED_DIRS.some((d) => rel.startsWith(d))) {
         const path = `levels/${levelName}/${rel}`;
         if (!sink.has(path)) { await put(path, /\.(dae|json|lua|cs)$/.test(rel) ? rewritePaths(await f.async('string'), c.levelName, levelName, c.key) : await f.async('uint8array')); assets++; } else sharedSkipped++;
+        continue;
+      }
+      // (the report as data, with the map data: the first chunk's is held (compressed) and made the level's when the
+      // level is whole, takeReportJson(); written as it came it said the first chunk was the level)
+      if (rel === REPORT_JSON) {
+        if (first) { try { reportJsonHeld = await squeeze(await f.async('uint8array')); } catch { reportJsonHeld = null; } } else sharedSkipped++;
         continue;
       }
       if (FIRST_ONLY_DIRS.some((d) => rel.startsWith(d))) {
@@ -532,12 +551,41 @@ export function createChunkMerger(sink, levelName, { log = () => {}, bounds = nu
     }
     minimap.length = 0;
     minimap.push({ file: 'art/terrains/terrain.png', offset: [-half, half], size: [worldSize, worldSize] });
+    // What is built once for the whole level from its finished terrain (terrain.levelExtras: the surrounding backdrop
+    // and the water over it, services/levelBackdrop.js): its files at the level root, its objects in their groups.
+    if (terrain.levelExtras) {
+      const sampleObject = (cls) => {
+        for (const [path, lines] of gathered) {
+          if (path === 'decals' || !path.endsWith('/Water/items.level.json')) continue;
+          const l = lines.find((t) => t.includes(`"class":"${cls}"`)); if (l) return JSON.parse(l);
+        }
+        return null;
+      };
+      try {
+        const extra = await terrain.levelExtras({ lt, ref, squareSize, levelName, sampleObject });
+        for (const f of extra?.files || []) await put(`levels/${levelName}/${f.rel}`, f.data);
+        for (const { group, o } of extra?.objects || []) {
+          const path = `levels/${levelName}/main/MissionGroup/${group}/items.level.json`;
+          const list = gathered.get(path) || []; list.push(JSON.stringify(o)); gathered.set(path, list);
+        }
+        if (extra) log(`level extras: ${extra.files?.length || 0} file(s) at the level root, ${extra.objects?.length || 0} object(s)`);
+      } catch (e) { log(`level extras: left out, the level is written without them (${e?.message || e})`); }
+    }
     const s = lt.stats;
     log(`terrain: one ${N}x${N} terrain from ${s.cores} chunk core(s), ${worldSize} m a side at ${squareSize} m; heights from ${lt.base} m over a ${lt.maxHeight} m range (planned ${terrain.base} m over ${terrain.maxHeight} m${s.widened ? `; widened ${s.widened} time(s) for chunks reaching ${Number.isFinite(s.lowest) ? `down to ${s.lowest.toFixed(1)} m` : ''}${Number.isFinite(s.highest) ? ` up to ${s.highest.toFixed(1)} m` : ''}` : ''})${s.clampedLow + s.clampedHigh ? `; ${s.clampedLow + s.clampedHigh} height(s) with no number clamped` : ''}; ${s.holes} hole pixel(s); ${lt.materialNames.length} material(s)${s.droppedMaterials.size ? ` (${s.droppedMaterials.size} past the 254 limit painted as the first)` : ''}; base texture ${terrain.texture?.blob ? `${texSize} px` : 'none'}; ${blocks} TerrainBlock(s) set to the level`);
     if (blocks !== 1) log(`terrain: expected one TerrainBlock, found ${blocks}`);
   }
 
-  return { add, finish };
+  /** The first chunk's export_report.json as an object (null when it brought none), for the level's own. */
+  async function takeReportJson() {
+    if (!reportJsonHeld) return null;
+    const held = reportJsonHeld; reportJsonHeld = null;
+    try { return JSON.parse(new TextDecoder().decode(await unsqueeze(held))); } catch (e) { log(`report: the first chunk's export_report.json could not be read (${e?.message || e})`); return null; }
+  }
+  /** The level's in-game probes as merged (mapng_probes.json), or null. */
+  const probes = () => joined?.probes || null;
+
+  return { add, finish, takeReportJson, probes };
 }
 
 /**

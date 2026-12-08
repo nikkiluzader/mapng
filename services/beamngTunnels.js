@@ -42,6 +42,9 @@ const SMOOTH_SIGMA_M = 15;             // vertical curves on the profile
 const PORTAL_CURVE_SIGMA_M = 8;        // ... and on the whole road with its approaches (no V at a portal)
 const CURVE_COVER_M = 0.5;             // cover those curves may take in the tube
 const JOIN_M = 0.5;
+const FORK_TURN_MAX_DEG = 120;          // a tunnel's main path turns no sharper than this where tunnels fork
+const FORK_TURN_COST_M = 15;             // ... and a right-angle turn between two parts counts as this much less length
+const FORK_DIR_M = 3;                   // ... its direction there read over this length
 
 // Cross-section (m): the road's carriageway + a walkway each side, walls,
 // then an elliptical arch; the lining is LINING_M thick.
@@ -252,15 +255,38 @@ function splitBranches(parts, group, ends, key) {
   const far = (i, at) => key(at === 0 ? parts[i].xy[parts[i].xy.length - 1] : parts[i].xy[0]);
   // the longest simple path between two group ends (groups are small)
   let best = null;
-  const walk = (k, used, path, L) => {
-    const options = nextAt(k, used);
+  // (simple in its junctions too, not only in its parts: a street's two carriageways that part inside the tunnel and
+  // meet again made a "longest path" up one, across and back down the other through the junction it had left; one
+  // tube folded back on itself at the portal, 22 m wide there. A path never comes back to a junction it has passed)
+  // Nor does it turn back on itself at a fork: down one carriageway to the fork and up the other is two tunnels side
+  // by side, not one (a turn of over FORK_TURN_MAX_DEG between the part it came by and the part it leaves by).
+  const away = (o) => {   // a part's direction leaving the junction at its `at` end, over its first metres
+    const xy = o.at === 0 ? parts[o.i].xy : [...parts[o.i].xy].reverse();
+    let j = 1; while (j < xy.length - 1 && fastHypot(xy[j][0] - xy[0][0], xy[j][1] - xy[0][1]) < FORK_DIR_M) j++;
+    const L = fastHypot(xy[j][0] - xy[0][0], xy[j][1] - xy[0][1]) || 1;
+    return [(xy[j][0] - xy[0][0]) / L, (xy[j][1] - xy[0][1]) / L];
+  };
+  const turnsBack = (prev, o) => {
+    if (!prev) return false;
+    const a = away({ i: prev.i, at: prev.at === 0 ? 1 : 0 });   // back along the part it came by
+    const b = away(o);
+    return a[0] * b[0] + a[1] * b[1] > Math.cos(((180 - FORK_TURN_MAX_DEG) * Math.PI) / 180);
+  };
+  const walk = (k, used, path, L, seen = new Set([k])) => {
+    const options = nextAt(k, used).filter((o) => !seen.has(far(o.i, o.at)) && !turnsBack(path[path.length - 1], o));
     if (!options.length && path.length && (!best || L > best.L)) best = { path: [...path], L };
     for (const o of options) {
-      used.add(o.i);
+      const to = far(o.i, o.at);
+      used.add(o.i); seen.add(to);
+      // (a turn costs length: round three sides of a block of short links is longer than straight through the
+      // fourth, and was taken as the main tunnel, a 5 m jog in the tube)
+      const prev = path[path.length - 1];
+      let turn = 0;
+      if (prev) { const a = away({ i: prev.i, at: prev.at === 0 ? 1 : 0 }); const b = away(o); turn = Math.acos(Math.max(-1, Math.min(1, -(a[0] * b[0] + a[1] * b[1])))); }
       path.push(o);
-      walk(far(o.i, o.at), used, path, L + len(o.i));
+      walk(to, used, path, L + len(o.i) - FORK_TURN_COST_M * (turn / (Math.PI / 2)), seen);
       path.pop();
-      used.delete(o.i);
+      used.delete(o.i); seen.delete(to);
     }
   };
   const groupKeys = [...new Set(group.flatMap((j) => [key(parts[j].xy[0]), key(parts[j].xy[parts[j].xy.length - 1])]))];
@@ -285,12 +311,17 @@ function splitBranches(parts, group, ends, key) {
       used.add(o.i);
       let at = far(o.i, o.at);
       for (;;) {
-        const nx = nextAt(at, used);
-        // (a fork further on: the chain stops there, what lies beyond is left over)
-        if (nx.length !== 1) break;
-        steps.push(nx[0]);
-        used.add(nx[0].i);
-        at = far(nx[0].i, nx[0].at);
+        const nx = nextAt(at, used).filter((n) => !turnsBack(steps[steps.length - 1], n));
+        if (!nx.length) break;
+        // (a fork further on: the chain runs on along the part most in line with it; what else leaves the fork is
+        // left over. It stopped at any fork before: a street's stem beyond the point where its two carriageways
+        // meet was left on the ground)
+        const back = away({ i: steps[steps.length - 1].i, at: steps[steps.length - 1].at === 0 ? 1 : 0 });
+        const inLine = (n) => { const d = away(n); return -(back[0] * d[0] + back[1] * d[1]); };
+        const next = nx.length === 1 ? nx[0] : nx.reduce((p, q) => (inLine(q) > inLine(p) ? q : p));
+        steps.push(next);
+        used.add(next.i);
+        at = far(next.i, next.at);
       }
       branches.push(asPath(steps));
     }

@@ -320,3 +320,41 @@ draft, then `gh run rerun <run> --failed`.
 
 **Fix (not made yet):** create the draft release once before the build jobs (a small job they `need`), so neither
 build job creates one. See the backlog.
+
+## A river stands lower on one side of a chunk seam (a pale band across the water)
+
+**Seen:** 2026-12-08, Chicago 4096 in four chunks: the South Branch at 4.39 m north of y 0 and 3.14 m south of it,
+where one grid holds 4.39 m for another 300 m.
+
+**Cause:** `geoToWorldPoint` clamps a place to the terrain's bounds. For one grid that is right (Generate cuts the
+map data to the map). A chunk holds the whole level's map data, so every river point outside its window landed on
+the window's edge: the "river" ran along the edge, read the ground there, and the never-rising rule carried the
+lowest of it down into the chunk.
+
+**Fix:** in a chunk, rivers are planned with a projection that does not clamp (`services/chunkSeamRivers.js`
+`freeProjection`), nodes outside the window take no height from the chunk's ground, and each finished chunk hands
+its planned surfaces to the chunks after it (`finalRivers`, taken as roads' heights are). The export log has a
+"River surfaces in this chunk" line. Anything else that walks a line of the map data in a chunk and reads
+`geoToWorldPoint` for points outside the window has the same trap.
+
+## A tunnel folds back on itself where a street's two carriageways part and meet again
+
+**Seen:** 2026-12-07, Chicago, Lower Wacker Service Drive at North Garvey Court: one tube 22 m wide at a portal.
+
+**Cause:** `chainTunnelParts` took the longest path through a group of joined tunnel ways as the main tunnel,
+simple in its ways but not in its junctions: along the service drive, down one carriageway of Garvey Court to the
+fork, back up the other.
+
+**Fix:** the main path never passes a junction twice, never turns back by more than 120 degrees at a fork, and a
+right-angle turn counts as 15 m less length (`services/beamngTunnels.js`). A branch runs on through a fork along
+the part most in line. Diagram: `scratch/riverhole/chain_before_after.png`.
+
+## Two exports of the same place paint about 0.1 % of the terrain differently
+
+**Seen:** 2026-12-07, any two runs (one grid too): Grass and gravel swapped with the default material in a speckle.
+
+**Cause:** the generated ground texture's grain came from `Math.random` (`services/osmTexture.js`
+`createNoisePattern`); where it tipped a pixel across a material's colour threshold, the paint differed.
+
+**Fix:** the grain is seeded from the colour, the same every time. Two Generates now give identical textures
+(`scratch/chunkab/texhash.mjs`), so two exports can be compared square by square (`scratch/chunkab/layers.py`).
