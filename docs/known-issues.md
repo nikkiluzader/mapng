@@ -4,7 +4,48 @@ Problems that have come up more than once or took long to pin down. Before chasi
 an odd test result, look here first. When one is solved, add it: what it looks like, the cause, how it was proven,
 the fix and where it lives, and the traps when testing it. Keep each entry short; link to code and history.
 
-Last updated: 2026-11-24 (night).
+Last updated: 2026-12-08.
+
+---
+
+## A flat grey or dark sheet over a big level after loading another big level (mesh buffers full)
+
+**Looks like:** a large part of the level shows a flat grey or dark sheet at about ground height, with no ground
+texture, river or roads under it. Buildings, trees and lamps still stand in it. `beamng.log` shows
+`|E|bindless| byte arena page cap reached (N pages)` and then thousands of
+`|E|flexMesh| vertex buffer too small for mesh RootNode`. Hiding objects one group at a time points at one kind of mesh
+(the sidewalk tiles of one chunk), but no single tile or group is to blame: only hiding all of them clears it, and the
+meshes themselves are fine (no NaN, no big triangles).
+
+**Cause:** the engine's GPU mesh budget ran out, after a 16-chunk 8192 level and then a 4096 level were loaded one
+after the other in the same game session. The meshes that miss the budget are drawn broken. It is not the export.
+
+**Check:** load a small official level (gridmap_v2), then the test level again. If the errors are gone and the view is
+clean, it was the budget. If the errors come back on a fresh load of only that level, the level is too heavy and that
+is an export problem.
+
+**Seen:** 2026-12-07, Innsbruck 4096 chunked (`ab_ibk4k`) loaded after Chicago 8192 (`ab_app8k`); clean after reloading
+through gridmap_v2.
+
+---
+
+## Imposter rebuild loop while the game window is minimised (log flood, no screenshots)
+
+**Looks like:** `beamng.log` repeats `Rebuilding imposter '<shape>': mNeedUpdate flag is set` for a handful of
+billboard shapes every ~30 ms, for as long as the window stays minimised; the log reaches its 15,000-line cap and
+starts cutting ("The maximum of 15000 logs was reached"). Screenshots taken then (`screenshot.doScreenshot`, the MCP
+`screenshot_image`) never get written; the camera still moves. `get_performance_metrics` shows `Render` at 0 and
+`get_fps_limit_reason` `windowFocused: false` with the 30 fps background cap.
+
+**Cause:** the game draws nothing while minimised, so a pending imposter bake never completes and is asked for again
+each frame. Not the export: the same shapes bake once when the window draws.
+
+**Seen:** 2026-12-07, Chicago 4096 (`ab_app4kb`): five shapes (`pole_light_signal1`, `celltower`, `powerpole`,
+`hr_stadium_lights`, `italy_castle_statue`) about 1,450 rebuilds each over 70 minutes; it stopped as soon as the user
+restored the window, and the shots then came out at once.
+
+**Fix:** none needed in the export. For in-game checks, ask for the game window to be restored (not minimised; it
+need not have focus) before taking shots, and read errors from the part of the log after the level's mount line.
 
 ---
 

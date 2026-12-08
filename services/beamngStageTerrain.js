@@ -199,7 +199,12 @@ export async function exportTerrainMaterials(ex) {
       // (the paving built: the sea floor and the lake beds leave the ground under it, as under the roads; a harbour path
       // on a tile of its own floated 2 m over the dock dug under it)
       const pavedGround = sidewalks?.paved?.pavedAt || (() => false);
+      // (a chunk of a level: which outlines are water, their levels and their beds come from the whole map,
+      // services/levelWater.js; levels there are absolute, here world z over this chunk's own lowest point)
+      const levelWater = ex.options?.levelWater || null;
+      const zBase = Number(exportTerrainData.minHeight) || 0;
       lakePlan = planLakes({
+        levelOf: levelWater ? (f) => { const v = levelWater.levelOf(f); return v == null ? v : v - zBase; } : null,
         features: exportTerrainData.osmFeatures || [],
         toWorld: (lat, lng) => geoToWorldPoint(lat, lng, exportTerrainData, squareSize, 0),
         heightAt: (x, y) => getTerrainHeightAtWorldXY(x, y, exportTerrainData, squareSize),
@@ -215,7 +220,8 @@ export async function exportTerrainMaterials(ex) {
       // (terrain shaping off: only the survey's flat water surface cut a
       // little under the water, as the sea floor below is: a measuring
       // artifact, not shaping; water and ground at one height flickered)
-      const beds = carveLakeBeds(lakePlan.lakes, {
+      const ownLakes = levelWater ? lakePlan.lakes.filter((lk) => !lk.planned) : lakePlan.lakes;
+      const beds = carveLakeBeds(ownLakes, {
         heightMap: exportTerrainData.heightMap, width: exportTerrainData.width, height: exportTerrainData.height,
         worldSize: exportTerrainData.width * squareSize, minHeight: Number(exportTerrainData.minHeight) || 0,
       }, {
@@ -231,6 +237,15 @@ export async function exportTerrainMaterials(ex) {
       beds.apply((idx, v) => hmLake.set(idx, v));
       lakePlan.stats.bedPixels = beds.pixels;
       lakePlan.stats.lakeDepths = (beds.lakes || []).slice().sort((p, q) => q.depth - p.depth);
+      if (levelWater) {
+        // (the whole map's beds on this window: under this chunk's own ground only, its roads and paving kept)
+        const Wc = exportTerrainData.width; const Hc = exportTerrainData.height; const wsC = Wc * squareSize;
+        const keepIdx = (i) => { const c = i % Wc; const r = (i - c) / Wc; const x = ((c / Wc) - 0.5) * wsC; const y = (0.5 - (r + 1) / Hc) * wsC; return isOnOtherCarriageway(quayIndex, x, y, 0, () => false) || pavedGround(x, y); };
+        const planned = levelWater.beds.apply((i, v) => { if (!(v < hmLake.at(i))) return false; hmLake.set(i, v); return true; }, keepIdx);
+        lakePlan.stats.bedPixels += planned;
+        lakePlan.stats.lakeDepths = [...lakePlan.stats.lakeDepths, ...levelWater.report.map((lk) => ({ ...lk, level: lk.level + levelWater.minHeight - zBase, planned: true }))].sort((p, q) => q.depth - p.depth);
+        console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Lake beds from the level's plan: ${lakePlan.lakes.length - ownLakes.length} planned outline(s) here at the whole map's levels, ${planned} bed pixel(s) on this chunk's window; ${ownLakes.length} outline(s) without an OSM id judged here.`);
+      }
       if (beds.lakes?.length) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Lake beds: ${beds.lakes.map((lk) => `${lk.name || 'lake'} ${lk.depth.toFixed(1)} m (${lk.source})`).slice(0, 8).join(', ')}.`);
       for (const lk of beds.lakes || []) {
         console.log(`${BEAMNG_EXPORT_SERVICE_LOG}   ${lk.name || 'lake'}: water level ${Number(lk.level).toFixed(2)} m${lk.river ? ', river area' : ''}${lk.loose ? ', surface not flat (cut by height over the level)' : ''}; `
@@ -537,20 +552,32 @@ export async function exportTerrainFile(ex) {
   const terData = { ...exportTerrainData, minHeight: terrainBase, maxHeight: terrainTop };
   // (the ground as models: terrain.ter is the small flat anchor terrain, GROUND_ANCHOR_SIZE a side, the first terrain
   // material over all of it)
-  const anchorTer = groundAsModels
+  // (a chunk of a level with one real terrain (options.levelTerrainChunk, services/chunkedExport.js): the merge
+  // writes the level's terrain.ter from every chunk's heights and layers, so the chunk's own file is the anchor too)
+  const levelChunk = ex.options?.levelTerrainChunk === true;
+  const anchorTer = groundAsModels || levelChunk
     ? { width: GROUND_ANCHOR_SIZE, height: GROUND_ANCHOR_SIZE, heightMap: new Float32Array(GROUND_ANCHOR_SIZE * GROUND_ANCHOR_SIZE), minHeight: 0, maxHeight: 1 }
     : null;
   const { blob: terBlob } = await exportTer(anchorTer || terData, {
     layerMap: anchorTer ? null : terLayerMap,
     materialNames: anchorTer ? [(pbrResult?.materialNames ?? ['DefaultMaterial'])[0]] : (pbrResult?.materialNames ?? null),
   });
-  if (anchorTer) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Anchor terrain: terrain.ter is a flat ${GROUND_ANCHOR_SIZE}×${GROUND_ANCHOR_SIZE} placeholder, ${(GROUND_ANCHOR_SIZE * GROUND_ANCHOR_SQUARE_M).toFixed(1)} m a side, ${GROUND_ANCHOR_DEPTH_M} m under the spawn (the game draws DecalRoads only while a TerrainBlock exists; the map screen frames its box with the roads); the ground itself is models.`);
+  if (anchorTer && levelChunk && !groundAsModels) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Terrain: this chunk's terrain.ter is the flat ${GROUND_ANCHOR_SIZE}×${GROUND_ANCHOR_SIZE} anchor; its ${size}×${size} heights and material layers go to the merge, which writes the level's one terrain (services/levelTerrain.js).`);
+  else if (anchorTer) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Anchor terrain: terrain.ter is a flat ${GROUND_ANCHOR_SIZE}×${GROUND_ANCHOR_SIZE} placeholder, ${(GROUND_ANCHOR_SIZE * GROUND_ANCHOR_SQUARE_M).toFixed(1)} m a side, ${GROUND_ANCHOR_DEPTH_M} m under the spawn (the game draws DecalRoads only while a TerrainBlock exists; the map screen frames its box with the roads); the ground itself is models.`);
   Object.assign(ex, { terLayerMap, terrainBase, terrainBlockZ, terrainBlockMaxHeight, terData, terBlob });
 }
 
 export async function exportHeightmapPicture(ex) {
   const { beginStep, size, yield_, terData } = ex;
 
+  // (a chunk of a level with one real terrain: the merge writes the level's heightmap picture; the chunk's would be
+  // dropped, so it is the anchor's, a few hundred bytes)
+  if (ex.options?.levelTerrainChunk === true) {
+    beginStep('heightmap', 'Heightmap PNG: left to the merge (a chunk of a level with one terrain)…');
+    ex.heightmapBlob = await generateHeightmapPng({ width: GROUND_ANCHOR_SIZE, height: GROUND_ANCHOR_SIZE, heightMap: new Float32Array(GROUND_ANCHOR_SIZE * GROUND_ANCHOR_SIZE), minHeight: 0, maxHeight: 1 }, GROUND_ANCHOR_SIZE);
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Heightmap PNG: none of its own (a chunk; the merge writes the level's)`);
+    return;
+  }
   beginStep('heightmap', `Encoding the 16-bit heightmap PNG (${size}×${size})…`);
   await yield_();
   ex.heightmapBlob = await generateHeightmapPng(terData, size);

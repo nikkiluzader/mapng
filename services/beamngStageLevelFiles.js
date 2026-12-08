@@ -1058,7 +1058,7 @@ export async function exportCompress(ex) {
   const {
     beginStep, zipEntries, zipTotalBytes, yield_, levelName, zip, zipCompressor, report, entryCost, zipTotalCost,
     zipEntryBytes, options, finishProcessingLog, onProgress, exportT0, processingLog, structureChecks, ingameProbes,
-    keepFinalHeights, exportTerrainData, decalRoads, reportMarkdown, reportJson, reusedSteps,
+    keepFinalHeights, exportTerrainData, decalRoads, reportMarkdown, reportJson, reusedSteps, terLayerMap, pbrResult,
   } = ex;
   beginStep('compress', `Compressing ${zipEntries.length} files (${formatBytes(zipTotalBytes)}) into the level ZIP…`);
   await yield_();
@@ -1128,7 +1128,10 @@ export async function exportCompress(ex) {
   return {
     blob: zipBlob, filename: `${levelName}.zip`, structureChecks, ingameProbes,
     // (a chunk: its final heights for its neighbours' seams, services/chunkedExport.js)
-    ...(keepFinalHeights ? { finalHeights: Float32Array.from(exportTerrainData.heightMap), finalMinHeight: exportTerrainData.minHeight, finalRoads: decalRoads?.seamRoads || [] } : {}),
+    ...(keepFinalHeights ? { finalHeights: Float32Array.from(exportTerrainData.heightMap), finalMinHeight: exportTerrainData.minHeight, finalRoads: decalRoads?.seamRoads || [],
+      // (and its material layers, holes 255, with their names: the merge writes the level's one terrain from them,
+      // services/levelTerrain.js; the layers as the chunk's terrain would hold them, rows from the south)
+      finalLayers: terLayerMap || null, finalMaterialNames: pbrResult?.materialNames || null } : {}),
     // (the level's reports for the "done" window, read there without opening the zip again: export_report.md, and
     // export_report.json with the map data, for "Save report")
     report: reportMarkdown,

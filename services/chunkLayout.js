@@ -46,6 +46,49 @@ export function chunkLayout(footprint, W, H, { size = CHUNK_PX, overlap = OVERLA
   return out;
 }
 
+// A square map in chunks (plan "Phase 2"): cores of SQUARE_CORE_PX on the map's own grid, each chunk SQUARE_MARGIN_PX
+// past its core on the sides that meet a neighbour and none past the map's edge (a chunk is cut from the finished
+// map, which has nothing beyond it). A chunk is a square: where one side has a margin and the other none (an edge
+// chunk), the short side grows inward by the difference. Work against one grid: x1.00 up to the core size (one
+// chunk, the map itself), x1.13 at 4096, ~x1.23 at 8192 and 16384 (scratch/chunk1ter/layouts.png).
+export const SQUARE_CORE_PX = 2048;
+export const SQUARE_MARGIN_PX = 128;
+
+/**
+ * The chunks of a W x W map: [{ key, a, b, x0, y0, size, core: [cx0, cy0, cx1, cy1], area, runs }], the shape of
+ * chunkLayout's (core in map pixels, runs the whole window in its own pixels), row by row from the north-west.
+ */
+export function squareChunkLayout(W, { core = SQUARE_CORE_PX, margin = SQUARE_MARGIN_PX } = {}) {
+  const n = Math.max(1, Math.ceil(W / core));
+  // (core edges spread evenly: a map that is not a whole number of cores gets cores within a pixel of each other)
+  const edge = (i) => Math.round((i * W) / n);
+  const span = (i) => {
+    const c0 = edge(i); const c1 = edge(i + 1);
+    return { c0, c1, lo: Math.max(0, c0 - (i > 0 ? margin : 0)), hi: Math.min(W, c1 + (i < n - 1 ? margin : 0)) };
+  };
+  // (a window grown to `side`: inward, toward the map's middle, never past its edge)
+  const grow = (s, side) => {
+    let { lo, hi } = s; let extra = side - (hi - lo);
+    if (extra <= 0) return { lo, hi };
+    const toHi = s.c0 + s.c1 < W;   // (the chunk's middle is in the map's first half: grow toward the far edge)
+    if (toHi) { const g = Math.min(extra, W - hi); hi += g; extra -= g; lo = Math.max(0, lo - extra); }
+    else { const g = Math.min(extra, lo); lo -= g; extra -= g; hi = Math.min(W, hi + extra); }
+    return { lo, hi };
+  };
+  const out = [];
+  for (let b = 0; b < n; b++) {
+    const sy = span(b);
+    for (let a = 0; a < n; a++) {
+      const sx = span(a);
+      const side = Math.min(W, Math.max(sx.hi - sx.lo, sy.hi - sy.lo));
+      const wx = grow(sx, side); const wy = grow(sy, side);
+      const runs = new Array(side); for (let y = 0; y < side; y++) runs[y] = [y, 0, side];
+      out.push({ key: `${a}_${b}`, a, b, x0: wx.lo, y0: wy.lo, size: side, core: [sx.c0, sy.c0, sx.c1, sy.c1], area: (sx.c1 - sx.c0) * (sy.c1 - sy.c0), runs });
+    }
+  }
+  return out;
+}
+
 /** Which chunk owns global pixel (x, y): the one whose core holds it (cores tile the plane). */
 export const chunkOwnerKey = (x, y, size = CHUNK_PX, overlap = OVERLAP_PX) => `${Math.floor(x / (size - overlap))}_${Math.floor(y / (size - overlap))}`;
 

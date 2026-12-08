@@ -298,3 +298,17 @@ export async function generateHeightmapPng(terrainData, maxSize = Number.POSITIV
     : encode({ width: outW, height: outH, data, depth: 16, channels: 1 });
   return new Blob([new Uint8Array(pngData)], { type: 'image/png' });
 }
+
+/**
+ * The heightmap picture from heights already stored as terrain.ter holds them (u16, rows from the south: a level of
+ * one terrain written from chunks, services/levelTerrain.js): the same picture generateHeightmapPng makes, rows from
+ * the north.
+ */
+export async function heightmapPngFromStored(stored, N) {
+  const data = new Uint16Array(N * N);
+  for (let y = 0; y < N; y++) data.set(stored.subarray((N - 1 - y) * N, (N - y) * N), y * N);
+  const pngData = typeof globalThis.__mapngEncodeGray16 === 'function'
+    ? await globalThis.__mapngEncodeGray16(data, N, N)
+    : encode({ width: N, height: N, data, depth: 16, channels: 1 });
+  return new Blob([new Uint8Array(pngData)], { type: 'image/png' });
+}

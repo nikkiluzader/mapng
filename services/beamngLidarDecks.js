@@ -84,7 +84,8 @@ const isMovableBridge = (tags = {}) => tags.bridge === 'movable' || !!tags['brid
  */
 export function exportDataInputs(terrainData, options = {}) {
   let td = terrainData;
-  const size = computeBeamNGTerrainSize(td.width, td.height);
+  // (a chunk keeps its own size, as the export's prepare stage does: services/beamngStagePrepare.js)
+  const size = Array.isArray(options?.chunkCore) && td.width === td.height ? td.width : computeBeamNGTerrainSize(td.width, td.height);
   if (td.width !== size || td.height !== size) {
     const startX = Math.floor((td.width - size) / 2); const startY = Math.floor((td.height - size) / 2);
     const heightMap = cropHeightmap(td.heightMap, td.width, td.height, startX, startY, size);

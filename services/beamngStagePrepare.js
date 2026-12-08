@@ -122,8 +122,14 @@ export async function exportTerrainFrame(ex) {
   // BeamNG TerrainBlock expects square power-of-two terrain dimensions.
   // Center-crop everything (heightmap, bounds, textures) so terrain, texture,
   // and OSM objects share the same footprint.
+  // A chunk (chunkCore set: services/chunkedExport.js) writes no terrain of its own (the ground as models over a flat
+  // anchor, and in phase 2 the merge writes the level's one terrain), so it keeps its own size: a 2304 chunk cut to
+  // 2048 put its core and its road cuts 128 px off, and no road joined across a seam (plan "Phase 2", 2026-12-06).
   let td = ex.terrainData;
-  const targetBeamNGSize = computeBeamNGTerrainSize(td.width, td.height);
+  const isChunk = Array.isArray(ex.chunkCore) && ex.chunkCore.length === 4;
+  const targetBeamNGSize = isChunk ? td.width : computeBeamNGTerrainSize(td.width, td.height);
+  if (isChunk && td.width !== td.height) throw new Error(`a chunk must be square (${td.width} x ${td.height})`);
+  if (isChunk && td.width !== computeBeamNGTerrainSize(td.width, td.width)) report(`Chunk of ${td.width}×${td.width}: kept at its own size (a chunk writes no terrain of its own)…`);
   const didCropToSquare = td.width !== targetBeamNGSize || td.height !== targetBeamNGSize;
   if (didCropToSquare) {
     const cropSize = targetBeamNGSize;

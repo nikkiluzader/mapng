@@ -208,6 +208,23 @@ test('a wide or tidal flat river outline is area water with no ribbon; narrow or
   assert.equal(planRivers({ features: wide, toWorld, heightAt: sloped }).rivers.length, 1);
 });
 
+test("a chunk of a level takes the whole map's decision on a river outline: area water there, no ribbon in it here", () => {
+  // the window sees only a narrow strip of a river the whole map judged wide and flat (Chicago 4096, main stem)
+  const features = [
+    { ...ring(box(0, 0, 1000, 60), { natural: 'water', water: 'river' }), id: 7 },
+    line([[0, 30], [1000, 30]], { waterway: 'river' }),
+  ];
+  const flatN = (x, y) => (y >= 0 && y <= 60 ? 0.2 : 3);
+  assert.equal(planRivers({ features, toWorld, heightAt: flatN }).rivers.length, 1, 'judged alone: a ribbon');
+  const planned = planRivers({ features, toWorld, heightAt: flatN, levelOf: (f) => (f.id === 7 ? 0.25 : undefined) });
+  assert.equal(planned.rivers.length, 0, 'planned area water: no ribbon');
+  assert.equal(planned.stats.areasPlanned, 1);
+  // the plan saying "no standing water" keeps the ribbon, its width still from the outline
+  const ribbon = planRivers({ features, toWorld, heightAt: flatN, levelOf: (f) => (f.id === 7 ? null : undefined) }).rivers;
+  assert.equal(ribbon.length, 1);
+  assert.ok(ribbon[0].nodes[10][3] > 55, `width from the outline: ${ribbon[0].nodes[10][3]}`);
+});
+
 test('lake tiles reach a diagonal shore everywhere where the bank is higher; on flat ground they keep to the outline', () => {
   // a 600 m square turned 30 degrees: every shore diagonal to the grid
   const c = Math.cos(Math.PI / 6); const s = Math.sin(Math.PI / 6);
@@ -692,4 +709,21 @@ test('a dock (waterway=dock area) is standing water (coverage level, 2026-11-24)
   const ring = (x0, y0, w, h) => [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h], [x0, y0]].map(([x, y]) => ({ lat: y, lng: x }));
   const { tiles } = planLakes({ features: [{ type: 'water', geometry: ring(0, 0, 60, 40), tags: { waterway: 'dock' } }], toWorld: (lat, lng) => [lng, lat], heightAt: () => 10 });
   assert.ok(tiles.length > 0 && tiles.every((t) => t.kind === 'reservoir'));
+});
+
+test('a lake planned beforehand (a chunk of a level) keeps the planned level; null skips it; undefined is judged here', () => {
+  const pond = { ...ring(box(0, 0, 200, 200), { natural: 'water', water: 'pond' }), id: 'w1' };
+  const other = { ...ring(box(400, 0, 600, 200), { natural: 'water', water: 'pond' }), id: 'w2' };
+  const loose = ring(box(800, 0, 1000, 200), { natural: 'water', water: 'pond' });
+  // (the ground here would put the pond at 10; the plan says 3.5)
+  const plan = planLakes({
+    features: [pond, other, loose], toWorld, heightAt: () => 10,
+    levelOf: (f) => (f.id === 'w1' ? 3.5 : f.id === 'w2' ? null : undefined),
+  });
+  assert.equal(plan.lakes.length, 2, 'the planned pond and the unkeyed one; the one planned as no water is left out');
+  const w1 = plan.lakes.find((lk) => lk.id === 'w1');
+  assert.equal(w1.level, 3.5); assert.equal(w1.planned, true);
+  const own = plan.lakes.find((lk) => lk.id == null);
+  assert.ok(Math.abs(own.level - 10.05) < 1e-9, 'an outline with no id reads its level from the ground'); assert.ok(!own.planned);
+  assert.ok(plan.tiles.filter((t) => t.lake === plan.lakes.indexOf(w1)).every((t) => t.z === 3.5));
 });

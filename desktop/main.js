@@ -410,6 +410,9 @@ function clearLeftovers() {
 // reuse from the last one (the backdrop), one folder each, the least
 // recently used dropped past STEP_CACHE_BYTES.
 const STEP_CACHE = () => path.join(app.getPath('userData'), 'step-cache');
+// (a large square map's chunks kept while it is exported, so a run that stops starts again where it stopped:
+// services/chunkWork.js; cleared when the level is finished or another level is started)
+const CHUNK_WORK = () => path.join(app.getPath('userData'), 'chunk-work');
 const STEP_CACHE_BYTES = 4 * 1024 ** 3;
 function trimStepCache(cap = STEP_CACHE_BYTES) {
   let dirs = [];
@@ -615,7 +618,7 @@ ipcMain.handle('job:run', async (event, jobId, job) => {
   const terrainId = typeof job.terrainData?.desktopTerrainId === 'string' ? job.terrainData.desktopTerrainId : null;
   const sources = terrainId ? exportSourcesFor(terrainId, dir) : freshExportSources(path.join(dir, 'export-sources'));
   // (saveProject gets this job too: its sources say which export downloads to keep)
-  const fullJob = { ...job, outputDir, sources, stepCacheDir: STEP_CACHE() };
+  const fullJob = { ...job, outputDir, sources, stepCacheDir: STEP_CACHE(), chunkWorkDir: CHUNK_WORK() };
   fs.writeFileSync(path.join(dir, 'job.json'), JSON.stringify(fullJob));
   const child = spawnRunner(RUNNER, dir);
   running.set(jobId, child);

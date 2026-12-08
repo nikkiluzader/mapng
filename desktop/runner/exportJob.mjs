@@ -7,6 +7,7 @@
 // export options and the terrain data, its big values in files beside it.
 // Progress, the result and errors go to the parent over IPC (stdout when run
 // by hand).
+import { fsChunkBackend } from './chunkWorkFs.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { installBrowserShims, installSourceRecorder } from './browserShims.mjs';
@@ -62,6 +63,9 @@ async function main() {
     ...job.options,
     // (the steps nothing changed for since the last export, reused: services/stepCache.js)
     stepCache: job.stepCacheDir ? diskStepCache(job.stepCacheDir) : null,
+    // (a square map over 2048 px is exported in chunks: each one's input and result kept in this folder, and the
+    // map's own heights and textures let go once every chunk is cut: this process owns the map)
+    ...(job.chunkWorkDir ? { chunkWork: fsChunkBackend(job.chunkWorkDir), releaseMap: true } : {}),
     onProgress: (p) => send({ type: 'progress', ...p }),
     zipSink: {
       write(chunk) {

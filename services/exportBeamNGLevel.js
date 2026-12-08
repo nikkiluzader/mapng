@@ -7,7 +7,12 @@ import { createZipStreamWriter, memorySink } from './zipStreamWriter.js';
 import { getTerrainHeightWorld } from './terrainLookup.js';
 import { viewDistanceMeters } from './viewDistance.js';
 import { planLevelTunnels } from './levelTunnelPlan.js';
-import { BEAMNG_EXPORT_SERVICE_LOG, sanitizeLevelId } from './beamngExportBase.js';
+import { BEAMNG_EXPORT_SERVICE_LOG, sanitizeLevelId, computeBeamNGTerrainSize, computeSquareSize } from './beamngExportBase.js';
+import { squareChunkLayout, SQUARE_CORE_PX, SQUARE_MARGIN_PX } from './chunkLayout.js';
+import { exportSquareInChunks } from './squareChunks.js';
+import { prepareCroppedTerrainData } from './cropTerrain.js';
+import { createChunkWork, levelFingerprint } from './chunkWork.js';
+import { opfsAvailable, opfsChunkBackend } from './chunkWorkOpfs.js';
 import { captureConsole } from './beamngExportReport.js';
 import { exportSetup } from './beamngStageSetup.js';
 import { exportContentChoice, exportTerrainFrame, exportRoads } from './beamngStagePrepare.js';
@@ -60,6 +65,16 @@ export async function exportBeamNGLevel(terrainData, center, options = {}) {
     }
     // (a shaped level's ground is models: any shape but a full square is no TerrainBlock)
     const shaped = hasShape(options.groundShape);
+    // a square map over one chunk's core (2048 px): exported in chunks, one after another, with one real terrain
+    // (services/squareChunks.js, refs/output/chunked-pipeline-plan.md "Phase 2"). Not a chunk itself, not a shaped
+    // level or ground as models (their ground is no TerrainBlock), and not when the caller asks for one grid
+    const N = terrainData ? computeBeamNGTerrainSize(terrainData.width, terrainData.height) : 0;
+    if (N > SQUARE_CORE_PX && !Array.isArray(options.chunkCore) && options.squareChunks !== false) {
+      if (shaped || options.groundAsModels) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square map of ${N} px: exported as one grid (${shaped ? 'a shaped level' : 'ground as models'} has no TerrainBlock for the chunks to share).`);
+      else return await exportSquareFromMap(terrainData, center, { ...options, structureSolver }, N);
+    } else if (N > SQUARE_CORE_PX && options.squareChunks === false && !Array.isArray(options.chunkCore)) {
+      console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square map of ${N} px: exported as one grid (asked for: squareChunks off).`);
+    }
     return await runBeamNGLevelExport(terrainData, center, { ...options, structureSolver, ...(shaped ? { groundAsModels: true } : {}) }, jobLog);
   } finally {
     jobLog.restore();
@@ -115,6 +130,7 @@ async function exportChunkedFromOverview(overview, center, options) {
     // stood at 0 % for 70 minutes of a 442-piece level while the taskbar filled. The pieces are the 'prepare' stage,
     // the merge and the zip the 'package' one; the status line says which piece)
     onProgress: (p) => {
+      if (p?.step === 'done') return;
       if (p?.chunk) {
         const f = (p.chunk - 1 + (p.step === 'generate' ? 0 : 0.5)) / p.of;
         onProgress?.({ step: `Chunk ${p.chunk} of ${p.of}: ${p.step === 'generate' ? 'generating from the cache' : 'exporting'}…`, pct: Math.round(f * 90), phase: 'prepare', phaseFraction: f, phaseWeights: CHUNKED_PHASE_WEIGHTS });
@@ -129,6 +145,71 @@ async function exportChunkedFromOverview(overview, center, options) {
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunked level written in ${((performance.now() - t0) / 1000).toFixed(1)} s: ${chunks.map((c) => `${c.key} ${(c.ms / 1000).toFixed(1)} s`).join(', ')}.`);
   onProgress?.({ step: 'Done', pct: 100, elapsedMs: performance.now() - t0 });
   return { blob: zipBlob, filename: `${levelName}.zip`, structureChecks: [], ingameProbes: null, report: report || '', reportJson: null, steps: chunks.map((c) => ({ step: `chunk ${c.key}`, ms: c.ms })), reused: [] };
+}
+
+/**
+ * A square map over 2048 px exported in chunks (exportBeamNGLevel). Each chunk is cut from the finished map and
+ * exported as a map of its own, one after another; the chunks are merged into one level with one terrain. Returns
+ * what the one-grid export returns (blob for the browser, or written to options.zipSink).
+ */
+async function exportSquareFromMap(terrainData, center, options, N) {
+  const t0 = performance.now();
+  let td = terrainData;
+  // (BeamNG's terrain is a square power of two: the map cut to it first, as the one-grid export does)
+  if (td.width !== N || td.height !== N) {
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square map: cropping ${td.width} x ${td.height} to ${N} x ${N} before it is cut in chunks.`);
+    td = await prepareCroppedTerrainData({ ...td, exportCropSize: N });
+  }
+  const levelName = sanitizeLevelId(String(options.levelName || '').trim() || `mapng_${center.lat.toFixed(4)}_${center.lng.toFixed(4)}`.replace(/-/g, '_').replace(/\./g, '_'));
+  const onProgress = options.onProgress;
+  const n = squareChunkLayout(N).length;
+  const mpp = computeSquareSize(td);
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square map ${N} x ${N} at ${mpp} m/px: ${n} chunk(s) of up to ${SQUARE_CORE_PX + 2 * SQUARE_MARGIN_PX} px, each cut from the map and exported one after another, then merged into one level with one terrain (squareChunks: false exports one grid).`);
+  // (the card keeps this line in its list: why the level is made in pieces)
+  onProgress?.({ step: `Large map (${N} px): built in ${n} chunks one after another to keep memory low, then joined into one terrain`, pct: 0, phase: 'prepare', phaseFraction: 0, phaseWeights: CHUNKED_PHASE_WEIGHTS,
+    completed: { step: `Large map (${N} px): built in ${n} chunks one after another to keep memory low, then joined into one terrain`, durationMs: 0 } });
+  // the chunks kept on disk (services/chunkWork.js): the desktop runner's folder (options.chunkWork, a backend), or
+  // the browser's private storage. Without one, every chunk is cut from the map as it is exported
+  let work = null;
+  try {
+    const backend = options.chunkWork || (opfsAvailable() ? await opfsChunkBackend() : null);
+    if (backend) work = createChunkWork(backend, { fingerprint: levelFingerprint(td, options, { levelName, N }), log: (m) => console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: ${m}`) });
+    else console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: no disk store here; the chunks are cut from the map as they are exported and a run that stops starts over.`);
+  } catch (e) { console.warn(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: no disk store (${e?.message || e}); the chunks are cut from the map as they are exported.`); work = null; }
+  const memory = options.zipSink ? null : memorySink();
+  const writer = createZipStreamWriter(options.zipSink || memory);
+  const { chunks, report } = await exportSquareInChunks({
+    JSZip, td, center, levelName, work, releaseMap: options.releaseMap === true,
+    sink: { put: (p, d) => writer.add(p, d), has: (p) => writer.has(p) },
+    signal: options.signal || null,
+    exportChunk: (ctd, cc, opts) => exportBeamNGLevel(ctd, cc, opts),
+    levelInfo: { visibleDistance: viewDistanceMeters(options.viewDistance, N * mpp) },
+    // (each chunk's own steps stay in the log; the card shows the chunk being made. No step cache: a chunk is not the
+    // map the cache knows)
+    options: { ...options, levelName, zipSink: undefined, stepCache: null, onProgress: undefined, chunkWork: undefined, releaseMap: undefined },
+    // (the lines the window shows: translated there by services/statusLines.js, statusLines.chunkCutting /
+    // chunkExporting / chunkDone / chunksPlanWater / chunksMerging)
+    onProgress: (p) => {
+      const prog = (step, f, extra = {}) => onProgress?.({ step, pct: Math.round(f * 90), phase: 'prepare', phaseFraction: f, phaseWeights: CHUNKED_PHASE_WEIGHTS, ...extra });
+      if (p?.step === 'plan') prog('Planning the level’s water once for the whole map…', 0);
+      // (the inputs cut and kept on disk before the first chunk: a short stretch at the front of the bar)
+      else if (p?.step === 'save') prog(`Saving the map’s data to disk for chunk ${p.chunk} of ${p.of}…`, 0);
+      else if (p?.chunk && p.step === 'reused') prog(`Chunk ${p.chunk} of ${p.of}: taken from the last try…`, (p.chunk - 1) / p.of);
+      else if (p?.chunk && p.step === 'done') prog(`Chunk ${p.chunk} of ${p.of}: exporting…`, p.chunk / p.of, { completed: { step: p.reused ? `Chunk ${p.chunk} of ${p.of}: taken from the last try` : `Chunk ${p.chunk} of ${p.of} done`, durationMs: p.ms } });
+      else if (p?.chunk) {
+        prog(`Chunk ${p.chunk} of ${p.of}: ${p.step === 'generate' ? 'cutting from the map' : 'exporting'}…`, (p.chunk - 1 + (p.step === 'generate' ? 0 : 0.1)) / p.of);
+      } else onProgress?.({ step: 'Merging the chunks into one level…', pct: 92, phase: 'zip', phaseFraction: 0, phaseWeights: CHUNKED_PHASE_WEIGHTS });
+    },
+    log: (m) => console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: ${m}`),
+  });
+  onProgress?.({ step: 'Writing the level ZIP’s table of contents…', pct: 98, phase: 'zip', phaseFraction: 0.9, phaseWeights: CHUNKED_PHASE_WEIGHTS });
+  const written = await writer.finish();
+  // (the level is whole: what was kept for a resume goes)
+  if (work) await work.clear().then(() => console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: the chunk store cleared (the level is finished).`), (e) => console.warn(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: the chunk store could not be cleared (${e?.message || e}).`));
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: level ZIP: ${written.files} file(s), ${(written.bytes / 2 ** 20).toFixed(1)} MB${written.zip64 ? ', ZIP64 (over 65,535 files or 4 GB)' : ''}.`);
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square map written in ${((performance.now() - t0) / 1000).toFixed(1)} s: ${chunks.map((c) => `${c.key} ${(c.ms / 1000).toFixed(1)} s`).join(', ')}.`);
+  onProgress?.({ step: 'Done', pct: 100, elapsedMs: performance.now() - t0 });
+  return { blob: memory ? memory.blob() : null, filename: `${levelName}.zip`, structureChecks: [], ingameProbes: null, report: report || '', reportJson: null, steps: chunks.map((c) => ({ step: `chunk ${c.key}`, ms: c.ms })), reused: [] };
 }
 
 async function runBeamNGLevelExport(terrainData, center, options, jobLog) {

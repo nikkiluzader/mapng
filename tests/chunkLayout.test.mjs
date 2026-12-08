@@ -60,3 +60,46 @@ test("a chunk's height samples are the level's, at any latitude", async () => {
     assert.ok(Math.abs(pa.lat - pn.lat) < 1e-10 && Math.abs(pa.lng - pn.lng) < 1e-10);
   }
 });
+
+// ── square maps (plan "Phase 2") ────────────────────────────────────────────
+import { squareChunkLayout, SQUARE_CORE_PX, SQUARE_MARGIN_PX } from '../services/chunkLayout.js';
+
+test('a square map up to the core size is one chunk: the map itself', () => {
+  for (const W of [512, 1024, 2048]) {
+    const ch = squareChunkLayout(W);
+    assert.equal(ch.length, 1);
+    assert.deepEqual([ch[0].x0, ch[0].y0, ch[0].size], [0, 0, W]);
+    assert.deepEqual(ch[0].core, [0, 0, W, W]);
+  }
+});
+
+test('square maps: cores tile the map once, windows are squares inside it with a margin on every inner side', () => {
+  for (const W of [4096, 8192, 16384, 3000, 5000]) {
+    const ch = squareChunkLayout(W);
+    const n = Math.ceil(W / SQUARE_CORE_PX);
+    assert.equal(ch.length, n * n, `W ${W}`);
+    let area = 0;
+    for (const c of ch) {
+      const [cx0, cy0, cx1, cy1] = c.core; area += (cx1 - cx0) * (cy1 - cy0);
+      assert.ok(c.x0 >= 0 && c.y0 >= 0 && c.x0 + c.size <= W && c.y0 + c.size <= W, `window inside the map (W ${W}, ${c.key})`);
+      assert.ok(c.x0 <= cx0 && c.y0 <= cy0 && c.x0 + c.size >= cx1 && c.y0 + c.size >= cy1, `window holds its core (${c.key})`);
+      if (cx0 > 0) assert.ok(cx0 - c.x0 >= SQUARE_MARGIN_PX, `west margin (${c.key})`);
+      if (cy0 > 0) assert.ok(cy0 - c.y0 >= SQUARE_MARGIN_PX, `north margin (${c.key})`);
+      if (cx1 < W) assert.ok(c.x0 + c.size - cx1 >= SQUARE_MARGIN_PX, `east margin (${c.key})`);
+      if (cy1 < W) assert.ok(c.y0 + c.size - cy1 >= SQUARE_MARGIN_PX, `south margin (${c.key})`);
+      assert.equal(c.runs.length, c.size);
+    }
+    assert.equal(area, W * W, `cores cover W ${W} exactly once`);
+    // (no two cores overlap: they come from one set of edges, checked by the area sum and this)
+    const owner = new Map();
+    for (const c of ch) for (const x of [c.core[0], c.core[2] - 1]) for (const y of [c.core[1], c.core[3] - 1]) {
+      const k = `${x},${y}`; assert.ok(!owner.has(k), `corner ${k} in one core`); owner.set(k, c.key);
+    }
+  }
+});
+
+test('square maps: the work against one grid stays near the planned figures', () => {
+  const work = (W) => squareChunkLayout(W).reduce((s, c) => s + c.size * c.size, 0) / (W * W);
+  assert.ok(Math.abs(work(4096) - 1.129) < 0.01, `4096: ${work(4096)}`);
+  for (const W of [8192, 16384]) assert.ok(work(W) < 1.27, `${W}: ${work(W)}`);
+});

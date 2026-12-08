@@ -1232,7 +1232,7 @@ export async function solidColorPngBlob(size, [r, g, b]) {
   ], { type: 'image/png' });
 }
 
-async function makeAoBlob(size = 256) {
+export async function makeAoBlob(size = 256) {
   const solid = await solidColorPngBlob(size, [255, 255, 255]);
   if (solid) return solid;
   const canvas = document.createElement('canvas');
@@ -1242,7 +1242,7 @@ async function makeAoBlob(size = 256) {
   return new Promise(res => canvas.toBlob(res, 'image/png'));
 }
 
-async function makeNormalBlob(bumpiness = 0, size = 256) {
+export async function makeNormalBlob(bumpiness = 0, size = 256) {
   if (bumpiness === 0) {
     const solid = await solidColorPngBlob(size, [128, 128, 255]);
     if (solid) return solid;
@@ -1296,7 +1296,7 @@ async function makeNormalBlob(bumpiness = 0, size = 256) {
   return new Promise(res => canvas.toBlob(res, 'image/png'));
 }
 
-async function makeRoughnessBlob(roughness = 180, variance = 0, size = 256) {
+export async function makeRoughnessBlob(roughness = 180, variance = 0, size = 256) {
   if (variance === 0) {
     const v = Math.max(0, Math.min(255, Math.round(roughness)));
     const solid = await solidColorPngBlob(size, [v, v, v]);

@@ -284,6 +284,9 @@ export async function exportStructures(ex) {
   // after the lake beds, a canal through a lake took its surface from the
   // bed: 1.3 m under the lake beside it)
   let riverPlan = null;
+  const waterPlan = ex.options?.levelWater || null;
+  // (a lake's level from the level's plan, here world z over this chunk's lowest point)
+  const plannedLevelOf = waterPlan ? (f) => { const v = waterPlan.levelOf(f); return v == null ? v : v - (Number(exportTerrainData.minHeight) || 0); } : null;
   if (includeWater) {
     try {
       riverPlan = planRivers({
@@ -291,7 +294,13 @@ export async function exportStructures(ex) {
         toWorld: (lat, lng) => geoToWorldPoint(lat, lng, exportTerrainData, squareSize, 0),
         heightAt: (x, y) => getTerrainHeightAtWorldXY(x, y, exportTerrainData, squareSize),
         roads: riverRoads(),
+        // (a chunk of a level: the surfaces the whole map planned, services/levelWater.js)
+        surfaceOf: waterPlan?.riversFor ? waterPlan.riversFor(Number(exportTerrainData.minHeight) || 0) : null,
+        // (and which outlines are area water, with no ribbon in them)
+        levelOf: plannedLevelOf,
       });
+      if (waterPlan?.riversFor) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} River surfaces from the level's plan: ${riverPlan.stats.surfacesPlanned || 0} node(s) at the whole map's surface, ${riverPlan.stats.surfacesOwn || 0} judged here (no planned node of their kind near).`);
+      if (plannedLevelOf) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} River outlines from the level's plan: ${riverPlan.stats.areasPlanned || 0} area water (no ribbon in them), ${riverPlan.stats.nodesInAreaWater || 0} river node(s) left out inside area water.`);
       // (a test hook, as __MAPNG_STRUCT_DEBUG: the planned rivers)
       if (typeof globalThis.__MAPNG_RIVER_DEBUG === 'function') globalThis.__MAPNG_RIVER_DEBUG(riverPlan);
     } catch (err) {
@@ -310,6 +319,7 @@ export async function exportStructures(ex) {
         features: exportTerrainData.osmFeatures || [],
         toWorld: (lat, lng) => geoToWorldPoint(lat, lng, exportTerrainData, squareSize, 0),
         heightAt: (x, y) => getTerrainHeightAtWorldXY(x, y, exportTerrainData, squareSize),
+        levelOf: plannedLevelOf,
       }).lakes.map((l) => l.poly) : [];
       const riverSegs = (riverPlan?.rivers || []).flatMap((r) => r.nodes.slice(0, -1).map((a, i) => [a, r.nodes[i + 1]]));
       // (river segments by grid cell, each over its box padded by its own reach: a point looks only at its cell's,
@@ -379,7 +389,7 @@ export async function exportStructures(ex) {
       const bedKeep = buildCarriagewayIndex(groundWithRings.map((cw) => ({ ...cw, half: (cw.half || 3) + LAKE_KEEP_M })));
       // (under a deck: the approach road and its sidewalks, no quay margin past them)
       const bedKeepTight = buildCarriagewayIndex(groundWithRings.map((cw) => ({ ...cw, half: (cw.half || 3) + 2.5 })));
-      const { lakes } = planLakes({ features: exportTerrainData.osmFeatures || [], toWorld, heightAt });
+      const { lakes } = planLakes({ features: exportTerrainData.osmFeatures || [], toWorld, heightAt, levelOf: plannedLevelOf });
       const beds = carveWaterUnderDecks({ rivers, lakes }, {
         heightMap: exportTerrainData.heightMap, width: W, height: H, worldSize, minHeight: Number(exportTerrainData.minHeight) || 0,
       }, (idx) => covered[idx] === 1, (x, y) => isOnOtherCarriageway(bedKeep, x, y, 0, () => false),
@@ -513,6 +523,7 @@ export async function exportStructures(ex) {
         features: exportTerrainData.osmFeatures || [],
         toWorld: (lat, lng) => geoToWorldPoint(lat, lng, exportTerrainData, squareSize, 0),
         heightAt: (x, y) => getTerrainHeightAtWorldXY(x, y, exportTerrainData, squareSize),
+        levelOf: plannedLevelOf,
       }).lakes.map((l) => l.poly?.outer).filter((r) => r?.length > 2);
     } catch { return []; }
   })() : [];

@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-12-05 (dev ahead of main; **0.3.10 is Latest**, published 2026-12-04 01:42 UTC)
+Last reviewed: 2026-12-08 (dev ahead of main; **0.3.10 is Latest**, published 2026-12-04 01:42 UTC)
 
 The short "now" board: current work, what waits on someone, and checks owed on shipped work. The other tracking
 files: `refs/output/backlog.md` holds everything wanted later, by area; `refs/output/releases.md` what shipped;
@@ -68,6 +68,55 @@ is where each item's full text, numbers and file names now live.
   mapng.com).
 - Mods folder: only the user's levels (verona_way, pacetti_road, RC2K packs); no test levels.
 - No dev servers or background jobs left running.
+
+## Now: square maps in chunks with one real terrain (2026-12-06)
+
+- **Every map size exports in chunks; one terrain.ter; parallel on the desktop** (user 2026-12-06, after
+  thecoachtoma's 27 GB 16k export). Plan: refs/output/chunked-pipeline-plan.md "Phase 2"; layouts
+  scratch/chunk1ter/layouts.png. Status: steps 1-2 code working, uncommitted (layout, chunk cutter, level terrain,
+  merge terrain mode; Chicago 4096: one 4096 terrain from 4 chunks, peak 7.1 GB vs 10.6 GB one grid, land within 1 mm,
+  scratch/chunk1ter/terdiff_chi4k.png). Open:
+  - water: lakes now planned once from the whole map (services/levelWater.js, 2026-12-07): which outlines are water,
+    their levels and beds; chunks take their part (Lake Michigan 2.4 m as one grid; Chicago 4096 |dh| p99 0.16 m,
+    scratch/chunk1ter/terdiff_chi4k_water.png). River surfaces stay per chunk: planned on Generate's ground they came
+    out 1.6 m over one grid down the South Branch (one grid plans them after the roads cut the ground at bridges);
+    per chunk ~0.2 m off. Left: the seam spot x 2023, y 1243 (one grid 13 m higher just south of the river, by
+    Wacker Drive: scratch/chunk1ter/zoom_seam1250.png, terzoom.py), the dark patch near x 1400, y 2300.
+  - Wired in 2026-12-07 (uncommitted): exportBeamNGLevel sends every square map over 2048 px to the chunks (web,
+    desktop runner, sweep); `squareChunks: false` exports one grid; shaped levels and ground as models stay one grid.
+    Each chunk's input (heights, land cover, textures as PNG, its part of the lake beds) is cut to disk before the first
+    export (services/chunkWork.js; desktop userData/chunk-work, web OPFS mapng-chunks), the map let go on the desktop;
+    every finished chunk kept (zip, heights, layers, roads) so a stopped run resumes; the store cleared when the level is
+    whole; too little free space falls back to cutting in memory. Progress card lines in 7 languages (why, water plan,
+    saving, cutting, chunk done, taken from the last try, merge, ZIP contents). Chicago 4096 through the app route:
+    4:36, peak 5.3 GB (6.9 GB before the store), terrain the same as before (p99 0.161 m,
+    scratch/chunk1ter/terdiff_chi4k_app.png). Left: parallel waves (desktop, from free RAM); 8192/16384 runs; the web
+    run checked in a browser (OPFS).
+  - In game 2026-12-07 (ab_app4kb, then ab_app4kc): one TerrainBlock; ground and roads continuous across both seams
+    (x seam worst extra step 0.25 m; y seam one spot 0.74 m at x -1357). Found and fixed (uncommitted): each chunk
+    judged riverbank outlines as area water or ribbon from its own window: a ribbon down the main stem to the seam over
+    the plan's lake tiles (a colour line in the water at x 0), and ribbon plus tiles on the South Branch. planRivers now
+    takes the plan's levelOf (beamngWater.js, test in beamngWater.test.mjs); plots scratch/chunk1ter/river_seam_before.png
+    / _after.png, shots river4k_after_sheet.jpg, sbranch4k_sheet.jpg. The South Branch is now lake tiles where one grid
+    has a ribbon (the plan judges on Generate's ground). Resume: heights identical to an uninterrupted run; layers vary
+    ~0.09 % between ANY two runs (resume or not): own item, not traced.
+  - Hole in the main stem's water by x -30 (Chicago 4096), found 2026-12-07, fixed 2026-12-08 (uncommitted, in-game
+    check of ab_app4kd owed): a tunnel portal on the bank at (-20, 759), its road 6.7 m over the river; its open-cut
+    and headwall dry zones (33-37 m wide from a 22 m widening at the portal) and its tube zone cleared every lake tile
+    within reach, ~40 m into the river. Every dry zone now carries its road height and clears only water standing
+    over that road or less than 0.5 m under it (beamngWaterClip.js; test in beamngWaterClip.test.mjs); plot
+    scratch/riverhole/hole_zone_before_after.png. The export log now has a "Lake tiles at tunnels" line (pieces cut,
+    held, left out, and where, with the zone that decided). Chicago 4096 still drops 224-737 tiles per chunk where a
+    tube runs along the river at water level (water between its road and roof, beside its wall): look at those strips.
+    Follow-up: that tunnel's line folds back on itself at the portal (a hairpin, 642 -> 767 -> 683) and the 22 m
+    widening comes from it: look at how the two ways got joined.
+  - In game 2026-12-08, Chicago 8192 (ab_app8k, 16 chunks): seams clean (worst extra steps 0.42 / 0.31 m at x -2048,
+    0.31 at x 0, 0.30 at y 2048, none elsewhere); 838 s level load, 70 s texture reload after it (as intended).
+    Innsbruck 4096 (ab_ibk4k): seams clean in 12 shots (scratch/chunk1ter/ibk_seam_sheet.jpg); a grey sheet over
+    the east bank was the engine's mesh budget after loading the 8k level first, not the export (docs/known-issues.md).
+  - zip 584 MB vs 461 MB one grid at Chicago 4096: cause not traced yet.
+  Step 0 done (Chicago 4096 A/B: per-chunk fixed cost ~5 s; the overview must be coarse). Done means a 16384 export on the
+  desktop within a few GB, sweep matrix clean, seams clean in game, terrain paintable in the World Editor.
 
 ## Now: nightly planet updates and the dead man's switch (2026-12-04)
 

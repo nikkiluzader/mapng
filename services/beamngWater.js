@@ -39,7 +39,7 @@ const BED_SNAP_M = 6;
 const MID_FLOAT_M = 0.5;
 const MEDIAN_N = 5;
 const SMOOTH_N = 7;
-const SURFACE_ABOVE_M = 0.25;
+export const SURFACE_ABOVE_M = 0.25;
 const DEPTH_M = [1, 8];
 const ROAD_MARGIN_M = 1;
 const RIVER_MIN_HALF_M = 1.5;
@@ -319,7 +319,15 @@ function buildRoadEdgeDistance(roads, cell = 32) {
  * @param {Function} p.heightAt  (x, y) -> ground height (relative to the terrain's minimum)
  * @param {Array} [p.roads]      ground roads [{ points: [[x, y]...], half }]
  */
-export function planRivers({ features = [], toWorld, heightAt, roads = [] }) {
+/**
+ * surfaceOf(x, y, kind): a surface planned beforehand (world z, without SURFACE_ABOVE_M), or a non-number where
+ * none is: a chunk of a level takes the surface the whole map gave the river (services/levelWater.js); judged from
+ * its window alone, the running median and the never-rising rule started wherever the window cut the river.
+ * levelOf(feature): as planLakes': the whole map's decision on an outline (a level: standing water, no ribbon in it;
+ * null: none; undefined: judged here). A chunk judging a riverbank outline from its window alone found Chicago's main
+ * stem not flat or not wide enough and ran a ribbon down it to the seam, over the lake tiles the plan gave it.
+ */
+export function planRivers({ features = [], toWorld, heightAt, roads = [], surfaceOf = null, levelOf = null }) {
   const stats = { dry: 0, underground: 0, otherKinds: 0, chains: 0, pieces: 0, cutAtRoads: 0, widthFromOutline: 0, nodesInAreaWater: 0, nodesInOtherWater: 0 };
   const ways = [];
   for (const f of features) {
@@ -339,6 +347,15 @@ export function planRivers({ features = [], toWorld, heightAt, roads = [] }) {
   for (const f of features) {
     if (f.type !== 'water' || !(f.geometry?.length > 3) || !isClosed(f.geometry)) continue;
     const t = f.tags || {};
+    const planned = levelOf ? levelOf(f) : undefined;
+    if (planned !== undefined) {
+      if (isRiverbank(t)) outlines.push(makePolygon(f.geometry.map((p) => toWorld(p.lat, p.lng)), (f.holes || []).map((h) => h.map((p) => toWorld(p.lat, p.lng)))));
+      if (Number.isFinite(planned)) {
+        areas.push(isRiverbank(t) ? outlines[outlines.length - 1] : makePolygon(f.geometry.map((p) => toWorld(p.lat, p.lng)), (f.holes || []).map((h) => h.map((p) => toWorld(p.lat, p.lng)))));
+        stats.areasPlanned = (stats.areasPlanned || 0) + 1;
+      }
+      continue;
+    }
     // (standing water, drawn as blocks: no ribbon over it either; the Ohio's
     // centreline lay its length over the Emsworth Pool's outline, a second
     // surface 0.2 m over the pool's in a band down the river)
@@ -464,6 +481,12 @@ export function planRivers({ features = [], toWorld, heightAt, roads = [] }) {
       if ((med[i] + med[i - 1]) / 2 > cap) { med[i] = Math.min(med[i], cap); med[i - 1] = Math.min(med[i - 1], cap); }
     }
     for (let i = 1; i < med.length; i++) med[i] = Math.min(med[i], med[i - 1]);
+    if (surfaceOf) {
+      for (let i = 0; i < med.length; i++) {
+        const z = surfaceOf(centres[i][0], centres[i][1], chain.kind);
+        if (Number.isFinite(z)) { med[i] = z; stats.surfacesPlanned = (stats.surfacesPlanned || 0) + 1; } else stats.surfacesOwn = (stats.surfacesOwn || 0) + 1;
+      }
+    }
     // keep off the roads; cut where one crosses at grade
     let piece = []; let pieceOutline = [];
     const flush = () => {
@@ -649,7 +672,12 @@ export function unionOutline(polys) {
  * Lake tiles: [{ cx, cy, sx, sy, z, lake }] (WaterBlock rectangles, z the
  * water surface), plus stats and lakes [{ poly, level }] (carveLakeBeds).
  */
-export function planLakes({ features = [], toWorld, heightAt, seaZ = null, minCell = 0 }) {
+/**
+ * levelOf(feature): the plan made beforehand, when given: the outline's water level (world z), null where it is no
+ * standing water, undefined where it was not planned (judged here). A chunk of a level takes what the whole map
+ * decided: services/levelWater.js.
+ */
+export function planLakes({ features = [], toWorld, heightAt, seaZ = null, minCell = 0, levelOf = null }) {
   const tiles = [];
   const lakes = [];   // { poly, level } for carveLakeBeds
   const stats = { lakes: 0, dry: 0, tiles: 0, riverAreas: 0 };
@@ -659,6 +687,18 @@ export function planLakes({ features = [], toWorld, heightAt, seaZ = null, minCe
     if (f.type !== 'water' || !(f.geometry?.length > 3) || !isClosed(f.geometry)) continue;
     const t = f.tags || {};
     const river = isRiverbank(t);
+    // (planned beforehand: the whole map decided which outlines are standing water and at what level; a chunk sees
+    // part of the ground round them, and its own reading of either came out different on each side of a seam)
+    const planned = levelOf ? levelOf(f) : undefined;
+    if (planned !== undefined) {
+      if (!Number.isFinite(planned)) continue;
+      const poly = makePolygon(f.geometry.map((p) => toWorld(p.lat, p.lng)), (f.holes || []).map((h) => h.map((p) => toWorld(p.lat, p.lng))));
+      const area = Math.abs(poly.outer.reduce((a, p, i) => { const q = poly.outer[(i + 1) % poly.outer.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+      if (river) stats.riverAreas++;
+      stats.levelsPlanned = (stats.levelsPlanned || 0) + 1;
+      lakes.push({ poly, level: planned, tags: t, river, area, id: f.id ?? null, planned: true });
+      continue;
+    }
     if (!river && !isLakeWater(t)) continue;
     if (river && isDry(t)) continue;
     const poly = makePolygon(f.geometry.map((p) => toWorld(p.lat, p.lng)), (f.holes || []).map((h) => h.map((p) => toWorld(p.lat, p.lng))));
@@ -706,7 +746,7 @@ export function planLakes({ features = [], toWorld, heightAt, seaZ = null, minCe
     // tidal water: 1,978 blocks under it)
     if (Number.isFinite(seaZ) && level <= seaZ + 0.02) { stats.underSea = (stats.underSea || 0) + 1; continue; }
     const area = Math.abs(poly.outer.reduce((a, p, i) => { const q = poly.outer[(i + 1) % poly.outer.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
-    lakes.push({ poly, level, tags: t, river, area });
+    lakes.push({ poly, level, tags: t, river, area, id: f.id ?? null });
   }
   // Water bodies that meet (the Allegheny, the Monongahela and the Ohio's
   // Emsworth Pool at Pittsburgh's Point: three outlines, one pool) stand at
@@ -1203,7 +1243,7 @@ export function carveLakeBeds(lakes, grid, { keep = () => false, dams = [], shal
       }
     }
   }
-  return { pixels: edits.size, lakes: report, indices: () => edits.keys(), apply(set) { for (const [idx, v] of edits) set(idx, v); } };
+  return { pixels: edits.size, lakes: report, indices: () => edits.keys(), get: (idx) => edits.get(idx), apply(set) { for (const [idx, v] of edits) set(idx, v); } };
 }
 
 // Water hidden in the ground: under a bridge deck the elevation data often

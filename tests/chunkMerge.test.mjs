@@ -155,3 +155,58 @@ test('the texture pack\'s files are named at the level root, not under a chunk',
   const t = rewritePaths('/levels/a_c0/map_assets/custom_assets/osm_objects/textures/Bricks051_b.color.png /levels/a_c0/map_assets/custom_assets/osm_objects/beamng_facade_e.png', 'a_c0', 'a', '0_0');
   assert.equal(t, '/levels/a/map_assets/custom_assets/osm_objects/textures/Bricks051_b.color.png /levels/a/chunks/0_0/map_assets/custom_assets/osm_objects/beamng_facade_e.png');
 });
+
+// ── one real terrain (plan "Phase 2") ───────────────────────────────────────
+import { fitTerrainMaterials, createChunkMerger as createMergerT } from '../services/chunkMerge.js';
+import JSZipT from 'jszip';
+
+test('terrain materials are fitted to the level: spans, texture set, paths', () => {
+  const mats = {
+    set: { class: 'TerrainMaterialTextureSet', baseTexSize: [4608, 4608] },
+    grass: { class: 'TerrainMaterial', baseColorBaseTex: '/levels/L/chunks/0_0/art/terrains/terrain.png', baseColorBaseTexSize: 2304, aoBaseTexSize: 2304, diffuseSize: 2304, aoBaseTex: '/levels/L_c0_0/art/terrains/shared_ao.png', baseColorDetailTex: '/levels/west_coast_usa/art/terrains/grass_d.png' },
+  };
+  const f = fitTerrainMaterials(mats, { N: 4096, texSize: 8192, worldSize: 4096, levelName: 'L' });
+  assert.deepEqual(f.set.baseTexSize, [8192, 8192]);
+  assert.equal(f.grass.baseColorBaseTexSize, 4096); assert.equal(f.grass.aoBaseTexSize, 4096); assert.equal(f.grass.diffuseSize, 4096);
+  assert.equal(f.grass.baseColorBaseTex, '/levels/L/art/terrains/terrain.png');
+  assert.equal(f.grass.aoBaseTex, '/levels/L/art/terrains/shared_ao.png');
+  // (a game texture from an official level stays that level's)
+  assert.equal(f.grass.baseColorDetailTex, '/levels/west_coast_usa/art/terrains/grass_d.png');
+});
+
+test('terrain mode: one terrain.ter from the cores, chunk terrain files dropped, TerrainBlock and grass made the level’s', async () => {
+  const N = 16; const files = new Map(); const logs = [];
+  const sink = { put: (p, d) => { files.set(p, d); }, has: (p) => files.has(p) };
+  const merger = createMergerT(sink, 'L', { log: (m) => logs.push(m), terrain: { N, squareSize: 2, base: 90, maxHeight: 20, texture: { blob: new Blob(['T']), size: 32 }, sharedTextures: async (sz) => [{ path: 'shared_ao.png', blob: new Blob([String(sz)]) }] } });
+  const chunk = async (key, x0, core, grass) => {
+    const z = new JSZipT(); const lv = `L_c${key}`; const b = `levels/${lv}/`;
+    const items = [
+      { class: 'TerrainBlock', name: 'theTerrain', position: [-8, -8, 1], squareSize: 2, maxHeight: 5 },
+      { class: 'GroundCover', name: 'mapng_template_cover_1', position: [0, 0, 0], persistentId: key, Types: [grass] },
+      { class: 'TSStatic', name: 'house', position: [1, 2, 3] },
+    ];
+    z.file(`${b}main/MissionGroup/items.level.json`, items.map((o) => JSON.stringify(o)).join('\n'));
+    z.file(`${b}art/terrains/main.materials.json`, JSON.stringify({ g: { class: 'TerrainMaterial', baseColorBaseTex: `/levels/${lv}/art/terrains/terrain.png`, baseColorBaseTexSize: 8 } }));
+    z.file(`${b}art/terrains/terrain.ter`, 'anchor'); z.file(`${b}art/terrains/terrain.png`, 'chunktex'); z.file(`${b}terrain.terrain.json`, '{}');
+    z.file(`${b}info.json`, JSON.stringify({ title: 'x', minimap: [{ file: 'art/terrains/terrain.png', offset: [-8, 8], size: [16, 16] }] }));
+    const size = 10; const heights = new Float32Array(size * size).fill(100); const layers = new Uint8Array(size * size);
+    await merger.add({ zip: z, key, levelName: lv, offsetM: { x: x0 - 3, y: 0 }, minHeight: 95, win: { x0, y0: 0, size }, core, heights, layers, materialNames: ['A'] });
+  };
+  await chunk('0_0', 0, [0, 0, 8, 10], 'grass');
+  await chunk('1_0', 6, [8, 0, 16, 10], 'weed');
+  await merger.finish();
+  assert.ok(files.has('levels/L/art/terrains/terrain.ter'));
+  const ter = files.get("levels/L/art/terrains/terrain.ter");
+  assert.equal(ter.length, 5 + N * N * 3 + 4 + 2);
+  assert.ok(![...files.keys()].some((p) => p.includes('/chunks/') && p.includes('art/terrains/')), 'no chunk terrain files');
+  assert.equal(JSON.parse(files.get('levels/L/terrain.terrain.json')).size, N);
+  const items = (await new Response(files.get('levels/L/main/MissionGroup/items.level.json')).text()).split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  const tb = items.filter((o) => o.class === 'TerrainBlock'); assert.equal(tb.length, 1);
+  assert.deepEqual(tb[0].position, [-16, -16, 0]); assert.equal(tb[0].maxHeight, 20); assert.equal(tb[0].baseTexSize, N);
+  const gc = items.filter((o) => o.class === 'GroundCover'); assert.equal(gc.length, 2);
+  assert.notEqual(gc[0].name, gc[1].name);
+  const house = items.find((o) => o.name === 'house_c0_0'); assert.equal(house.position[2], 3 + 5);   // (95 - base 90)
+  const mats = JSON.parse(files.get('levels/L/art/terrains/main.materials.json'));
+  assert.equal(mats.g.baseColorBaseTex, '/levels/L/art/terrains/terrain.png'); assert.equal(mats.g.baseColorBaseTexSize, N);
+  const info = JSON.parse(files.get('levels/L/info.json')); assert.equal(info.minimap.length, 1); assert.deepEqual(info.minimap[0].size, [32, 32]);
+});

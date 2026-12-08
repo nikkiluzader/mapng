@@ -11,6 +11,7 @@
 // Heights along the seams are evened before this, in each chunk's export (plan: "seam heights").
 
 import { PACK_LEVEL_DIR } from './buildingTexturePack.js';
+import { createLevelTerrain } from './levelTerrain.js';
 
 const LEVEL_WIDE = new Set(['TerrainBlock', 'LevelInfo', 'ScatterSky', 'TimeOfDay', 'CloudLayer', 'SkyBox', 'Sun', 'WaterPlane', 'SpawnSphere', 'CameraBookmark', 'BeamNGWorldIconsRenderer', 'CubemapData', 'Precipitation', 'Forest', 'ForestWindEmitter', 'GroundCover', 'TerrainMaterialSet', 'SFXEmitter']);
 const LINES = new Set(['DecalRoad', 'River', 'MeshRoad']);
@@ -239,8 +240,14 @@ export function moveObject(o, dx, dy, dz, key) {
  * relative to refMinHeight (the first chunk's lowest point unless given): a whole-level shift only, which no file
  * depends on. A level built in 442 pieces held all 442 chunk zips until the merge before this (a tester's road).
  */
-export function createChunkMerger(sink, levelName, { log = () => {}, bounds = null, levelInfo = null, refMinHeight = null, sizeM = null } = {}) {
+export function createChunkMerger(sink, levelName, { log = () => {}, bounds = null, levelInfo = null, refMinHeight = null, sizeM = null, terrain = null } = {}) {
   const put = (path, data) => sink.put(path, data);
+  // One real terrain (plan "Phase 2"): terrain = { N, squareSize, base, maxHeight, texture: { blob, size } | null,
+  // sharedTextures(size) -> [{ path, blob }], heightmapPng(levelTerrain) -> Blob | null }. Each chunk then brings
+  // { win: { x0, y0, size }, core, heights, layers, materialNames } and its core goes into the level's terrain.ter; its
+  // own terrain files are dropped; heights are set from terrain.base (refMinHeight), so the TerrainBlock sits at 0.
+  if (terrain) refMinHeight = terrain.base;
+  let lt = null; let terrainMaterialsText = null; const groundCovers = new Set(); const groundCoverNames = new Set();
   const gathered = new Map();   // path -> lines (items, forest) or decal instances
   const materials = new Map();  // path -> merged object
   let first = true; let joined = null; let n = 0; let ref = Number.isFinite(Number(refMinHeight)) ? Number(refMinHeight) : null;
@@ -254,6 +261,14 @@ export function createChunkMerger(sink, levelName, { log = () => {}, bounds = nu
     if (ref === null) ref = Number(c.minHeight);
     const dx = c.offsetM.x; const dy = c.offsetM.y; const dz = Number(c.minHeight) - ref;
     const from = `levels/${c.levelName}/`;
+    if (terrain) {
+      if (!c.heights || !c.layers || !c.win || !c.core) throw new Error(`chunk ${c.key} brought no heights or layers: the level's terrain cannot be written`);
+      if (!lt) lt = createLevelTerrain(terrain.N, { base: terrain.base, maxHeight: terrain.maxHeight, materialNames: c.materialNames || undefined });
+      const before = { holes: lt.stats.holes, mats: lt.materialNames.length, base: lt.base, max: lt.maxHeight };
+      lt.putChunk({ win: c.win, core: c.core, heightMap: c.heights, layerMap: c.layers, chunkNames: c.materialNames });
+      const s = lt.stats;
+      log(`chunk ${c.key}: its core (${c.core.join(', ')}) written into the level's terrain; ${s.holes - before.holes} hole pixel(s) added${lt.materialNames.length > before.mats ? `, ${lt.materialNames.length - before.mats} new material(s)` : ''}${lt.base !== before.base || lt.maxHeight !== before.max ? `; the terrain's range widened to ${lt.base} m + ${lt.maxHeight} m for it` : ''}`);
+    }
     let objects = 0; let assets = 0;
     for (const name of Object.keys(c.zip.files)) {
       const f = c.zip.files[name]; if (f.dir || !name.startsWith(from)) continue;
@@ -262,7 +277,18 @@ export function createChunkMerger(sink, levelName, { log = () => {}, bounds = nu
       const isForest = /^forest\/.*\.forest4\.json$/.test(rel);
       if (isItems || isForest) {
         const text = rewritePaths(await f.async('string'), c.levelName, levelName, c.key);
-        const lines = text.split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((o) => first || (!LEVEL_WIDE.has(o.class) && !LEVEL_WIDE_NAMES.has(o.name)))
+        const lines = text.split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((o) => first || (!LEVEL_WIDE.has(o.class) && !LEVEL_WIDE_NAMES.has(o.name))
+            // (one real terrain: grass grows on the level's terrain by its layers, so every chunk's kinds of it are kept,
+            // each once: a first chunk all streets or water left the level without grass)
+            || (terrain && o.class === 'GroundCover'))
+          .filter((o) => {
+            if (!terrain || o.class !== 'GroundCover') return true;
+            // (the same kind by what it is, not its name: template covers are numbered per chunk)
+            const { position, persistentId, name, ...what } = o; void position; void persistentId;
+            const k = JSON.stringify(what); if (groundCovers.has(k)) return false; groundCovers.add(k);
+            if (groundCoverNames.has(name)) o.name = `${name}_c${c.key}`; groundCoverNames.add(o.name);
+            return true;
+          })
           .map((o) => (isForest ? { ...o, pos: [o.pos[0] + dx, o.pos[1] + dy, o.pos[2] + dz] } : moveObject(o, dx, dy, dz, c.key)))
           // (the level's settings for the whole level, not the first chunk's: its view distance)
           .map((o) => (o.class === 'LevelInfo' && levelInfo ? { ...o, ...levelInfo } : o));
@@ -273,6 +299,7 @@ export function createChunkMerger(sink, levelName, { log = () => {}, bounds = nu
       if (rel === 'info.json') {
         const j = JSON.parse(await f.async('string'));
         if (first) info = j;
+        if (terrain) continue;   // (one real terrain: one map tile, the level's base texture, in finish())
         for (const t of Array.isArray(j.minimap) ? j.minimap : []) {
           if (!t?.file || !Array.isArray(t.offset)) continue;
           minimap.push({ ...t, file: `chunks/${c.key}/${String(t.file).replace(/^\/+/, '')}`, offset: [Number(t.offset[0]) + dx, Number(t.offset[1]) + dy] });
@@ -308,6 +335,12 @@ export function createChunkMerger(sink, levelName, { log = () => {}, bounds = nu
         if (!sink.has(path)) { await put(path, await f.async('uint8array')); assets++; }
         continue;
       }
+      // (one real terrain: the chunk's terrain files are the merge's to write; its terrain materials kept from the first
+      // chunk and fitted to the level in finish())
+      if (terrain && (rel.startsWith('art/terrains/') || rel === 'terrain.terrain.json')) {
+        if (first && rel === 'art/terrains/main.materials.json') terrainMaterialsText = (await f.async('string')).split(`levels/${c.levelName}/`).join(`levels/${levelName}/`);
+        continue;
+      }
       // level-wide files (info, terrain anchor, scripts, previews): from the first chunk, at the root
       const levelWide = !rel.includes('/') || rel.startsWith('art/terrains/terrain.') || rel === 'art/terrains/main.materials.json' || rel.startsWith('groundModels/');
       // (the chunk's own report: kept under reports/ by services/chunkedExport.js, which writes the level's report at
@@ -334,6 +367,7 @@ export function createChunkMerger(sink, levelName, { log = () => {}, bounds = nu
     first = false; n++;
   }
   async function finish() {
+    if (terrain) await finishTerrain();
     if (info) {
       const out = { ...info, ...(minimap.length ? { minimap } : {}), ...(Array.isArray(sizeM) ? { size: sizeM.map((v) => Math.round(v * 100) / 100) } : {}) };
       await put(`levels/${levelName}/info.json`, JSON.stringify(out, null, 2));
@@ -381,7 +415,68 @@ export function createChunkMerger(sink, levelName, { log = () => {}, bounds = nu
     }
     for (const [path, obj] of materials) await put(path, JSON.stringify(obj, null, 2));
   }
+  // The level's one terrain: terrain.ter, its heightmap picture, terrain.terrain.json, the base texture and its
+  // flat companions, the terrain materials fitted to the level, the TerrainBlock and the map view's one tile.
+  async function finishTerrain() {
+    if (!lt) throw new Error('no chunk was merged: the level has no terrain');
+    const { N, squareSize } = terrain;
+    const worldSize = N * squareSize; const half = worldSize / 2;
+    const tex = `/levels/${levelName}/art/terrains/`;
+    // (the zip writers take bytes or text, not Blobs: services/zipStreamWriter.js, JSZip in Node)
+    const bytes = async (b) => (b instanceof Uint8Array ? b : new Uint8Array(await b.arrayBuffer()));
+    await put(`levels/${levelName}/art/terrains/terrain.ter`, await lt.toBytes());
+    const hm = terrain.heightmapPng ? await terrain.heightmapPng(lt) : null;
+    if (hm) await put(`levels/${levelName}/art/terrains/terrain.terrainheightmap.png`, await bytes(hm));
+    await put(`levels/${levelName}/terrain.terrain.json`, JSON.stringify({
+      binaryFormat: 'version(char), size(unsigned int), heightMap(heightMapSize * heightMapItemSize), layerMap(layerMapSize * layerMapItemSize), layerTextureMap(layerMapSize * layerMapItemSize), materialNames',
+      datafile: `${tex}terrain.ter`, heightMapItemSize: 2, heightMapSize: N * N, heightmapImage: `${tex}terrain.terrainheightmap.png`,
+      layerMapItemSize: 1, layerMapSize: N * N, materials: lt.materialNames, size: N, version: 9,
+    }, null, 2));
+    const texSize = terrain.texture?.size || N;
+    if (terrain.texture?.blob) await put(`levels/${levelName}/art/terrains/terrain.png`, await bytes(terrain.texture.blob));
+    for (const t of (terrain.sharedTextures ? await terrain.sharedTextures(texSize) : [])) await put(`levels/${levelName}/art/terrains/${t.path}`, await bytes(t.blob));
+    if (terrainMaterialsText) await put(`levels/${levelName}/art/terrains/main.materials.json`, JSON.stringify(fitTerrainMaterials(JSON.parse(terrainMaterialsText), { N, texSize, worldSize, levelName }), null, 2));
+    // the TerrainBlock: the first chunk's, made the level's
+    let blocks = 0;
+    for (const [path, lines] of gathered) {
+      if (path === 'decals' || !path.endsWith('items.level.json')) continue;
+      for (let i = 0; i < lines.length; i++) {
+        if (!lines[i].includes('"TerrainBlock"')) continue;
+        const o = JSON.parse(lines[i]); if (o.class !== 'TerrainBlock') continue;
+        lines[i] = JSON.stringify({ ...o, position: [-half, -half, Math.round((lt.base - ref) * 1000) / 1000], squareSize, maxHeight: lt.maxHeight, baseTexSize: N, terrainFile: `${tex}terrain.ter`, minimapImage: `levels/${levelName}/art/terrains/terrain.png` });
+        blocks++;
+      }
+    }
+    minimap.length = 0;
+    minimap.push({ file: 'art/terrains/terrain.png', offset: [-half, half], size: [worldSize, worldSize] });
+    const s = lt.stats;
+    log(`terrain: one ${N}x${N} terrain from ${s.cores} chunk core(s), ${worldSize} m a side at ${squareSize} m; heights from ${lt.base} m over a ${lt.maxHeight} m range (planned ${terrain.base} m over ${terrain.maxHeight} m${s.widened ? `; widened ${s.widened} time(s) for chunks reaching ${Number.isFinite(s.lowest) ? `down to ${s.lowest.toFixed(1)} m` : ''}${Number.isFinite(s.highest) ? ` up to ${s.highest.toFixed(1)} m` : ''}` : ''})${s.clampedLow + s.clampedHigh ? `; ${s.clampedLow + s.clampedHigh} height(s) with no number clamped` : ''}; ${s.holes} hole pixel(s); ${lt.materialNames.length} material(s)${s.droppedMaterials.size ? ` (${s.droppedMaterials.size} past the 254 limit painted as the first)` : ''}; base texture ${terrain.texture?.blob ? `${texSize} px` : 'none'}; ${blocks} TerrainBlock(s) set to the level`);
+    if (blocks !== 1) log(`terrain: expected one TerrainBlock, found ${blocks}`);
+  }
+
   return { add, finish };
+}
+
+/**
+ * The first chunk's terrain materials (main.materials.json) fitted to the level: the base slots' spans are the level's
+ * grid (squares, not metres: services/osmTerrainMaterials.js), diffuseSize its width in metres, the texture set's base
+ * size the level texture's pixels, and the base textures the level's (the chunk's paths moved to the level root).
+ */
+export function fitTerrainMaterials(mats, { N, texSize, worldSize, levelName, chunkLevelPrefix = `${levelName}_c` }) {
+  const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const own = new RegExp(`^/levels/(?:${esc(levelName)}(?:/chunks/[^/]+)?|${esc(chunkLevelPrefix)}[^/]+)/art/terrains/`);
+  const out = {};
+  for (const [k, m] of Object.entries(mats)) {
+    const o = { ...m };
+    if (o.class === 'TerrainMaterialTextureSet') o.baseTexSize = [texSize, texSize];
+    for (const f of Object.keys(o)) if (/BaseTexSize$/.test(f) && typeof o[f] === 'number') o[f] = N;
+    if (typeof o.diffuseSize === 'number') o.diffuseSize = worldSize;
+    // (only this level's own paths, its chunks' included: the materials' detail textures are an official level's,
+    // /levels/east_coast_usa/art/terrains/..., and stay as they are)
+    for (const f of Object.keys(o)) if (typeof o[f] === 'string') o[f] = o[f].replace(own, `/levels/${levelName}/art/terrains/`);
+    out[k] = o;
+  }
+  return out;
 }
 
 /**
