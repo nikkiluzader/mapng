@@ -11,6 +11,11 @@
 export const PRECISION_LIMIT_KM = 30;
 const PRECISION_WARN_KM = 25;
 const CAPPED_BUILDINGS = 20000;   // exportBeamNGLevel.js SAFE_CAPS.buildings
+// A square map over this is built in chunks of this many pixels (services/squareChunks.js SQUARE_CORE_PX), and each
+// chunk has the caps a map built in one piece has (the user's decision, 2026-12-08): the level's total is not capped.
+const CHUNK_PX = 2048;
+/** How many chunks a square map of this many pixels is built in (1: in one piece). */
+export const chunksOf = (terrainPx) => (terrainPx > CHUNK_PX ? Math.ceil(terrainPx / CHUNK_PX) ** 2 : 1);
 
 // Past these the export itself is untried: a 66 km map of a city of 4 million buildings (a desktop user's, 2026-11)
 // generated after a fix and then failed in the export's first minute. Still a warning, never a block.
@@ -33,7 +38,9 @@ export function estimateLevelWeight({ terrainPx, metersPerPixel = 1, buildings =
   const sizeKm = (Math.max(0, Number(terrainPx) || 0) * (Number(metersPerPixel) || 1)) / 1000;
   // (a square level: its corners are half a diagonal from the centre)
   const farthestKm = (sizeKm / 2) * Math.SQRT2;
-  const builtBuildings = includeBuildings ? (safeCaps ? Math.min(buildings, CAPPED_BUILDINGS) : buildings) : 0;
+  // (in chunks: each chunk builds up to the cap, so the most the level can hold is the cap times its chunks)
+  const chunks = chunksOf(Number(terrainPx) || 0);
+  const builtBuildings = includeBuildings ? (safeCaps ? Math.min(buildings, CAPPED_BUILDINGS * chunks) : buildings) : 0;
   const notes = [];
   const add = (key, rating, params = {}) => notes.push({ key, rating, params });
   const km = (v) => (v < 10 ? v.toFixed(1) : String(Math.round(v)));
@@ -50,6 +57,7 @@ export function estimateLevelWeight({ terrainPx, metersPerPixel = 1, buildings =
   if (includeBuildings) {
     if (!safeCaps && buildings > 50000) add('manyBuildings', 'veryHeavy', { count: buildings.toLocaleString() });
     else if (!safeCaps && buildings > CAPPED_BUILDINGS) add('manyBuildings', 'heavy', { count: buildings.toLocaleString() });
+    else if (safeCaps && buildings > CAPPED_BUILDINGS && chunks > 1) add('buildingsCappedChunks', 'light', { count: buildings.toLocaleString(), built: CAPPED_BUILDINGS.toLocaleString(), chunks });
     else if (safeCaps && buildings > CAPPED_BUILDINGS) add('buildingsCapped', 'light', { count: buildings.toLocaleString(), built: CAPPED_BUILDINGS.toLocaleString() });
   }
   // (caps off: trees, fences, lamps and props are not limited either)

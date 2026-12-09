@@ -57,6 +57,8 @@ export const exportState = {
   // a chunk of a chunked level (refs/output/chunked-pipeline-plan.md) keeps only what lies in its core:
   // owns(x, y) in its world metres, or null for a whole level
   chunkOwns: null,
+  // (the same test as plain numbers, for worker threads: { core: [x0, y0, x1, y1] px, N, sq })
+  chunkOwnsSpec: null,
   // a chunk's seam blend moved its ground near a finished neighbour: what lies on it moves by the same: dz(x, y)
   chunkZAdjust: null,
 };

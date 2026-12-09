@@ -753,6 +753,7 @@
       "hugeTerrain": "A {px} px terrain is beyond what most PCs can hold in memory.",
       "manyBuildings": "Build everything is on: all {count} buildings are built. Building meshes are what uses BeamNG's memory: turn Build everything off, or pick a smaller area.",
       "buildingsCapped": "{count} buildings in the area: {built} of them are built (Build everything is off).",
+      "buildingsCappedChunks": "{count} buildings in the area: the map is built in {chunks} parts, and each part builds at most {built} (Build everything is off).",
       "uncapped": "Build everything is on: trees, fences, lamps and props aren't capped either. Dense foliage is what lowers the frame rate most.",
       "squareCrop": "This terrain is {w} × {h} px. A BeamNG level is a square with a power-of-two side, so the level will be the middle {size} × {size} px: {pct}% of the area.",
       "squareCropTip": "To keep all of it, generate again at {mpp} m/px ({size} px)."
@@ -2127,6 +2128,7 @@
     "chunkedOverview": "Chunked level: making the overview for the previews",
     "chunksWhy": "Large map ({size} px): built in {n} chunks one after another to keep memory low, then joined into one terrain",
     "chunksPlanWater": "Planning the level’s water once for the whole map",
+    "chunksPlanTunnels": "Deciding the long tunnels once for the whole map: area {n} of {of}",
     "chunkCutting": "Chunk {n} of {of}: cutting from the map",
     "chunkDone": "Chunk {n} of {of} done",
     "chunksSaving": "Saving the map’s data to disk for chunk {n} of {of}",

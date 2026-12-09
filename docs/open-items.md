@@ -171,6 +171,33 @@ is where each item's full text, numbers and file names now live.
     Innsbruck 4096 (ab_ibk4k): seams clean in 12 shots (scratch/chunk1ter/ibk_seam_sheet.jpg); a grey sheet over
     the east bank was the engine's mesh budget after loading the 8k level first, not the export (docs/known-issues.md).
   - zip: 479 MB against one grid's 470 MB at Chicago 4096 (was 584: the cubemap, flag and map data were in every chunk).
+  - **Buildings and bridges in the seam band were built by both chunks** (user in game 2026-12-08, Chicago 4096:
+    "the textures are literally jumping up and down" by (-31, 353)): fixed, uncommitted to main, in-game checked
+    (ab_app4kk: 2.01 % of pixels changing between frames before, 0.00 % after). 414,074 building vertices and 12,459
+    bridge vertices stood twice along the two seams; now 131 and 265 (touching neighbours). Each building, fountain,
+    pool, field and stand mesh goes to the chunk whose core holds its ring's middle (beamngBuildings.js ringOwned);
+    bridge models are cut to the core triangle by triangle (beamngStructureModels.js). Model data 889 + 179 MB
+    against one grid's 890 + 182. Plots scratch/chunkab/dup_before_after.png, jump_before_after.jpg; check tool
+    scratch/chunkab/dupgeo.py and dupmap.py; docs/known-issues.md. Seen beside it, not fixed: the white columns of a
+    roofed building by (-48, 345) carry a wall texture in stretched bands.
+  - **Tunnel verdict made once for the level** (2026-12-08): every laid tunnel a chunk window cuts is solved whole
+    on a window of the map by the real road and tunnel steps (levelTunnelPlan.js verdictWindows, exportBeamNGLevel.js
+    levelTunnelVerdicts); chunks follow it. Chicago 4096 against one grid: 235 of 252 tunnel ways the same, the
+    streets over the station tracks on the ground again, road nodes over 0.5 m off 0.179 % -> 0.069 %, terrain p99
+    0.151 -> 0.092 m; the pass costs 18 s in 2 windows. Plot scratch/chunkab/tunnel_verdict_before_after.png. Still
+    different: North Garvey Court and rail ways 606126168 / 769465853 / 769465858 (the level says built, one chunk's
+    piece "not under ground"), ways 234319699 / 234347829 (built in a chunk, left by one grid: branches inside the
+    tunnel), a 15 m bridge part (way 981135346) missing in chunk 1_0, South Lower Wacker Drive 6.5 m spike at
+    (-564, 71), North Lower Michigan Avenue -1.9 m at (491, 1150).
+  - **Content caps: a chunk has the caps of a map built in one piece** (decision 2026-12-08; 20,000 buildings,
+    50,000 barrier pieces a chunk, the same on web and desktop); the export panel's note says so for maps over 2048.
+  - **Memory at 16384:** the map's texture canvases, blob URLs and land cover are let go once the chunks are cut
+    (squareChunks.js releaseMap): 6.0 GB at the second chunk's start, was 7.4-8.3. A full 16384 run with it is owed
+    (the earlier one peaked at 11.7 GB); about 3 GB from Generate's own peak is not accounted for.
+  - **Owed:** driver's-seat shots of the dry strips beside tunnels and of the Adams / station area (ab_app4kk is
+    installed); the structures test level's new forked-tunnel scene in game (it builds: one bore, one branch left
+    "a ramp leaves the tube in a bore of its own"); parallel waves on the desktop; a sweep matrix; a 16384 level
+    loaded in game.
   Step 0 done (Chicago 4096 A/B: per-chunk fixed cost ~5 s; the overview must be coarse). Done means a 16384 export on the
   desktop within a few GB, sweep matrix clean, seams clean in game, terrain paintable in the World Editor.
 

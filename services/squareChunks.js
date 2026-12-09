@@ -54,6 +54,27 @@ export function cropLandCover(landCover, W, x0, y0, size) {
 }
 
 /**
+ * A square window of the map as a map of its own, heights and land cover only (no textures): what a solve of the
+ * roads needs. x0, y0: its north-west corner on the map's grid; size: its side in pixels.
+ */
+export function cutMapWindow(td, x0, y0, size) {
+  const W = Number(td.width);
+  const heightMap = cropHeightmap(td.heightMap, W, W, x0, y0, size);
+  let minHeight = Infinity; let maxHeight = -Infinity;
+  for (let i = 0; i < heightMap.length; i++) { const h = heightMap[i]; if (h < -10000) continue; if (h < minHeight) minHeight = h; if (h > maxHeight) maxHeight = h; }
+  if (minHeight === Infinity) { minHeight = td.minHeight; maxHeight = td.maxHeight; }
+  const out = {
+    ...td, width: size, height: size, heightMap, minHeight, maxHeight,
+    bounds: adjustBounds(td.bounds, W, W, x0, y0, size),
+    landCover: cropLandCover(td.landCover, W, x0, y0, size),
+    exportCropSize: null, exportCropStart: null, paintedPaintLayerBlob: null, paintedTextureBlob: null,
+    satelliteTextureUrl: null, satelliteBlob: null,
+  };
+  for (const kind of TEXTURE_KINDS) { out[`${kind}TextureCanvas`] = null; out[`${kind}TextureBlob`] = null; out[`${kind}TextureUrl`] = null; }
+  return out;
+}
+
+/**
  * cut(chunk) -> the chunk's terrainData; done(chunkTd) lets its satellite picture go. td: the finished square map
  * (Generate's terrainData). The textures the map holds are read once (the satellite picture decoded on the first
  * chunk), then every chunk's part drawn from them.
@@ -245,9 +266,24 @@ export async function exportSquareInChunks({ JSZip, td, center, levelName, expor
     // releaseMap (a caller that owns the map, the desktop runner) its heights and textures too)
     cutter.release(); water = null;
     if (releaseMap) {
+      // (let go for real: a canvas keeps its pixels until it is collected, and nothing asks for a collection while
+      // the script's own memory is small; a picture's blob: address keeps its blob. A 16384 map held 3 GB of
+      // canvases and pictures through all 64 chunks this way, 2026-12-08. A canvas of no size has no pixels.)
+      let freed = 0;
+      const dropUrl = (u) => { if (typeof u === 'string' && u.startsWith('blob:')) { try { URL.revokeObjectURL(u); } catch { /* not ours */ } } };
+      const dropCanvas = (cv) => { if (cv && cv.width > 0 && cv.height > 0) { freed += cv.width * cv.height * 4; try { cv.width = 0; cv.height = 0; } catch { /* not resizable */ } } };
+      if (td.heightMap) freed += td.heightMap.byteLength || 0;
+      dropUrl(td.satelliteTextureUrl);
       td.heightMap = null; td.satelliteTextureUrl = null; td.paintedTextureBlob = null;
-      for (const kind of TEXTURE_KINDS) { td[`${kind}TextureCanvas`] = null; td[`${kind}TextureBlob`] = null; td[`${kind}TextureUrl`] = null; }
-      log('the map\'s heights and textures let go: every chunk reads its own part from disk');
+      for (const kind of TEXTURE_KINDS) {
+        dropCanvas(td[`${kind}TextureCanvas`]); dropUrl(td[`${kind}TextureUrl`]); freed += td[`${kind}TextureBlob`]?.size || 0;
+        td[`${kind}TextureCanvas`] = null; td[`${kind}TextureBlob`] = null; td[`${kind}TextureUrl`] = null;
+      }
+      // (the land cover's grid too: each chunk has its own part on disk)
+      if (td.landCover?.grid) { freed += td.landCover.grid.byteLength || 0; td.landCover = { ...td.landCover, grid: null }; }
+      // (a collection now, where the runtime offers one: the desktop runner starts with it)
+      try { globalThis.gc?.(); } catch { /* none */ }
+      log(`the map's heights, land cover and textures let go (${(freed / 2 ** 30).toFixed(2)} GB): every chunk reads its own part from disk`);
     }
   }
   /** A chunk's terrain data read back from the store. */

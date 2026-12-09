@@ -69,18 +69,8 @@ export async function exportContentChoice(ex) {
       ex.terrainData = { ...ex.terrainData, osmFeatures: features };
       let px = 0; const rows = shapeRows(groundShape, groundShape.size); for (const r of rows) if (r) for (const [a, b] of r) px += b - a;
       footprint = { keepSquare: keepSquareFor(groundShape), rows, size: groundShape.size };
-      // a chunk: buildings made by the chunk whose core holds their middle (each building's mesh exactly once)
-      if (Array.isArray(chunkCore)) {
-        const b = ex.terrainData.bounds; const N = groundShape.size; let dropped = 0;
-        const inCore = (lat, lng) => { const q = frameUV(b, lat, lng); const px = q.u * N; const py = q.v * N; return px >= chunkCore[0] && px < chunkCore[2] && py >= chunkCore[1] && py < chunkCore[3]; };
-        const kept = ex.terrainData.osmFeatures.filter((f) => {
-          if (f?.type !== 'building' || !Array.isArray(f.geometry) || !f.geometry.length) return true;
-          let la = 0; let ln = 0; for (const q of f.geometry) { la += q.lat; ln += q.lng; }
-          const own = inCore(la / f.geometry.length, ln / f.geometry.length); if (!own) dropped++; return own;
-        });
-        ex.terrainData = { ...ex.terrainData, osmFeatures: kept };
-        console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: ${dropped} building(s) whose middle is outside its core left to their own chunks.`);
-      }
+      // (a chunk's buildings: each mesh by the one chunk whose core holds its middle, services/beamngBuildings.js
+      // ringOwned; the features stay, so what stands by a neighbour's building still sees it)
       console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Shape: ${shapeOf(groundShape).runs ? 'a corridor' : `${shapeOf(groundShape).rects.length} tile(s)`}, footprint ${formatNumber(px, 0)} px (${formatNumber((100 * px) / (groundShape.size * groundShape.size), 1)}% of the ${groundShape.size}² grid); map data kept to it: ${before} feature(s) in, ${stats.kept} kept whole, ${stats.cut} line(s) cut at its edge into ${stats.pieces} piece(s), ${stats.dropped} outside dropped.`);
     }
   }
@@ -393,7 +383,7 @@ export async function exportRoads(ex) {
     return yield_();
   };
   const decalRoads = includeRoads
-    ? await generateDecalRoadsYielding(exportTerrainData, squareSize, yield_, { onStatus: roadPart, levelRoadNodeSpacingM: options.levelRoadNodeSpacingM, raisedFootways: includeSidewalks, sidewalkStrips, junctionMouths: options.junctionMouths, roadsFollowSurvey: options.roadsFollowSurvey !== false, structureSolver: options.structureSolver, includeBridges, includeTunnels, includeDams: includeBuildings && options.includeDams !== false, includeRailways: options.includeRailways !== false, shaping: shapingOptions, lidar: lidar?.grid ? lidar : null, rawAt: rawAtWorld, keepSeamRoads: keepFinalHeights, seam: seamRoads && seamWeightAt ? { lookup: seamRoads, weightAt: seamWeightAt } : null, levelTunnels })
+    ? await generateDecalRoadsYielding(exportTerrainData, squareSize, yield_, { onStatus: roadPart, levelRoadNodeSpacingM: options.levelRoadNodeSpacingM, raisedFootways: includeSidewalks, sidewalkStrips, junctionMouths: options.junctionMouths, roadsFollowSurvey: options.roadsFollowSurvey !== false, structureSolver: options.structureSolver, includeBridges, includeTunnels, includeDams: includeBuildings && options.includeDams !== false, includeRailways: options.includeRailways !== false, shaping: shapingOptions, lidar: lidar?.grid ? lidar : null, rawAt: rawAtWorld, keepSeamRoads: keepFinalHeights, seam: seamRoads && seamWeightAt ? { lookup: seamRoads, weightAt: seamWeightAt } : null, levelTunnels, tunnelsOnly: options.tunnelVerdictsOnly === true })
     : [];
   Object.assign(ex, { roadPart, decalRoads });
 }

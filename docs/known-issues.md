@@ -9,6 +9,27 @@ Last updated: 2026-12-08.
 ---
 
 
+## Textures jump between frames on walls, columns and bridge piers near a chunk seam (the same mesh built twice)
+
+- **Seen:** a map over 2048 px (built in chunks), within about 128 m of a chunk seam (every 2048 px from the map's
+  edge): with the camera still, a building's wall bricks shift up and down from frame to frame and columns or bridge
+  piers show streaks that change every frame. Pausing the game does not stop it. Farther from the seam all is calm.
+- **Cause:** every chunk is exported with a 128 px margin round its core, and both chunks built the buildings and the
+  bridge models in that band. Two copies stood in exactly the same place with their textures offset (texture
+  coordinates follow each chunk's own metres), and the renderer picked one or the other per pixel per frame.
+  The building rule ("the chunk whose core holds its middle") sat inside the shaped-level branch, which square chunks
+  with a real terrain do not take; a bridge was kept by its centre, and a viaduct cut at each window has a centre in
+  each chunk.
+- **Fix (2026-12-08):** each building, fountain, pool, field and stand mesh is built by the chunk whose core holds
+  its ring's middle (services/beamngBuildings.js ringOwned, also on the worker threads); bridge models keep the
+  triangles whose middle is in the core (services/beamngStructureModels.js). Chicago 4096: 414,074 doubled building
+  vertices to 131, 12,459 bridge vertices to 265 (neighbours that touch).
+- **How to check:** scratch/chunkab/dupmap.py draws every vertex two chunks share; dupgeo.py lists the model pairs.
+  In game: a burst of screenshots from a still camera (scratch/chunkab/burstsheet.py gives the share of pixels that
+  change). Hiding objects with setHidden does not help here: the view did not change.
+- **Rule:** anything a chunk builds as a mesh needs a one-chunk rule that both neighbours work out the same way
+  (a middle point in the core, or triangles by their middle). "Kept as built" doubles it in the margin.
+
 ## A chunked map's bridges dip to the street between their ramps (measured bridge heights skipped in every chunk)
 
 - **Seen:** a map over 2048 px (built in chunks): a long viaduct rises, drops to ground level mid-span and rises
@@ -358,3 +379,22 @@ the part most in line. Diagram: `scratch/riverhole/chain_before_after.png`.
 
 **Fix:** the grain is seeded from the colour, the same every time. Two Generates now give identical textures
 (`scratch/chunkab/texhash.mjs`), so two exports can be compared square by square (`scratch/chunkab/layers.py`).
+
+## In a chunked map a tunnel is bored in one chunk and left on the ground in the next (streets over it on high decks)
+
+**Seen:** 2026-12-08, Chicago 4096 in four chunks: the station tracks south of Union Station (33 ways, 1.7 km) were
+bored for 963 m by one chunk and left on the ground by its neighbour and by the one-grid export. West Adams and
+South Canal Street, which cross them, stood on decks 8 m over the street.
+
+**Cause:** a chunk whose grid cuts a tunnel sees one end of it. The tests that need both ends pass by default there:
+how deep a cut-and-cover box's trenches would dig (`cutCoverDig`, measured on the approaches) and how much of the
+road is under ground. Each chunk made its own verdict from its own part.
+
+**Fix:** the verdict is made once for the level (`services/exportBeamNGLevel.js` `levelTunnelVerdicts`). Every
+planned tunnel that a chunk's grid cuts is solved whole, by the export's own road and tunnel steps, on a window of
+the map round it with 350 m to spare (the road generator stops after the tunnels: `tunnelsOnly`). The plan keeps
+"built" or "left on the ground" for its ways and the solved line (`services/levelTunnelPlan.js` `setVerdicts`,
+`verdictForWays`); every chunk follows it, and an end cut by a chunk's grid takes its height from the solved line.
+A cheaper solve on the level's map without the approach roads agreed with the one-grid export on only 43 of 68
+tunnels, so the real steps are used. Check: `scratch/chunkab/tunnelcmp.py <one-grid report> <chunked zip>` lists
+the ways whose verdict differs.

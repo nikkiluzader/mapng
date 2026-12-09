@@ -1900,9 +1900,23 @@ export function buildingContext(features, project, raceways = []) {
  * (fountains, pools) or 'fields' (the rest). tileKeyPrefix keeps two parts'
  * tiles apart.
  */
+/**
+ * A chunk's test for a ring in its own world metres (services/beamngStageSetup.js chunkOwns, as numbers for the
+ * worker threads): true when the ring's mean point is in the chunk's core. Every chunk sees the same ring, so one
+ * chunk and only one builds its mesh. No spec (a map in one piece): always true.
+ */
+export function ringOwned(spec, ring) {
+  if (!spec) return true;
+  let cx = 0; let cy = 0;
+  for (const q of ring) { cx += q[0]; cy += q[1]; }
+  const px = cx / ring.length / spec.sq + spec.N / 2; const py = spec.N / 2 - cy / ring.length / spec.sq;
+  return px >= spec.core[0] && px < spec.core[2] && py >= spec.core[1] && py < spec.core[3];
+}
 const DWELLING_CLASSES = new Set(['house', 'residential', 'apartments', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'cabin', 'hotel', 'dormitory', 'farm', 'hut', 'static_caravan']);
-export function buildTexturedBuildings(features, project, { maxBuildings = 20000, tileM = BUILDING_TILE_M, squareSize = 1, groundAt = null, drape = null, raceways = [], gateRoads = [], dams: damPlan = null, part = 'all', context = null, tileKeyPrefix = '', texturePack = null } = {}) {
+export function buildTexturedBuildings(features, project, { maxBuildings = 20000, tileM = BUILDING_TILE_M, squareSize = 1, groundAt = null, drape = null, raceways = [], gateRoads = [], dams: damPlan = null, part = 'all', context = null, tileKeyPrefix = '', texturePack = null, ownsSpec = null } = {}) {
   packSets = texturePack?.sets || null;
+  // (a chunk: a mesh is built by the chunk whose core holds its ring's middle; the others count it and leave it)
+  const mine = (ring) => { if (ringOwned(ownsSpec, ring)) return true; stats.otherChunk = (stats.otherChunk || 0) + 1; return false; };
   const ctx = context || buildingContext(features, project, raceways);
   features = ctx.features;
   const meshes = [];
@@ -1964,6 +1978,7 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
     const sc = screenBuilding(f, project, businessTags);
     if (sc.skip) { stats.skipped[sc.skip] = (stats.skipped[sc.skip] || 0) + 1; continue; }
     const { projected, ring, area, tags, holes, grounds } = sc;
+    if (!mine(ring)) continue;
     const zMin = Math.min(...grounds);
     const zMax = Math.max(...grounds);
     const c = f.geometry[0];
@@ -2344,6 +2359,7 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
   // fountains: basins, bowls and jets from the fountain library (services/fountains.js)
   const fountainKinds = {};
   for (const fo of planFountains(features, project)) {
+    if (!mine(fo.ring || [fo.centre])) continue;
     const tile = tileFor(fo.ring || [fo.centre]);
     const built = buildFountain(new TeeBuilder(tile.fullB, tile.liteB), tile.fullB, fo, streets);
     if (!built) continue;
@@ -2355,6 +2371,7 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
   const poolKinds = {};
   const poolShapes = {};
   for (const p of planPools(features, project, { squareSize, groundAt })) {
+    if (!mine(p.ring)) continue;
     if (p.shape) bump(poolShapes, p.shape);
     const tile = tileFor(p.ring);
     const built = buildPool(new TeeBuilder(tile.fullB, tile.liteB), tile.fullB, p);
@@ -2368,6 +2385,7 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
   // (the exporter's plan when it has one: the roads were pinned to its crests)
   if (groundAt) {
     for (const d of damsPlanned) {
+      if (!mine(d.ring)) continue;
       const tile = tileFor(d.ring);
       if (!buildDam(new TeeBuilder(tile.fullB, tile.liteB), d, groundAt)) continue;
       dams.push({ name: d.name, crest: Math.round(d.crest * 10) / 10, gap: Math.round(d.gap) });
@@ -2383,6 +2401,7 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
   const pitchKinds = {};
   const pitches = planPitches(features, project, { groundAt, drape });
   for (const p of pitches) {
+    if (!mine(p.ring)) continue;
     const tile = tileFor(p.ring);
     p.props = props;   // (the game's own fence pieces round a court)
     const built = buildPitch(new TeeBuilder(tile.fullB, tile.liteB), tile.fullB, p);
@@ -2426,6 +2445,7 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
   }) : null;
   const seating = planSeating(features, project, pitches, { groundAt, faceTo, keepOff: onRacing });
   for (const st of seating) {
+    if (!mine(st.ring)) continue;
     const tile = tileFor(st.ring);
     bump(seatKinds, buildSeating(new TeeBuilder(tile.fullB, tile.liteB), tile.fullB, st));
     if (++tile.inBatch >= MESH_BATCH) flushTile(tile);
@@ -2440,6 +2460,7 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
     const spectators = features.filter((f) => ['grandstand', 'bleachers'].includes(f.tags?.building) && f.geometry?.length)
       .map((f) => { const r = f.geometry.map((q) => project(q.lat, q.lng)); return [r.reduce((a, q) => a + q[0], 0) / r.length, r.reduce((a, q) => a + q[1], 0) / r.length]; });
     for (const rw of rws) {
+      if (!mine(rw.nodes)) continue;
       const tile = tileFor(rw.nodes.map((q) => [q[0], q[1]]));
       const st = buildRaceway(new TeeBuilder(tile.fullB, tile.liteB), tile.fullB, rw, { drapeAt: drape.drapeAt, others: rws.filter((o) => o !== rw), blocked, spectators, roads: gateRoads });
       bump(racing, rw.kind);
@@ -2452,6 +2473,7 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
       if (++tile.inBatch >= MESH_BATCH) flushTile(tile);
     }
     for (const a of planRacewayAreas(features, project)) {
+      if (!mine(a.ring)) continue;
       const tile = tileFor(a.ring);
       drapedMesh(tile.fullB, a.surface === 'dirt' ? 'dirt' : 'roofFlat', a.ring, [], (x, y) => drape.drapeAt(x, y) + 0.02, () => (a.surface === 'dirt' ? [0.72, 0.52, 0.38] : [0.45, 0.45, 0.46]), drape.grid);
       bump(racing, 'surfaceAreas');

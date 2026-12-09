@@ -237,6 +237,17 @@ export function* solveExportTunnels(drivableRoads, terrainData, squareSize, brid
       }
     }
     done.add(key);
+    // (a chunked level: this tunnel was solved whole for the level, and left on the ground there. A chunk's grid
+    // cuts it, and the part a chunk sees passes tests the whole tunnel fails: services/levelTunnelPlan.js
+    // setVerdicts. Every chunk leaves it on the ground, as a map built in one piece does.)
+    const levelVerdict = levelTunnels?.verdictForWays ? levelTunnels.verdictForWays(path.idx.map((i) => parts[i].osm?.id)) : null;
+    if (levelVerdict && !levelVerdict.built) {
+      const osm = path.idx.map((i) => parts[i].osm);
+      const reason = `${levelVerdict.reason} (the level's verdict for the whole tunnel, ${Math.round(levelVerdict.length)} m: this chunk sees ${Math.round(pathLength(xy))} m of it)`;
+      console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: tunnel ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'}: left on the ground: ${reason}.`);
+      out.skipped.push({ osm, reason, length: pathLength(xy) });
+      return null;
+    }
     // the bore carried on along a bridge still in the rock
     const bore = [...[...(approaches[0]?.rock || [])].reverse(), ...xy, ...(approaches[1]?.rock || [])];
     const gallery = path.idx.some((i) => parts[i].gallery);
@@ -277,6 +288,7 @@ export function* solveExportTunnels(drivableRoads, terrainData, squareSize, brid
     const t = solveTunnel({ xy: bore, half, gallery, ...(railGrade > 0 ? { grade: railGrade } : {}), ...(maxheights.length ? { maxheight: Math.min(...maxheights) } : {}) }, { groundAt, approaches, isFreeEnd, squareSize, streetsOver, overStreets, raw: !shape && !terrainData?.coarseElevation, knownZ, freeZ });
     if (freeZ && (freeZ[0] !== null || freeZ[1] !== null)) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: tunnel ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'}: ${freeZ.filter((v) => v !== null).length} end(s) cut by this chunk's grid take the level's own line for the tunnel (${freeZ.map((v) => (v === null ? 'its own end' : `${(v + terrainData.minHeight).toFixed(1)} m`)).join(', ')}).`);
     if (knownZ) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: tunnel ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'}: ${t.ok ? (t.seam ? `${t.seam.held} station(s) where the finished neighbours have the say at their heights, its own line moved by up to ${t.seam.shift.toFixed(2)} m to meet them` : 'no station in the seam\'s band on a road the neighbours handed on') : `left on the ground (${t.reason})`}${seamSeen.size ? `; the neighbours have this road as: ${[...seamSeen.keys()].map((k) => { const [from, kind] = k.split(':'); return `chunk ${from} ${kind === 'open' ? 'in the open' : `a ${kind} tunnel`}`; }).join(', ')}` : ''}.`);
+    if (levelVerdict?.built) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: tunnel ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'}: the level's verdict for the whole tunnel is built (${levelVerdict.kind}); ${t.ok ? `built here too (${t.kind})` : `this chunk's part cannot be built (${t.reason}): left on the ground here, a mismatch with the level`}.`);
     if (!t.ok) { out.skipped.push({ osm, reason: t.reason, length: t.length }); return null; }
     // (a chunked level: the finished neighbours have this tunnel's road in the open where they keep the ground, and
     // this chunk's own line lies more than a cut-and-cover dig under it there: the neighbour, with the tunnel's other
@@ -494,7 +506,7 @@ export const DAM_BANKS_AGREE_M = 1.5;   // a dam's crest from its road's two end
 
 // a cut-and-cover tunnel's trenches on fine elevation data: at most this deep
 // into the ground (solveExportTunnels' keepFitting)
-const CUTCOVER_MAX_DIG_M = 3;
+export const CUTCOVER_MAX_DIG_M = 3;
 
 /** How deep a cut-and-cover tunnel's approaches cut below the ground (m). */
 /**

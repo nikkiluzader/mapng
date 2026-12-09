@@ -105,6 +105,7 @@ export function exportSetup(ex) {
     exportState.chunkOwns = Array.isArray(chunkCore) && chunkCore.length === 4 && N > 0
       ? (x, y) => { const px = x / sqC + N / 2; const py = N / 2 - y / sqC; return px >= chunkCore[0] && px < chunkCore[2] && py >= chunkCore[1] && py < chunkCore[3]; }
       : null;
+    exportState.chunkOwnsSpec = exportState.chunkOwns ? { core: [...chunkCore], N, sq: sqC } : null;
     if (exportState.chunkOwns) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: keeping only its core, pixels ${chunkCore.join(', ')} of ${N}² (ground, objects by position, roads cut at its edge).`);
   }
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Ground: ${groundAsModels ? `as models (experimental): the ground in tiled models with collision (the only TerrainBlock a small flat anchor under the spawn)${groundKeepSquare ? ', only the shape\'s squares' : ''}; DecalRoads projected onto objects; no ground cover (it grows on TerrainBlock layers only)` : 'a TerrainBlock (the default)'}.`);

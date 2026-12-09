@@ -97,7 +97,34 @@ export async function generateBridgeDAEs(decks, groundAt, roadLines, groundRoads
   const out = [];
   let unpavedDecks = 0;
   // one Collada shape (visual mesh + a Colmesh-1 collision copy), origin-relative
-  const toDae = ({ positions: pos, uvs }, origin, material = BRIDGE_MATERIAL) => {
+  // A chunk builds the triangles whose middle is in its core and leaves the rest to its neighbours: a viaduct across a
+  // seam is then one model a side, meeting at the seam, where each chunk used to keep its whole part (both reach a
+  // margin into the other: two decks, piers and girders in the same place, their textures flickering through each
+  // other). A bridge all in a neighbour's core comes out empty here and is left out.
+  const owns = exportState.chunkOwns;
+  let trianglesLeft = 0; let trianglesKept = 0; let modelsLeft = 0;
+  const ownPart = (pos, uvs) => {
+    if (!owns) return { pos, uvs };
+    const n = pos.length / 9; const keep = new Uint8Array(n); let k = 0;
+    for (let t = 0; t < n; t++) {
+      const o = t * 9;
+      if (owns((pos[o] + pos[o + 3] + pos[o + 6]) / 3, (pos[o + 1] + pos[o + 4] + pos[o + 7]) / 3)) { keep[t] = 1; k++; }
+    }
+    trianglesKept += k; trianglesLeft += n - k;
+    if (k === n) return { pos, uvs };
+    if (!k) { modelsLeft++; return { pos: [], uvs: [] }; }
+    const p2 = new Float32Array(k * 9); const u2 = new Float32Array(k * 6); let w = 0;
+    for (let t = 0; t < n; t++) {
+      if (!keep[t]) continue;
+      for (let q = 0; q < 9; q++) p2[w * 9 + q] = pos[t * 9 + q];
+      for (let q = 0; q < 6; q++) u2[w * 6 + q] = uvs[t * 6 + q];
+      w++;
+    }
+    return { pos: p2, uvs: u2 };
+  };
+  const toDae = ({ positions: allPos, uvs: allUvs }, origin, material = BRIDGE_MATERIAL) => {
+    if (!allPos.length) return null;
+    const { pos, uvs } = ownPart(allPos, allUvs);
     if (!pos.length) return null;
     const positions = Float32Array.from(pos, (v, k) => v - origin[k % 3]);
     const geo = new THREE.BufferGeometry();
@@ -174,6 +201,7 @@ export async function generateBridgeDAEs(decks, groundAt, roadLines, groundRoads
     const deckData = toDae(g, origin);
     if (deckData) out.push({ key: `dam${String(i + 1).padStart(2, '0')}`, origin, data: null, deckData, extras: [], style: null, triangles: n / 3 });
   });
+  if (owns) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: bridge models keep the triangles whose middle is in its core: ${trianglesKept} kept, ${trianglesLeft} left to the neighbouring chunks (${modelsLeft} model part(s) left whole).`);
   if (decks.length) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Bridge deck tops: ${unpavedDecks} of ${decks.length} under an unpaved road (compacted earth); the rest concrete under their road's surface.`);
   return out;
 }

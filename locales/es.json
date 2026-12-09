@@ -748,6 +748,7 @@
       "hugeTerrain": "Un terreno de {px} px supera la memoria de la mayoría de PCs.",
       "manyBuildings": "Crear todo está activado: se crean los {count} edificios. Las mallas de edificios son lo que usa la memoria de BeamNG: desactiva Crear todo o elige una zona más pequeña.",
       "buildingsCapped": "{count} edificios en la zona: se crean {built} (Crear todo está desactivado).",
+      "buildingsCappedChunks": "{count} edificios en la zona: el mapa se crea en {chunks} partes y cada parte crea como máximo {built} (Crear todo está desactivado).",
       "uncapped": "Crear todo está activado: árboles, vallas, farolas y objetos tampoco tienen límite. La vegetación densa es lo que más baja los FPS.",
       "squareCrop": "Este terreno mide {w} × {h} px. Un nivel de BeamNG es un cuadrado con lado potencia de dos, así que el nivel será la parte central de {size} × {size} px: el {pct}% del área.",
       "squareCropTip": "Para conservarlo todo, genéralo de nuevo a {mpp} m/px ({size} px)."
@@ -2127,6 +2128,7 @@
     "chunkedOverview": "Nivel por trozos: creando la vista general para las vistas previas",
     "chunksWhy": "Mapa grande ({size} px): se construye en {n} trozos, uno tras otro, para usar poca memoria, y luego se une en un solo terreno",
     "chunksPlanWater": "Planificando el agua del nivel una vez para todo el mapa",
+    "chunksPlanTunnels": "Decidiendo los túneles largos una vez para todo el mapa: zona {n} de {of}",
     "chunkCutting": "Trozo {n} de {of}: recortando del mapa",
     "chunkDone": "Trozo {n} de {of} terminado",
     "chunksSaving": "Guardando en disco los datos del mapa para el trozo {n} de {of}",

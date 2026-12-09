@@ -748,6 +748,7 @@
       "hugeTerrain": "Un terreno da {px} px supera la memoria della maggior parte dei PC.",
       "manyBuildings": "Costruisci tutto è attivo: vengono costruiti tutti i {count} edifici. Sono le mesh degli edifici a occupare la memoria di BeamNG: disattiva Costruisci tutto o scegli un'area più piccola.",
       "buildingsCapped": "{count} edifici nell'area: ne vengono costruiti {built} (Costruisci tutto è disattivato).",
+      "buildingsCappedChunks": "{count} edifici nell'area: la mappa viene costruita in {chunks} parti e ogni parte ne costruisce al massimo {built} (Costruisci tutto è disattivato).",
       "uncapped": "Costruisci tutto è attivo: anche alberi, recinzioni, lampioni e oggetti non hanno limiti. La vegetazione fitta è ciò che abbassa di più gli FPS.",
       "squareCrop": "Questo terreno misura {w} × {h} px. Un livello di BeamNG è un quadrato con lato potenza di due, quindi il livello sarà la parte centrale di {size} × {size} px: il {pct}% dell'area.",
       "squareCropTip": "Per conservarlo tutto, generalo di nuovo a {mpp} m/px ({size} px)."
@@ -2127,6 +2128,7 @@
     "chunkedOverview": "Livello a pezzi: creazione della panoramica per le anteprime",
     "chunksWhy": "Mappa grande ({size} px): costruita in {n} pezzi uno dopo l’altro per usare poca memoria, poi unita in un unico terreno",
     "chunksPlanWater": "Pianificazione dell’acqua del livello una volta per tutta la mappa",
+    "chunksPlanTunnels": "Decisione sulle gallerie lunghe una volta per tutta la mappa: area {n} di {of}",
     "chunkCutting": "Pezzo {n} di {of}: ritaglio dalla mappa",
     "chunkDone": "Pezzo {n} di {of} completato",
     "chunksSaving": "Salvataggio su disco dei dati della mappa per il pezzo {n} di {of}",

@@ -5,7 +5,7 @@
 //               slip roads, every junction shape, roundabouts from mini to two-lane, turn lanes at signals, curve
 //               radii, every road class with each sidewalk option, tagged widths, every surface, a car park
 //   structures  a gorge and a wide river valley bridged by every structure type, a viaduct, a rail bridge, road
-//               overpasses on the flat, a footbridge; a ridge with short, long, curved, graded, rail and twin tunnels
+//               overpasses on the flat, a footbridge; a ridge with short, long, curved, graded, rail, twin and forked tunnels
 //   terrain     a 350 m mountain with a switchback pass to a saddle and a ridge road, a steep street grid on a hill
 //               side, a straight road across rolling hills (cuts and embankments), a valley road along a river
 //
@@ -535,6 +535,42 @@ function structures(regionKey) {
       const i0 = p.findIndex(([x]) => Math.abs(x - (RIDGE_X + (dir === 'east' ? -150 : 150))) < 11);
       const i1 = p.findIndex(([x]) => Math.abs(x - (RIDGE_X + (dir === 'east' ? 150 : -150))) < 11);
       tun(p, { highway: 'motorway', oneway: 'yes', lanes: '2' }, `twin tunnel ${dir}bound`, [i0, i1]);
+    }
+    // a tunnel whose two carriageways part and meet again inside it, a service tunnel joining at the east fork
+    // (Chicago's North Garvey Court under Wacker Drive, 2026-12-07: the longest path through the joined ways ran
+    // along the service drive, down one carriageway to the west fork and back up the other; the tube built on it
+    // folded back on itself, 22 m wide at a portal). The main tunnel runs straight through one carriageway; the
+    // other carriageway and the service tunnel are its branches.
+    {
+      const Y = -760; const tags = { highway: 'secondary', name: 'forked tunnel' }; const t = { ...tags, tunnel: 'yes', layer: '-1' };
+      way(run(RIDGE_X - 320, Y, RIDGE_X - 150, Y, 20), tags);
+      way(run(RIDGE_X - 150, Y, RIDGE_X - 60, Y, 15), t);
+      // (the two one-way carriageways, 9 m apart at the middle: east-bound on the south side, as on the right)
+      const half = (dy) => [[RIDGE_X - 60, Y], [RIDGE_X - 40, Y + dy], [RIDGE_X, Y + dy], [RIDGE_X + 40, Y + dy], [RIDGE_X + 60, Y]];
+      way(half(-4.5), { ...t, oneway: 'yes', name: 'forked tunnel (east-bound carriageway)' });
+      way(half(4.5).reverse(), { ...t, oneway: 'yes', name: 'forked tunnel (west-bound carriageway)' });
+      way(run(RIDGE_X + 60, Y, RIDGE_X + 150, Y, 15), t);
+      way(run(RIDGE_X + 150, Y, RIDGE_X + 320, Y, 20), tags);
+      // the service tunnel: from the east fork away to the south-east, longer than the main tunnel's east part
+      // (a street class the export lays in a tunnel: a highway=service way is drawn by the service roads' own step,
+      // which builds no tunnels)
+      const svc = { highway: 'unclassified', name: 'forked tunnel service drive' };
+      way([[RIDGE_X + 60, Y], [RIDGE_X + 90, Y - 30], [RIDGE_X + 130, Y - 60], [RIDGE_X + 170, Y - 70]], { ...svc, tunnel: 'yes', layer: '-1' });
+      way(run(RIDGE_X + 170, Y - 70, RIDGE_X + 320, Y - 70, 20), svc);
+      label('forked tunnel (two carriageways part and meet inside)', RIDGE_X, Y, [200, 0]);
+      label('forked tunnel: west portal', RIDGE_X - 150, Y, [35, 60]); label('forked tunnel: east portal', RIDGE_X + 150, Y, [35, -120]);
+      label('forked tunnel: service drive portal', RIDGE_X + 170, Y - 70, [35, -120]);
+      // driver's views both ways along the main line, and from the service drive into the fork
+      const main = run(RIDGE_X - 150, Y, RIDGE_X + 150, Y, 15);
+      for (const [dirName, line] of [['forward', main], ['back', [...main].reverse()]]) {
+        const [sx, sy, sh] = along(line, 0); drive(`driver ${dirName}: forked tunnel entrance portal`, sx - 30 * Math.cos(sh), sy - 30 * Math.sin(sh), sh, 'down');
+        for (const f of [0.25, 0.75]) { const [x, y, h] = along(line, f); drive(`driver ${dirName}: forked tunnel ${f * 100} % (at a fork)`, x, y, h, 'up'); }
+        const [ex, ey, eh] = along(line, 0.9); drive(`driver ${dirName}: forked tunnel exit portal`, ex, ey, eh, 'up');
+      }
+      drive('driver: forked tunnel, east-bound carriageway mid', RIDGE_X, Y - 4.5, 0, 'up');
+      drive('driver: forked tunnel, west-bound carriageway mid', RIDGE_X, Y + 4.5, Math.PI, 'up');
+      drive('driver: forked tunnel, service drive into the fork', RIDGE_X + 130, Y - 60, Math.atan2(30, -40), 'up');
+      drive('driver: forked tunnel, service drive portal', RIDGE_X + 200, Y - 70, Math.PI, 'down');
     }
   }
   const landCover = (x) => (Math.abs(x - RIDGE_X) < 200 ? 10 : 30);

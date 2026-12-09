@@ -748,6 +748,7 @@
       "hugeTerrain": "Ein Gelände mit {px} px übersteigt den Speicher der meisten PCs.",
       "manyBuildings": "Alles bauen ist an: alle {count} Gebäude werden gebaut. Gebäude-Meshes belegen BeamNGs Speicher: schalte Alles bauen aus oder wähle ein kleineres Gebiet.",
       "buildingsCapped": "{count} Gebäude im Gebiet: {built} davon werden gebaut (Alles bauen ist aus).",
+      "buildingsCappedChunks": "{count} Gebäude im Gebiet: Die Karte wird in {chunks} Teilen gebaut, jeder Teil baut höchstens {built} (Alles bauen ist aus).",
       "uncapped": "Alles bauen ist an: Bäume, Zäune, Laternen und Objekte sind auch nicht begrenzt. Dichte Vegetation senkt die FPS am stärksten.",
       "squareCrop": "Dieses Gelände ist {w} × {h} px groß. Ein BeamNG-Level ist ein Quadrat mit einer Zweierpotenz als Seitenlänge, daher wird das Level die mittleren {size} × {size} px: {pct}% der Fläche.",
       "squareCropTip": "Um alles zu behalten, erzeuge es erneut mit {mpp} m/px ({size} px)."
@@ -2127,6 +2128,7 @@
     "chunkedOverview": "Level in Teilen: Übersicht für die Vorschauen wird erstellt",
     "chunksWhy": "Große Karte ({size} px): in {n} Teilen nacheinander gebaut, damit wenig Arbeitsspeicher gebraucht wird, dann zu einem Terrain zusammengefügt",
     "chunksPlanWater": "Das Wasser des Levels wird einmal für die ganze Karte geplant",
+    "chunksPlanTunnels": "Die langen Tunnel werden einmal für die ganze Karte entschieden: Bereich {n} von {of}",
     "chunkCutting": "Teil {n} von {of}: wird aus der Karte geschnitten",
     "chunkDone": "Teil {n} von {of} fertig",
     "chunksSaving": "Die Daten der Karte werden für Teil {n} von {of} auf die Festplatte gespeichert",

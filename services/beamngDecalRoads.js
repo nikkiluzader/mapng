@@ -1,6 +1,7 @@
 // The level's DecalRoads, built step by step: every road's pieces, layers, paint and AI path, roads onto
 // dams, the node spacing a big level needs, tunnel footprints, short gaps bridged and drag strips.
 // Moved out of exportBeamNGLevel.js unchanged.
+import { levelLatLng } from './mapFrame.js';
 import { planDams, damAt } from './dams.js';
 import {
   findCarriagewaySplits, splitShiftAt, splitTaperAt, splitHalfAt, splitLaneShiftAt, splitEdgeLineAt,
@@ -565,6 +566,18 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
   const late = includeTunnels ? yield* solveExportTunnels(graphSegments, terrainData, squareSize, bridges, graphHalfOf, { done, shape: shaping.tunnels, seam: opts.structureSolver === 'v2' ? opts.seam : null, levelTunnels: opts.levelTunnels || null }) : noTunnels();
   yield 'heights';
   const tunnels = joinTunnelPhases(early, late);
+  // A chunked level's verdict window (services/exportBeamNGLevel.js levelTunnelVerdicts): only which tunnels are
+  // built and which are left on the ground is wanted, with the built ones' lines. Nothing else is laid.
+  if (opts.tunnelsOnly) {
+    const ws = terrainData.width * squareSize; const base = Number(terrainData.minHeight) || 0;
+    const ids = (osm) => [...new Set((osm || []).map((o) => o?.id).filter((id) => id != null))];
+    return {
+      tunnelsOnly: {
+        built: tunnels.tunnels.map((t) => ({ ids: ids(t.osm), kind: t.kind, length: t.length, line: (t.line || []).filter((q) => Number.isFinite(q.z)).map((q) => ({ ...levelLatLng(terrainData.bounds, q.x, q.y, ws), z: q.z + base })) })),
+        left: tunnels.skipped.map((k) => ({ ids: ids(k.osm), reason: k.reason, length: k.length })),
+      },
+    };
+  }
   // The structure solver's profile and classes (stages C, D), after today's
   // tunnels. Building the level ('v2'), today's tunnels' roads are pinned
   // at the tunnels' own heights (until the solver builds tunnels too), so

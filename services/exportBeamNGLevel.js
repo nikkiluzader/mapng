@@ -1,4 +1,4 @@
-import { frameUV } from './mapFrame.js';
+import { frameUV, metresPerDegree } from './mapFrame.js';
 import { openTexturePack, textureQuality } from './buildingTexturePackStore.js';
 import JSZip from 'jszip';
 import { hasShape, footprintTest } from './batchShape.js';
@@ -6,7 +6,7 @@ import { padTerrainToSquare } from './padToSquare.js';
 import { createZipStreamWriter, memorySink } from './zipStreamWriter.js';
 import { getTerrainHeightWorld } from './terrainLookup.js';
 import { viewDistanceMeters, fogDensityFor } from './viewDistance.js';
-import { planLevelTunnels } from './levelTunnelPlan.js';
+import { planLevelTunnels, tunnelsCutBy, verdictWindows } from './levelTunnelPlan.js';
 import { chooseRoadNodeSpacing } from './beamngDecalRoads.js';
 import { exportDataInputs, prefetchLidarDecks, surveyForChunk, sampleMeanHeight } from './beamngLidarDecks.js';
 import { resolveRegionalBiome } from './beamngRegion.js';
@@ -14,11 +14,13 @@ import { getBeamNGBiomeById } from './beamngBiomeCatalog.js';
 import { buildLevelBackdrop } from './levelBackdrop.js';
 import { BEAMNG_EXPORT_SERVICE_LOG, sanitizeLevelId, computeBeamNGTerrainSize, computeSquareSize } from './beamngExportBase.js';
 import { squareChunkLayout, SQUARE_CORE_PX, SQUARE_MARGIN_PX } from './chunkLayout.js';
-import { exportSquareInChunks } from './squareChunks.js';
+import { exportSquareInChunks, cutMapWindow } from './squareChunks.js';
 import { prepareCroppedTerrainData } from './cropTerrain.js';
 import { createChunkWork, levelFingerprint } from './chunkWork.js';
 import { opfsAvailable, opfsChunkBackend } from './chunkWorkOpfs.js';
 import { captureConsole } from './beamngExportReport.js';
+import { railKindOf } from './railways.js';
+import { shouldGenerateDecalRoads } from './beamngRoadStyles.js';
 import { exportSetup } from './beamngStageSetup.js';
 import { exportContentChoice, exportTerrainFrame, exportRoads } from './beamngStagePrepare.js';
 import { exportStructures } from './beamngStageStructures.js';
@@ -161,6 +163,55 @@ async function exportChunkedFromOverview(overview, center, options) {
 // for one grid: the view distance, and the fog that goes with it).
 const levelInfoFor = (viewDistance, worldSizeM) => { const m = viewDistanceMeters(viewDistance, worldSizeM); return { visibleDistance: m, fogDensity: fogDensityFor(m) }; };
 
+// A tunnel's approach roads are followed out 300 m (services/beamngTunnelGrading.js TUNNEL_APPROACH_M): a window to
+// solve a tunnel whole holds it with this much round it.
+const VERDICT_REACH_M = 350;
+const VERDICT_MAX_PX = 4096;   // (a window is solved like a small map: one over this is not made)
+
+/**
+ * A chunked level's long tunnels, built or left on the ground: decided once for the whole level. A chunk whose grid
+ * cuts a tunnel sees one end of it, and the tests that need both ends pass by default there; the chunk then built
+ * what the whole map leaves on the ground (Chicago's station tracks, 2026-12-08: bored by one chunk, on the ground
+ * in the next and in a map built in one piece, the streets over them carried 8 m up on decks). Each planned tunnel
+ * that some chunk's grid cuts is solved once here, whole, by the export's own road and tunnel steps on a window of
+ * the map round it (the same steps a map built in one piece runs, stopped after the tunnels). The plan keeps the
+ * verdict and the solved line; every chunk follows them (services/beamngTunnelGrading.js).
+ */
+async function levelTunnelVerdicts(plan, td, { N, mpp, options, levelName, onProgress }) {
+  const t0 = performance.now();
+  const b = td.bounds; const c = { lat: (b.north + b.south) / 2, lng: (b.east + b.west) / 2 }; const k = metresPerDegree(c.lat);
+  // (the plan's metres to the map's own grid, through lat / lng: a turned map's grid is not the plan's axes)
+  const px = (p) => { const { u, v } = frameUV(b, c.lat + p.y / k.lat, c.lng + p.x / k.lng); return { x: u * N, y: v * N }; };
+  // (only what the export lays: a footpath's tunnel or an underground railway is never solved)
+  const laid = plan.tunnels.filter((t) => t.drawn);
+  const onGrid = laid.map((t) => ({ pts: t.pts.map(px), length: t.length, ref: t }));
+  const windows = squareChunkLayout(N).map((ch) => ({ x0: ch.x0, y0: ch.y0, x1: ch.x0 + ch.size, y1: ch.y0 + ch.size }));
+  const cut = tunnelsCutBy(onGrid, windows, 3 / mpp);
+  if (!cut.length) { console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: long tunnels: none of the ${laid.length} planned that the export lays (of ${plan.tunnels.length}) is cut by a chunk's grid: each is decided by the chunk that sees it whole.`); return; }
+  const wins = verdictWindows(cut, { reachM: VERDICT_REACH_M / mpp, maxM: Math.min(VERDICT_MAX_PX, N), lo: 0, hi: N });
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: long tunnels: ${cut.length} of the ${laid.length} planned that the export lays (${plan.tunnels.length} with footpaths and underground railways) are cut by a chunk's grid; solved whole in ${wins.length} window(s) of the map (${wins.map((w) => `${w.size} px at (${w.x0}, ${w.y0}) for ${w.tunnels.length}`).join('; ')})${wins.none.length ? `; ${wins.none.length} too long for a window of ${Math.min(VERDICT_MAX_PX, N)} px (${wins.none.map((t) => `${Math.round(t.length)} m`).join(', ')}): each chunk decides for the part it sees` : ''}.`);
+  let made = 0; const lines = [];
+  for (let i = 0; i < wins.length; i++) {
+    options.signal?.throwIfAborted?.();
+    const w = wins[i];
+    onProgress?.({ step: `Deciding the long tunnels once for the whole map: area ${i + 1} of ${wins.length}…`, pct: 0, phase: 'prepare', phaseFraction: 0, phaseWeights: CHUNKED_PHASE_WEIGHTS });
+    const wtd = cutMapWindow(td, w.x0, w.y0, w.size);
+    const wc = { lat: (wtd.bounds.north + wtd.bounds.south) / 2, lng: (wtd.bounds.east + wtd.bounds.west) / 2 };
+    // (as a chunk is exported, with no seam and no part of the level's plans; no survey of bridge decks: the tunnels
+    // are solved before any deck)
+    const res = await exportBeamNGLevel(wtd, wc, {
+      ...options, includeBackdrop: false, levelName: `${levelName}_tunnels${i + 1}`, chunkCore: [0, 0, w.size, w.size], groundAsModels: false, levelTerrainChunk: true,
+      tunnelVerdictsOnly: true, lidarDecks: false, zipSink: undefined, stepCache: null, onProgress: undefined, chunkWork: undefined, releaseMap: undefined,
+    });
+    const v = res?.tunnelVerdicts;
+    if (!v) { console.warn(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: long tunnels: window ${i + 1} gave no verdicts (no roads laid there); its ${w.tunnels.length} tunnel(s) are decided by each chunk.`); continue; }
+    const only = w.tunnels.map((t) => t.ref);
+    made += plan.setVerdicts({ built: v.built, left: v.left, only });
+    for (const t of only) lines.push(`${Math.round(t.length)} m (way ${t.ids.slice(0, 2).join(', ')}${t.ids.length > 2 ? ` and ${t.ids.length - 2} more` : ''}): ${t.verdict ? (t.verdict.built ? `built (${t.verdict.kind})${t.solved ? '' : ', no line from the solve'}` : `left on the ground (${t.verdict.reason})`) : t.mixed ? 'no verdict (the solve built part of it and left part)' : 'no verdict (not a drawn road there)'}`);
+  }
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: long tunnels: ${made} of ${cut.length} cut tunnel(s) decided for the whole level in ${((performance.now() - t0) / 1000).toFixed(1)} s; every chunk follows: ${lines.join('; ')}.`);
+}
+
 async function exportSquareFromMap(terrainData, center, options, N) {
   const t0 = performance.now();
   let td = terrainData;
@@ -197,10 +248,16 @@ async function exportSquareFromMap(terrainData, center, options, N) {
         groundAt: (lat, lng) => { const h = getTerrainHeightWorld(lat, lng, td); return Number.isFinite(h) ? h + td.minHeight : null; },
         inLevel: (lat, lng) => { const { u, v } = frameUV(b, lat, lng); return u > 0 && u < 1 && v > 0 && v < 1; },
         edgeProbeM: 3 * mpp, minLength: LEVEL_TUNNEL_MIN_M,
+        // (what the export lays as a road or a track: services/beamngTunnelGrading.js solveExportTunnels)
+        drawn: (f) => (f.type === 'railway' ? !!railKindOf(f.tags || {}) : shouldGenerateDecalRoads(f.tags?.highway, f.tags || {})),
       });
       if (plan.tunnels.length) levelTunnels = plan;
       console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: long tunnels: ${plan.tunnels.length ? `${plan.tunnels.length} planned once for the whole level from the map (${plan.tunnels.slice(0, 8).map((t) => `${Math.round(t.length)} m, ${t.z0.toFixed(0)} to ${t.z1.toFixed(0)} m`).join('; ')}${plan.tunnels.length > 8 ? '; ...' : ''}): each chunk's end of a tunnel that its grid cuts takes its height from that line` : `none over ${LEVEL_TUNNEL_MIN_M} m lies whole inside the level: each chunk plans the tunnels it sees`}.`);
     } catch (e) { console.warn(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: long tunnels not planned for the whole level (${e?.message || e}); each chunk plans the tunnels it sees.`); }
+  }
+  // ... and whether each is built at all, where a chunk's grid cuts it (levelTunnelVerdicts below)
+  if (levelTunnels && options.roadType !== 'none' && options.includeTunnels !== false) {
+    try { await levelTunnelVerdicts(levelTunnels, td, { N, mpp, options, levelName, onProgress }); } catch (e) { console.warn(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: long tunnels: the verdicts for the whole level could not be made (${e?.message || e}); each chunk decides for the part it sees.`); }
   }
   // Measured bridge heights (US lidar), read once for the whole level as one grid reads them: the same requests the
   // data step made at Generate, so they come from the cache. Each chunk takes its part (surveyForChunk).
@@ -292,6 +349,8 @@ async function runBeamNGLevelExport(terrainData, center, options, jobLog) {
   await exportContentChoice(ex);
   await exportTerrainFrame(ex);
   await exportRoads(ex);
+  // (a chunked level's verdict window: the roads were laid as far as the tunnels' verdicts, levelTunnelVerdicts)
+  if (options.tunnelVerdictsOnly === true) return { tunnelVerdicts: ex.decalRoads?.tunnelsOnly || null };
   await exportStructures(ex);
   await exportStreetProps(ex);
   await exportBaseTexture(ex);

@@ -14,8 +14,17 @@ test('a small level is light with nothing to warn about', () => {
 test('16k is heavy; capped buildings are noted, not rated', () => {
   const w = estimateLevelWeight({ terrainPx: 16384, metersPerPixel: 1, buildings: 60000, safeCaps: true });
   assert.equal(w.rating, 'heavy');
-  assert.deepEqual(keys(w), ['bigTerrain', 'buildingsCapped']);
+  // (a map over 2048 px is built in chunks, and each chunk has the caps of a map built in one piece)
+  assert.deepEqual(keys(w), ['bigTerrain', 'buildingsCappedChunks']);
+  assert.equal(w.notes[1].params.chunks, 64);
+  assert.equal(w.builtBuildings, 60000);
+});
+
+test('a map built in one piece keeps its one cap', () => {
+  const w = estimateLevelWeight({ terrainPx: 2048, metersPerPixel: 1, buildings: 60000, safeCaps: true });
+  assert.deepEqual(keys(w), ['buildingsCapped']);
   assert.equal(w.builtBuildings, 20000);
+  assert.equal(estimateLevelWeight({ terrainPx: 4096, metersPerPixel: 1, buildings: 200000, safeCaps: true }).builtBuildings, 80000);
 });
 
 test('Build everything with a hundred thousand buildings is very heavy', () => {

@@ -748,6 +748,7 @@
       "hugeTerrain": "Un terrain de {px} px dépasse la mémoire de la plupart des PC.",
       "manyBuildings": "Tout construire est activé : les {count} bâtiments sont construits. Ce sont les maillages des bâtiments qui occupent la mémoire de BeamNG : désactivez Tout construire ou choisissez une zone plus petite.",
       "buildingsCapped": "{count} bâtiments dans la zone : {built} sont construits (Tout construire est désactivé).",
+      "buildingsCappedChunks": "{count} bâtiments dans la zone : la carte est construite en {chunks} parties, chacune en construit au plus {built} (Tout construire est désactivé).",
       "uncapped": "Tout construire est activé : arbres, clôtures, lampadaires et objets ne sont pas plafonnés non plus. La végétation dense est ce qui fait le plus baisser les images par seconde.",
       "squareCrop": "Ce terrain fait {w} × {h} px. Un niveau BeamNG est un carré dont le côté est une puissance de deux : le niveau sera donc la partie centrale de {size} × {size} px, soit {pct} % de la surface.",
       "squareCropTip": "Pour tout garder, générez-le à nouveau à {mpp} m/px ({size} px)."
@@ -2127,6 +2128,7 @@
     "chunkedOverview": "Niveau en morceaux : création de la vue d'ensemble pour les aperçus",
     "chunksWhy": "Grande carte ({size} px) : construite en {n} morceaux l’un après l’autre pour limiter la mémoire, puis assemblée en un seul terrain",
     "chunksPlanWater": "Planification de l’eau du niveau une seule fois pour toute la carte",
+    "chunksPlanTunnels": "Décision sur les longs tunnels une seule fois pour toute la carte : zone {n} sur {of}",
     "chunkCutting": "Morceau {n} sur {of} : découpe dans la carte",
     "chunkDone": "Morceau {n} sur {of} terminé",
     "chunksSaving": "Enregistrement sur le disque des données de la carte pour le morceau {n} sur {of}",

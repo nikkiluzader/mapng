@@ -710,6 +710,7 @@ function buildDetailedReportSections(d) {
   } else {
     lines.push(`- OSM building footprints: ${st.footprints}, built: ${br.built}`);
     lines.push(`- Skipped: invalid geometry ${st.skipped.badGeometry}, under 4 m² ${st.skipped.tiny}, over 50,000 m² (non-industrial) ${st.skipped.oversize}, no terrain under them ${st.skipped.noGround}, over the building cap ${st.skipped.overCap}, bridge piers / towers mapped as buildings (drawn by the bridges) ${st.skipped.bridgeParts || 0}`);
+    if (st.otherChunk) lines.push(`- Left to the neighbouring chunks (their middle is outside this chunk's core): ${st.otherChunk}`);
     lines.push(`- Shapes: ${br.tiles ?? 0} building tile(s) (each a full detail level near the camera and a lite one from about ${BUILDING_LITE_FROM_M} m: no laid-over windows, soffits or small details), ${br.meshes} full mesh(es), ${Math.round(br.triangles)} triangles; collision: the lite walls and roofs`);
     const avg = (a) => (br.built ? a.sum / br.built : NaN);
     lines.push(`- Floors: min ${br.built ? st.floors.min : 'n/a'}, mean ${formatNumber(avg(st.floors), 1)}, max ${st.floors.max}`);

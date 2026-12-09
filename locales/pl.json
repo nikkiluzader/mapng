@@ -748,6 +748,7 @@
       "hugeTerrain": "Teren {px} px przekracza pamięć większości komputerów.",
       "manyBuildings": "Buduj wszystko jest włączone: powstaną wszystkie budynki ({count}). To siatki budynków zajmują pamięć BeamNG: wyłącz Buduj wszystko albo wybierz mniejszy obszar.",
       "buildingsCapped": "Budynki w obszarze: {count}; powstanie z nich {built} (Buduj wszystko jest wyłączone).",
+      "buildingsCappedChunks": "Budynki w obszarze: {count}; mapa powstaje w {chunks} częściach, a w każdej powstanie najwyżej {built} (Buduj wszystko jest wyłączone).",
       "uncapped": "Buduj wszystko jest włączone: drzewa, ogrodzenia, latarnie i obiekty też nie mają limitu. Gęsta roślinność najbardziej obniża FPS.",
       "squareCrop": "Ten teren ma {w} × {h} px. Poziom BeamNG to kwadrat o boku będącym potęgą dwójki, więc poziomem będzie środkowe {size} × {size} px: {pct}% powierzchni.",
       "squareCropTip": "Aby zachować całość, wygeneruj go ponownie przy {mpp} m/px ({size} px)."
@@ -2127,6 +2128,7 @@
     "chunkedOverview": "Poziom w częściach: tworzenie podglądu ogólnego",
     "chunksWhy": "Duża mapa ({size} px): budowana w {n} częściach jedna po drugiej, aby zużyć mało pamięci, a potem łączona w jeden teren",
     "chunksPlanWater": "Planowanie wody poziomu raz dla całej mapy",
+    "chunksPlanTunnels": "Rozstrzyganie długich tuneli raz dla całej mapy: obszar {n} z {of}",
     "chunkCutting": "Część {n} z {of}: wycinanie z mapy",
     "chunkDone": "Część {n} z {of} gotowa",
     "chunksSaving": "Zapisywanie danych mapy na dysk dla części {n} z {of}",

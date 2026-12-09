@@ -17,9 +17,12 @@ const LEVEL_WIDE_CLASSES = new Set(['SimGroup', 'TerrainBlock', 'LevelInfo', 'Sc
 
 // (meshes in level coordinates at the origin or a tile origin, already cut to the chunk's core where built: ground
 // squares, sidewalk triangles, buildings by their middle, rail pieces, wire spans; the flag is deduplicated in the
-// merge. Every other generated mesh (a bridge, a tunnel part, a lamp glow) sits at its own centre and is owned by
-// the chunk whose core holds it, like any placed object.)
+// merge. A bridge's models: BRIDGE_MESH below. Every other generated mesh (a tunnel part, a lamp glow) sits at its
+// own centre and is owned by the chunk whose core holds it, like any placed object.)
 const GENERATED_MESH = /\/custom_assets\/(ground|sidewalks|osm_objects|power_lines|railways|terrain_backdrop|mapng_flag)\//;
+// (a bridge's models sit at the bridge's centre and are cut to the core triangle by triangle where they are made,
+// services/beamngStructureModels.js generateBridgeDAEs: kept whatever side of the seam the centre is on)
+const BRIDGE_MESH = /\/custom_assets\/bridges\//;
 
 /** A line's nodes [[x, y, z, w?]...] cut to what `owns`: the stretches inside, each ended exactly at the core's edge. */
 export function cutNodesTo(nodes, owns) {
@@ -58,7 +61,7 @@ export function toNDJSON(objects) {
         const pieces = cutNodesTo(rest.nodes, owns);
         return pieces.map((nodes, k) => JSON.stringify({ ...rest, ...(pieces.length > 1 ? { name: `${rest.name}~${k}`, persistentId: generatePersistentId() } : {}), nodes, ...(Array.isArray(rest.position) ? { position: nodes[0].slice(0, 3) } : {}) }));
       }
-      if (rest.class === 'TSStatic' && GENERATED_MESH.test(rest.shapeName || '')) return [JSON.stringify(rest)];
+      if (rest.class === 'TSStatic' && (GENERATED_MESH.test(rest.shapeName || '') || BRIDGE_MESH.test(rest.shapeName || ''))) return [JSON.stringify(rest)];
       if (Array.isArray(rest.position) && !owns(rest.position[0], rest.position[1])) return [];
       return [JSON.stringify(rest)];
     })

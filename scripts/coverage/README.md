@@ -49,7 +49,8 @@ python3 scripts/coverage/addLabels.py <level.zip> test_<suite>_na_east
   lit, every surface, a car park.
 - **structures**: a 45 m gorge bridged by each structure type (beam, truss, arch, suspension, cable-stayed, stone
   arch, viaduct) with both ends labelled, a valley viaduct, rail bridge and footbridge, overpasses on the flat, a
-  ridge with short, long diagonal, curved, graded, rail and twin tunnels, both portals labelled.
+  ridge with short, long diagonal, curved, graded, rail and twin tunnels, both portals labelled, and a forked tunnel
+  (two carriageways part and meet inside it, a service tunnel joining at a fork).
 - **terrain**: a 350 m mountain with a switchback pass, a steep ridge road, a steep street grid, roads across
   rolling hills, a valley road along a river.
 

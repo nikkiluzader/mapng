@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { resolveBuildingParts } from './buildingParts.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createOSMGroup, SCENE_SIZE } from './export3d.js';
-import { buildTexturedBuildings, buildingContext, screenBuilding, BUILDING_TILE_M } from './beamngBuildings.js';
+import { buildTexturedBuildings, buildingContext, screenBuilding, ringOwned, BUILDING_TILE_M } from './beamngBuildings.js';
 import { isCarportFeature } from './beamngCarports.js';
 import { ColladaExporter } from './ColladaExporter.js';
 import { writeDae } from './daeWorker.js';
@@ -52,13 +52,15 @@ async function buildBuildingsOnWorkers(terrainData, features, project, options) 
   // the footprints that will be built, as the builder would choose them
   const skipped = { badGeometry: 0, tiny: 0, oversize: 0, noGround: 0, overCap: 0 };
   const groups = new Map();   // tile key → features
-  let footprints = 0; let chosen = 0;
+  let footprints = 0; let chosen = 0; let otherChunk = 0;
   for (const f of ctx.features) {
     if (f?.type !== 'building') continue;
     footprints++;
     if (chosen >= options.maxBuildings) { skipped.overCap++; continue; }
     const sc = screenBuilding(f, project, ctx.businessTags);
     if (sc.skip) { skipped[sc.skip] = (skipped[sc.skip] || 0) + 1; continue; }
+    // (a chunk: the building is its own when its ring's middle is in the core; the next chunk builds the rest)
+    if (!ringOwned(options.ownsSpec, sc.ring)) { otherChunk++; continue; }
     chosen++;
     // (the builder's own tile: its ring's mean point)
     let cx = 0; let cy = 0;
@@ -101,6 +103,7 @@ async function buildBuildingsOnWorkers(terrainData, features, project, options) 
     roads: ctx.features.filter((f) => f?.type === 'road'),
     passages: ctx.streets.passages,
     texturePack: options.texturePack || null,
+    ownsSpec: options.ownsSpec || null,
   };
   // (options.onTile: each finished tile handed over as its share comes back, and only what it returns kept:
   // collected whole, a downtown's tiles were all in memory at once at the end of this step)
@@ -122,6 +125,8 @@ async function buildBuildingsOnWorkers(terrainData, features, project, options) 
   stats.footprints = footprints;
   // (the workers built only chosen footprints: the skips are all counted here)
   stats.skipped = skipped;
+  // (the buildings left to other chunks here, plus the fountains, pools, fields and stands the extras left)
+  stats.otherChunk = (stats.otherChunk || 0) + otherChunk;
   // (the extras' tiles last, as before: water, then fields; they come as
   // scenes, written now on every thread)
   const extraTiles = [...shares[1].tiles, ...shares[0].tiles];
@@ -155,7 +160,7 @@ export async function generateOSMObjectsDAE(terrainData, worldSize, reportStats 
   const { features, stats: partStats } = resolveBuildingParts(mapFeatures);
   console.log(`[BeamNG Export Service] Building parts (building:part): ${partStats.parts ? `${partStats.parts} mapped; ${partStats.built} built in place of ${partStats.outlinesReplaced} outline(s) (${partStats.raised} start above the ground, ${partStats.orphanParts} with no outline round them); ${partStats.partsDropped} left out under an outline they cover less than half of (the outline is built)` : 'none mapped here'}.`);
   const project = (lat, lng) => geoToWorldPoint(lat, lng, terrainData, squareSize, 0);
-  const buildOptions = { texturePack, onTile, onStatus, maxBuildings: exportState.caps.buildings, tileM: buildingTileSize(worldSize), squareSize, groundAt: terrainGroundAt(terrainData, squareSize), drape: terrainDrape(terrainData, squareSize), raceways, gateRoads, dams };
+  const buildOptions = { texturePack, onTile, onStatus, ownsSpec: exportState.chunkOwnsSpec, maxBuildings: exportState.caps.buildings, tileM: buildingTileSize(worldSize), squareSize, groundAt: terrainGroundAt(terrainData, squareSize), drape: terrainDrape(terrainData, squareSize), raceways, gateRoads, dams };
   const parallel = await buildBuildingsOnWorkers(terrainData, features, project, buildOptions);
   let buildingCount; let buildingStats; let tileDaes; let meshCount; let triangles;
   if (parallel) {
@@ -168,6 +173,7 @@ export async function generateOSMObjectsDAE(terrainData, worldSize, reportStats 
     tileDaes = await buildBuildingTileDAEs(built.tiles || []);
     if (onTile) tileDaes = tileDaes.map(onTile);
   }
+  if (exportState.chunkOwnsSpec) console.log(`[BeamNG Export Service] Chunk: ${buildingStats?.otherChunk || 0} building(s), fountain(s), pool(s), field(s) and stand(s) whose middle is outside its core left to their own chunks (each mesh built once).`);
   if (reportStats) {
     reportStats.built = buildingCount;
     reportStats.stats = buildingStats;

@@ -77,7 +77,7 @@ function buildExtras(item, shared) {
     maxBuildings: item.maxBuildings ?? Infinity, tileM: shared.tileM, squareSize: shared.squareSize, groundAt, drape,
     raceways: item.raceways, gateRoads: item.gateRoads, dams: item.dams,
     // ('water': fountains and pools, tiles 'x'; 'fields': pitches, stands, racetracks, lights, tiles 'y')
-    part: item.extras, context: ctx, tileKeyPrefix: item.extras === 'water' ? 'x' : 'y',
+    part: item.extras, context: ctx, tileKeyPrefix: item.extras === 'water' ? 'x' : 'y', ownsSpec: shared.ownsSpec || null,
   });
   const buildingKeys = new Set(item.buildingKeys);
   // (their shapes as scenes, written on every thread by the exporter: a
