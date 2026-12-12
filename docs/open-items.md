@@ -41,7 +41,7 @@ is where each item's full text, numbers and file names now live.
   (stopped at 22 of 147 cells, all ok, when C: ran low: scratch/sweep/matrix_dev1.log), the Chicago 4096 run with the
   paths option after its fix, the side-by-side chunk check at 8192 (helpers are off unless MAPNG_CHUNKS_AT_ONCE is
   set until then). Held back by RAM and C: space that night (see the chunk section's "Owed").
-- **C: space 2026-12-12:** fell to 8 GB free while the game loaded the 16384 test level (37 GB committed, the page
+- **C: space 2026-12-12:** fell to 8 GB free while the game loaded the 16384 test level (41 GB committed and growing, the page
   file grew) beside the nightly planet job. The game's cache of old test levels (temp/levels, 37 GB, of which about
   30 GB are ab_* chunk test levels no longer installed) is worth deleting; the user's to do or allow.
 - Mods folder: my ab_app16kb.zip (3.4 GB) is still there, in use by the game; remove it once the game is closed.
@@ -247,8 +247,10 @@ is where each item's full text, numbers and file names now live.
     - chunks side by side on the desktop (POOL=1 at 8192 against the run above: same level, helpers' RSS), then the
       desktop app end to end and packaged;
     - a 16384 level loaded in game: tried with scratch/chunk1ter/ab_app16kb.zip (3.4 GB, 11,334 model files); the
-      game had 22.7 GB committed and had not finished loading after 40 minutes with the RAM taken; no figures yet.
-      Run it with the machine otherwise idle.
+      game's committed memory grew past 41 GB over 50 minutes without the level coming up, the page file grew with it
+      and C: fell to 8 GB free; the load was not finished. A 16384 Chicago level as built (11,334 model files in one
+      level) is not loadable on this machine: the open point is the level's model count and size, not the export.
+      Don't repeat the load without a plan for that (fewer, merged model files per chunk; the game's own limits).
   Step 0 done (Chicago 4096 A/B: per-chunk fixed cost ~5 s; the overview must be coarse). Done means a 16384 export on the
   desktop within a few GB, sweep matrix clean, seams clean in game, terrain paintable in the World Editor.
 
