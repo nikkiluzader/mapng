@@ -197,12 +197,16 @@ export function buildClearanceIndex(strips) {
   const segments = [];
   const grid = new Map();
   let maxHalf = 0;
-  for (const { points, half } of strips) {
-    maxHalf = Math.max(maxHalf, half);
+  // (halfAt: a road's half at each point where it tapers or its lanes change along the way, as its surface is drawn;
+  // judged by its one widest half, a tree mapped in its bed beside the narrow stretch counted as standing on the
+  // asphalt and was moved: thecoachtoma, Kaunas Savanorių pr., 2026-12-12)
+  for (const { points, half, halfAt } of strips) {
+    maxHalf = Math.max(maxHalf, half, ...(halfAt || []));
     for (let i = 0; i + 1 < points.length; i++) {
       const [ax, ay] = points[i];
       const [bx, by] = points[i + 1];
-      const idx = segments.push({ ax, ay, bx, by, half }) - 1;
+      const ha = halfAt?.[i] ?? half; const hb = halfAt?.[i + 1] ?? half;
+      const idx = segments.push({ ax, ay, bx, by, half: ha, dh: hb - ha }) - 1;
       for (let gx = Math.floor(Math.min(ax, bx) / CLEARANCE_CELL_M); gx <= Math.floor(Math.max(ax, bx) / CLEARANCE_CELL_M); gx++) {
         for (let gy = Math.floor(Math.min(ay, by) / CLEARANCE_CELL_M); gy <= Math.floor(Math.max(ay, by) / CLEARANCE_CELL_M); gy++) {
           const key = `${gx},${gy}`;
@@ -224,7 +228,7 @@ export function buildClearanceIndex(strips) {
           const dy = s.by - s.ay;
           const len = dx * dx + dy * dy;
           const t = len > 0 ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (y - s.ay) * dy) / len)) : 0;
-          const reach = s.half + margin;
+          const reach = s.half + t * s.dh + margin;
           if ((s.ax + t * dx - x) ** 2 + (s.ay + t * dy - y) ** 2 < reach * reach) return true;
         }
       }
@@ -248,7 +252,8 @@ export function buildClearanceIndex(strips) {
           const t = len > 0 ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (y - s.ay) * dy) / len)) : 0;
           const px = s.ax + t * dx; const py = s.ay + t * dy;
           const d = Math.hypot(px - x, py - y);
-          if (d < s.half + margin && (!best || d - s.half < best.d - best.half)) best = { px, py, half: s.half, d, nx: len > 0 ? -dy / Math.sqrt(len) : 1, ny: len > 0 ? dx / Math.sqrt(len) : 0 };
+          const half = s.half + t * s.dh;
+          if (d < half + margin && (!best || d - half < best.d - best.half)) best = { px, py, half, d, nx: len > 0 ? -dy / Math.sqrt(len) : 1, ny: len > 0 ? dx / Math.sqrt(len) : 0 };
         }
       }
     }

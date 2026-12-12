@@ -339,7 +339,7 @@ export async function exportFurniture(ex) {
   const furniturePart = async (key) => { const [text, at] = FURNITURE_PARTS[key] || []; if (text && ex.currentStep?.phase === 'furniture') { report(text, at); await yield_(); } };
   await furniturePart('barriers');
   await yield_();
-  const onDrawnRoad = buildClearanceIndex(groundWithRings.map((cw) => ({ points: cw.nodes, half: cw.half })));
+  const onDrawnRoad = buildClearanceIndex(groundWithRings.map((cw) => ({ points: cw.nodes, half: cw.half, halfAt: cw.halfAt })));
   const gateWays = gateWaysOf(exportTerrainData, groundCarriageways, squareSize);
   // (roads only painted on the terrain count too: a leaf stood in a divided entrance's other lane)
   const onAnyWay = buildClearanceIndex(gateWays.map((w) => ({ points: w.pts, half: w.half })));
@@ -879,7 +879,7 @@ export async function exportVegetation(ex) {
   // scrub are often drawn right over the roads through them) and out from
   // under bridge decks.
   const clearOf = buildClearanceIndex([
-    ...groundWithRings.map((cw) => ({ points: cw.nodes, half: cw.half })),
+    ...groundWithRings.map((cw) => ({ points: cw.nodes, half: cw.half, halfAt: cw.halfAt })),
     ...(decalRoads.pedestrianStreets || []).map((way) => ({ points: way.nodes, half: way.half })),
     ...[...sidewalks.runs, ...(sidewalks.walkRuns || [])].map((run) => ({ points: run.points, half: run.width })),
     // nor on a railway's track bed and its ditches (railTrack.js)
@@ -985,7 +985,7 @@ export async function exportVegetation(ex) {
       // (a mapped tree's point on a road's driving surface: the tree stands MAPPED_TREE_OFF_ROAD_M off the nearer edge,
       // straight out from the centre line; with another carriageway or no ground there, it is left out)
       if (MAPPED_TREE_PLACEMENTS.has(list[i])) {
-        onDriving ||= buildClearanceIndex(groundWithRings.map((cw) => ({ points: cw.nodes, half: cw.half })));
+        onDriving ||= buildClearanceIndex(groundWithRings.map((cw) => ({ points: cw.nodes, half: cw.half, halfAt: cw.halfAt })));
         const on = onDriving.nearest(x, y, 0);
         if (on) {
           let ux = x - on.px; let uy = y - on.py; const ul = Math.hypot(ux, uy);

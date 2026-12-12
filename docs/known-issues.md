@@ -544,3 +544,6 @@ drawn by the half at each node where the road tapers or gains a lane (`halfAt`).
 
 **Fix:** the cut follows `halfAt` node by node (services/plazas.js). Anything else cut back from roads must use
 `halfAt` too, as the sidewalks do (beamngPedestrian.js, beamngSidewalks.js).
+The same cause moved a mapped tree out of its bed (same report, later the same day): the vegetation's road strips
+(`buildClearanceIndex`) took the widest half too, so a tree in a bed beside the narrow stretch counted as standing on
+the asphalt and went 1.8 m aside. The index takes `halfAt` now; the furniture and vegetation callers pass it.
