@@ -270,7 +270,7 @@ is where each item's full text, numbers and file names now live.
 - **Fixed on dev 2026-12-12: "the pedestrian zones are being trimmed incorrectly"** (thecoachtoma, Kaunas Savanorių
   pr., web build 77f23f7, level tvirtov_s_al). Squares were cut by a road piece's widest width; now along the drawn
   edge node by node (docs/known-issues.md; test area `toma_tvirtoves`; plots scratch/reports/toma1212/). 48 m² more
-  paving in that area, seen in game old against new. Owed: a test-level scene (a square beside a tapering road).
+  paving in that area, seen in game old against new. Test-level scene added (sidewalk level, plot 3,7 "square beside a tapering road"; top view scratch/reports/toma1212/scene_taper.png); not yet seen in game, and the official set is not re-uploaded.
   Still open from the same shot: a thin green strip between asphalt and sidewalk on the other side (not looked at),
   and 615 m² of sidewalk-mesh area measured over asphalt in that level, before and after alike (not traced).
 - **Paved service areas** (thecoachtoma 2026-12-12): `area=yes` + `highway=service` + `surface=asphalt` (a filling

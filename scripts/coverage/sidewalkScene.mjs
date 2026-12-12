@@ -658,6 +658,17 @@ export function sidewalks(regionKey, makeBuilder) {
     o.ln(-50, 95, -50, -95, { highway: 'residential', sidewalk: 'both' }, 10); o.col(-90, 90, -50, { side: 1, back: 9 });
     o.lab('steps from a promenade down a sea wall to a beach', -65, 0, [45, 90]);
   }); fronts.push(seaFront(-300, -100, 'lowbeach'));
+  // (thecoachtoma, Kaunas Savanorių pr., 2026-12-12: a square mapped over and beside a street that loses lanes was cut
+  // by the street's widest width and stood back from the narrower stretch, bare ground between; plazas.js halfAt)
+  plot(3, 7, 'square beside a tapering road', (o) => {
+    o.ln(-85, 0, 0, 0, { highway: 'primary', lanes: '6', sidewalk: 'no', name: 'Taper avenue' });
+    o.ln(0, 0, 85, 0, { highway: 'primary', lanes: '2', sidewalk: 'no', name: 'Taper avenue' });
+    o.ar([[-70, -30], [70, -30], [70, 40], [-70, 40]], { highway: 'pedestrian', area: 'yes', surface: 'paving_stones', name: 'Taper square' });
+    o.bx(0, 30, 30, 12, { building: 'civic' });
+    o.lab('six lanes to two at x = 0: the paving follows the asphalt edge down the taper, both sides', 10, 8, [35, 0]);
+    o.lab('the wide end: paving up to the asphalt', -50, 12, [30, 0]);
+    o.drv('the taper from the wide end', -60, -3, 0);
+  });
   plot(0, 6, 'sea-front square', (o) => {
     o.ln(-79, 95, -79, -95, { barrier: 'retaining_wall' }, 10);
     o.ar([[-78, 40], [-40, 40], [-40, -40], [-78, -40]], { highway: 'pedestrian', area: 'yes', surface: 'paving_stones', name: 'Harbour square' });
