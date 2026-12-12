@@ -189,3 +189,28 @@ test('an open courtyard with trees is a garden: only its paths laid, in pale sto
   const brick = courtyardLayout([[[...court.ring, court.ring[0]]]], court.paths, { groundSet: 'bricks' });
   assert.deepEqual(brick.map((l) => l.set), ['bricks', 'border', 'flagstone']);
 });
+
+test('a square beside a tapering road is cut along the road\'s own edge, not its widest width (Kaunas, Savanorių pr.)', () => {
+  // a road along y = 0 narrowing from 10 m to 6 m half over 40 m; the square lies over and beside it
+  const square = { ring: [[0, -5], [40, -5], [40, 30], [0, 30]], surface: 'paving_stones' };
+  const drape = { drapeAt: () => 0, grid: { sq: 1, ox: -512, oy: -512 } };
+  const nodes = [[-5, 0], [0, 0], [10, 0], [20, 0], [30, 0], [40, 0], [45, 0]];
+  const halfAt = [10, 10, 9, 8, 7, 6, 6];
+  const paved = (road) => {
+    const { meshes } = buildPlazaMeshes([square], { drape, roads: [road] });
+    const pos = meshes[0].geometry.getAttribute('position').array;
+    return (x, y) => {
+      for (let i = 0; i < pos.length; i += 9) if (inRing([x, y], [[pos[i], pos[i + 1]], [pos[i + 3], pos[i + 4]], [pos[i + 6], pos[i + 7]]])) return true;
+      return false;
+    };
+  };
+  const tapered = paved({ nodes, half: 10, halfAt });
+  for (const [x, edge] of [[5, 9.5], [15, 8.5], [25, 7.5], [35, 6.5]]) {
+    assert.ok(tapered(x, edge + 0.5), `paved 0.5 m outside the road's edge at x ${x}`);
+    assert.ok(!tapered(x, edge - 0.5), `not on the asphalt at x ${x}`);
+  }
+  // (no halfAt: the one half, as before)
+  const plain = paved({ nodes, half: 10 });
+  assert.ok(!plain(35, 9), 'one width: cut at it');
+  assert.ok(plain(35, 10.6));
+});

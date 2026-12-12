@@ -259,7 +259,7 @@ export function courtyardPathHalf(tags = {}) {
 /**
  * The squares' meshes: plazas [{ ring: [[x, y]...], surface, paths? }]
  * (world), cut round `buildings` (rings) and `roads` ([{ nodes: [[x, y]...],
- * half }]), draped by drape = { drapeAt, grid }. A courtyard carries paths
+ * half, halfAt? (the half at each node of a tapering road) }]), draped by drape = { drapeAt, grid }. A courtyard carries paths
  * ([{ nodes, half }]): laid out by courtyardLayout. Returns { meshes, count,
  * triangles }.
  */
@@ -289,17 +289,21 @@ export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], wa
   const buildingBoxes = buildings.map((r) => ({ r, box: boxOf(r) }));
   const waterBoxes = water.filter((r) => r?.length >= 3).map((r) => ({ r, box: boxOf(r) }));
   const roadQuads = [];
-  for (const { nodes, half } of roads) {
+  // (a road's surface as it is drawn: its half width at each node where it tapers or its lanes change along the way
+  // (halfAt; half already holds the parking lanes and shoulders, the nodes moved to the surface's middle). Cut by
+  // the way's one half, a square stood back from a narrowing road in straight steps, bare ground between:
+  // thecoachtoma, Kaunas Savanorių pr., 2026-12-12)
+  for (const { nodes, half, halfAt } of roads) {
     for (let i = 0; i + 1 < nodes.length; i++) {
       const a = nodes[i]; const b = nodes[i + 1];
       const L = fastHypot(b[0] - a[0], b[1] - a[1]);
       if (L < 0.01) continue;
-      const h = half + ROAD_CLEAR_M;
+      const ha = (halfAt?.[i] ?? half) + ROAD_CLEAR_M; const hb = (halfAt?.[i + 1] ?? half) + ROAD_CLEAR_M;
       const ux = (b[0] - a[0]) / L; const uy = (b[1] - a[1]) / L;
-      const nx = -uy * h; const ny = ux * h;
+      const nx = -uy; const ny = ux;
       // (a little past each end: no sliver left between segments at a bend)
       const ex = ux * 0.3; const ey = uy * 0.3;
-      const q = [[a[0] - ex + nx, a[1] - ey + ny], [b[0] + ex + nx, b[1] + ey + ny], [b[0] + ex - nx, b[1] + ey - ny], [a[0] - ex - nx, a[1] - ey - ny]];
+      const q = [[a[0] - ex + nx * ha, a[1] - ey + ny * ha], [b[0] + ex + nx * hb, b[1] + ey + ny * hb], [b[0] + ex - nx * hb, b[1] + ey - ny * hb], [a[0] - ex - nx * ha, a[1] - ey - ny * ha]];
       roadQuads.push({ r: q, box: boxOf(q) });
     }
   }

@@ -267,6 +267,12 @@ is where each item's full text, numbers and file names now live.
   (docs/known-issues.md, "Two test levels with the same name"). Their level loads clean here. In dev.1 for every map
   over 2048; fixed in v0.3.11-dev.2 (tagged 2026-12-12 at 14a90764). To tell testers: delete `temp/levels/<level name>` in the BeamNG user folder once (or
   export under a new name) for levels made with dev.1.
+- **Fixed on dev 2026-12-12: "the pedestrian zones are being trimmed incorrectly"** (thecoachtoma, Kaunas Savanorių
+  pr., web build 77f23f7, level tvirtov_s_al). Squares were cut by a road piece's widest width; now along the drawn
+  edge node by node (docs/known-issues.md; test area `toma_tvirtoves`; plots scratch/reports/toma1212/). 48 m² more
+  paving in that area, seen in game old against new. Owed: a test-level scene (a square beside a tapering road).
+  Still open from the same shot: a thin green strip between asphalt and sidewalk on the other side (not looked at),
+  and 615 m² of sidewalk-mesh area measured over asphalt in that level, before and after alike (not traced).
 - **Paved service areas** (thecoachtoma 2026-12-12): `area=yes` + `highway=service` + `surface=asphalt` (a filling
   station's yard) is not painted asphalt. Not looked at yet.
 - **Done on dev:** multipolygon squares paved, window=no, cycle paths on asphalt, centre lines as mapped (overtaking

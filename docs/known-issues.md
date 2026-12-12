@@ -531,3 +531,16 @@ fine; compare sizes with `ls -l` on the mods folder for such a zip.
 - **Cause:** the cap spread evenly over 100+ km².
 - **Fix:** along the roads first when the cap leaves under half the asked density (grassClumps.js clumpPlacements,
   roadDistanceGrid). Away from roads such a level still has no 3D grass: the cap is the Forest's load time.
+
+## Paved squares stand back from a road in straight steps, bare ground between
+
+**Seen:** beside a wide street, the paving of a pedestrian square or paved car park ends a metre or three short of
+the asphalt over one stretch, a wedge of bare ground (or the road's ground paint) between, with a step where the
+next piece of road begins (thecoachtoma, Kaunas Savanorių pr., 2026-12-12; plots and game shots in
+scratch/reports/toma1212/: plaza_zoom1.png, game_before.jpg, game_after.jpg).
+
+**Cause:** `buildPlazaMeshes` cut a square by each road piece's one half width (its widest), while the surface is
+drawn by the half at each node where the road tapers or gains a lane (`halfAt`).
+
+**Fix:** the cut follows `halfAt` node by node (services/plazas.js). Anything else cut back from roads must use
+`halfAt` too, as the sidewalks do (beamngPedestrian.js, beamngSidewalks.js).
