@@ -57,7 +57,7 @@ import {
   isBridgeRoad, getMarkingStyle, EDGE_LINE_INSET_M, markingLaneCounts, acrossCounts, getLayeredRoadDecals,
   isCutPaintLayer, cutPaintAtOtherRoads, cutSurfaceAtOtherSurfaces,
 } from './beamngRoadLayers.js';
-import { buildPedestrianStreetDecals } from './beamngPedestrian.js';
+import { buildPedestrianStreetDecals, isFootTunnelWay, isFootpathWay, footpathWidthM } from './beamngPedestrian.js';
 import { buildWaterLookup } from './beamngWaterLookup.js';
 import { heightMapEditor } from './beamngHeightEdits.js';
 import {
@@ -214,8 +214,13 @@ export function tunnelFootprints(tunnels) {
     const L = t.line || [];
     if (L.length < 2 || !Number.isFinite(t.W)) continue;
     let i0 = t.iS; let i1 = t.iN;
-    while (i0 > 0 && L[i0 - 1].kind === 'cut') i0--;
-    while (i1 < L.length - 1 && L[i1 + 1].kind === 'cut') i1++;
+    // (a footpath's underpass: its tube alone. Its approaches are the path itself, and the path's own paving runs
+    // along them to the mouth: with the approaches in the footprint an asphalt footway stopped 14 m short of its
+    // underpass, bare ground between, structures test level 2026-12-12)
+    if (t.foot !== true) {
+      while (i0 > 0 && L[i0 - 1].kind === 'cut') i0--;
+      while (i1 < L.length - 1 && L[i1 + 1].kind === 'cut') i1++;
+    }
     const half = t.W + LINING_M + TUNNEL_FOOTPRINT_PAD_M;
     const left = []; const right = [];
     for (let i = i0; i <= i1; i++) {
@@ -551,7 +556,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
   const done = new Set();
   const noTunnels = () => ({ bySeg: new Map(), tunnels: [], skipped: [], holes: [], graded: new Set(), tube: new Set(), mouth: new Map(), inside: new Map() });
   // (railway tunnels too: their bores come from the same builder)
-  const early = includeTunnels ? yield* solveExportTunnels(graphSegments, terrainData, squareSize, null, graphHalfOf, { done, shape: shaping.tunnels, seam: opts.structureSolver === 'v2' ? opts.seam : null, levelTunnels: opts.levelTunnels || null }) : noTunnels();
+  const early = includeTunnels ? yield* solveExportTunnels(graphSegments, terrainData, squareSize, null, graphHalfOf, { done, shape: shaping.tunnels, seam: opts.structureSolver === 'v2' ? opts.seam : null, levelTunnels: opts.levelTunnels || null, chunkOwns: exportState.chunkOwns || null }) : noTunnels();
   yield 'bridges';
   // (structure solver v2: the decks come from the solver after the road
   // layout, so today's bridge passes are skipped)
@@ -563,9 +568,33 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
     ? noBridges()
     : solveExportBridges(drivableRoads, terrainData, squareSize, early.tunnels);
   yield 'tunnels';
-  const late = includeTunnels ? yield* solveExportTunnels(graphSegments, terrainData, squareSize, bridges, graphHalfOf, { done, shape: shaping.tunnels, seam: opts.structureSolver === 'v2' ? opts.seam : null, levelTunnels: opts.levelTunnels || null }) : noTunnels();
+  const late = includeTunnels ? yield* solveExportTunnels(graphSegments, terrainData, squareSize, bridges, graphHalfOf, { done, shape: shaping.tunnels, seam: opts.structureSolver === 'v2' ? opts.seam : null, levelTunnels: opts.levelTunnels || null, chunkOwns: exportState.chunkOwns || null }) : noTunnels();
+  // Footpaths' and cycleways' tunnels (beamngPedestrian.js isFootTunnelWay): underpasses, solved after the roads'
+  // and the railways' own tunnels, with every road and track as what lies over and beside them. Their paths are no
+  // part of the road graph: the path is drawn through the tube further on (buildPedestrianStreetDecals).
+  let foot = noTunnels();
+  if (includeTunnels && opts.footTunnels === false) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Footpath tunnels: switched off in What to build; none built.`);
+  if (includeTunnels && opts.footTunnels !== false) {
+    const footSegs = (terrainData.osmFeatures || []).filter(isFootTunnelWay)
+      .flatMap((f) => clipGeometryToMargin(f.geometry, terrainData.bounds, 0).filter((g) => g.length >= 2).map((geometry) => ({ foot: true, highway: f.tags.highway, geometry, sourceFeature: f, half: footpathWidthM(f.tags) / 2 })));
+    if (footSegs.length) {
+      const all = [...graphSegments, ...footSegs];
+      foot = yield* solveExportTunnels(all, terrainData, squareSize, bridges, (seg) => (seg.foot ? seg.half : graphHalfOf(seg)), {
+        done: new Set(), shape: shaping.tunnels, seam: null, levelTunnels: opts.levelTunnels || null, chunkOwns: exportState.chunkOwns || null, footOnly: true,
+        // (the paths an underpass runs on into: its ends take their height from them, and the cut to its mouth runs along them)
+        footApproaches: (terrainData.osmFeatures || []).filter((f) => f?.type === 'road' && isFootpathWay(f) && !isFootTunnelWay(f) && !(f.tags.tunnel && f.tags.tunnel !== 'no') && !(f.tags.bridge && f.tags.bridge !== 'no'))
+          .map((f) => ({ geometry: f.geometry, half: footpathWidthM(f.tags) / 2 })),
+      });
+      // (their parts are no road segments: nothing of the road graph rides in them)
+      foot.bySeg = new Map();
+    }
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Footpath tunnels: ${footSegs.length} piece(s) of footpath or cycleway mapped as a tunnel (not indoor, not steps); ${foot.tunnels.length} underpass(es) built (${foot.tunnels.map((t) => `${Math.round(t.tubeLength)} m`).join(', ') || 'none'}), ${foot.skipped.length} left out${foot.skipped.length ? ` (${foot.skipped.slice(0, 6).map((k) => `${k.osm?.[0]?.id ?? '?'}: ${k.reason}`).join('; ')}${foot.skipped.length > 6 ? '; ...' : ''})` : ''}.`);
+  }
   yield 'heights';
-  const tunnels = joinTunnelPhases(early, late);
+  const tunnels = joinTunnelPhases(joinTunnelPhases(early, late), foot);
+  // (a footpath's way to the underpass built for it)
+  const footTunnelByWay = new Map();
+  for (const t of tunnels.tunnels) if (t.foot || foot.tunnels.includes(t)) for (const o of t.osm || []) if (o?.id != null) footTunnelByWay.set(String(o.id), t);
   // A chunked level's verdict window (services/exportBeamNGLevel.js levelTunnelVerdicts): only which tunnels are
   // built and which are left on the ground is wanted, with the built ones' lines. Nothing else is laid.
   if (opts.tunnelsOnly) {
@@ -573,7 +602,8 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
     const ids = (osm) => [...new Set((osm || []).map((o) => o?.id).filter((id) => id != null))];
     return {
       tunnelsOnly: {
-        built: tunnels.tunnels.map((t) => ({ ids: ids(t.osm), kind: t.kind, low: !!t.low, length: t.length, line: (t.line || []).filter((q) => Number.isFinite(q.z)).map((q) => ({ ...levelLatLng(terrainData.bounds, q.x, q.y, ws), z: q.z + base })) })),
+        // (group: a side tunnel that leaves another's tube belongs with it)
+        built: tunnels.tunnels.map((t, i) => ({ ids: ids(t.osm), kind: t.kind, low: !!t.low, length: t.length, group: t.joinsOf && tunnels.tunnels.includes(t.joinsOf) ? tunnels.tunnels.indexOf(t.joinsOf) : i, line: (t.line || []).filter((q) => Number.isFinite(q.z)).map((q) => ({ ...levelLatLng(terrainData.bounds, q.x, q.y, ws), z: q.z + base, tube: q.kind === 'tube' })) })),
         left: tunnels.skipped.map((k) => ({ ids: ids(k.osm), reason: k.reason, length: k.length })),
       },
     };
@@ -944,7 +974,11 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
       if (t.kind === 'gallery') continue;
       const n = nearestOnTunnel(t, x, y, t.W + (t.maxExtra || 0) + 1);
       if (!n || n.beyond || n.into < 0.3) continue;
-      if (n.into > TUBE_MOUTH_REACH_M || (Number.isFinite(groundZ) && groundZ > n.z + t.need + TUBE_OVER_ROOF_M)) continue;
+      // (a way a neighbouring tunnel's track runs on along, taken into this tube when the two were built as one:
+      // in the tube however deep. Left to the ground over the roof, its track climbed out through the hill and
+      // the ground was dug down to it inside the tube: the structures test level, 2026-12-11)
+      const taken = t.takenIn?.some((run) => { for (let i = 0; i + 1 < run.length; i++) { const a = run[i]; const b = run[i + 1]; const ux = b[0] - a[0]; const uy = b[1] - a[1]; const L2 = ux * ux + uy * uy; const f = L2 > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * ux + (y - a[1]) * uy) / L2)) : 0; if (fastHypot(a[0] + ux * f - x, a[1] + uy * f - y) < 1.5) return true; } return false; });
+      if (!taken && (n.into > TUBE_MOUTH_REACH_M || (Number.isFinite(groundZ) && groundZ > n.z + t.need + TUBE_OVER_ROOF_M))) continue;
       const q = t.line[n.i];
       const L = fastHypot(dx, dy);
       if (L > 1e-6 && Math.abs((dx * q.tx + dy * q.ty) / L) < TUBE_ALONG_COS) continue;
@@ -1611,7 +1645,12 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
     }
     if (turningCircles.length) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Cul-de-sacs: ${turningCircles.length} of ${points.length} mapped turning circle(s) built at a street's dead end (${turningCircles.filter((r) => r.tc.loop).length} loop(s) round an island).`);
   }
-  const pedestrianStreets = buildPedestrianStreetDecals(terrainData, squareSize, carriageways, { raisedFootways: !!opts.raisedFootways, sidewalkStrips: !!opts.sidewalkStrips });
+  const pedestrianStreets = buildPedestrianStreetDecals(terrainData, squareSize, carriageways, {
+    raisedFootways: !!opts.raisedFootways, sidewalkStrips: !!opts.sidewalkStrips,
+    footTunnelOf: footTunnelByWay.size ? (id) => footTunnelByWay.get(String(id)) || null : null,
+    // (on the tube's floor inside it; on the ground outside, where the tunnel's line has run out)
+    tunnelFloorAt: (t, x, y) => { const n = nearestOnTunnel(t, x, y, t.W + 1); return n && !n.beyond ? n.z : null; },
+  });
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Service roads: ${pedestrianStreets.services.count} piece(s) drawn, ${pedestrianStreets.services.nav} invisible nav road(s) along them put the service roads in the AI road graph (drivability 0.6, below the streets; driveways and access=private gated and hidden from the navigation display); ${Math.round(pedestrianStreets.services.inLotHiddenM || 0)} m of them inside car parks left to their invisible AI road (the car park's ground paint is their surface; an aisle mapped paved in an unpaved car park still drawn).`);
   yield 'junctions';
   // A service road, a path or a pedestrian street along a dam's crest rides on it, as a road for traffic does

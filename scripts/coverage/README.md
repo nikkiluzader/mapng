@@ -46,13 +46,22 @@ python3 scripts/coverage/addLabels.py <level.zip> test_<suite>_na_east
 - **roads** (flat): lanes 4 -> 3 -> 2 -> 1 -> 4, a one-way pair, a dual carriageway with slip roads, T / cross /
   staggered / Y / five-way / skewed junctions, roundabouts (mini, r 15, r 40, two-lane), turn lanes at signals,
   zebra and signalled crossings, a level crossing, curve radii 30-200 m, every road class, sidewalk options, widths,
-  lit, every surface, a car park.
+  lit, every surface, a car park, lane-change dividers (change:lanes) and centre lines by overtaking=* and change=*
+  (mixed solid and dashed, double, solid).
 - **structures**: a 45 m gorge bridged by each structure type (beam, truss, arch, suspension, cable-stayed, stone
   arch, viaduct) with both ends labelled, a valley viaduct, rail bridge and footbridge, overpasses on the flat, a
   ridge with short, long diagonal, curved, graded, rail and twin tunnels, both portals labelled, and a forked tunnel
-  (two carriageways part and meet inside it, a service tunnel joining at a fork).
+  (two carriageways part and meet inside it, a service tunnel leaving through the tube's wall at a fork), three
+  single-track rail tunnels side by side with ends of different lengths (built as one tube), a building mapped
+  over the rail tunnel's mouth (its wall opens over the tube), and a road on a 6 m embankment with a footway and a
+  cycleway mapped as tunnels through it (each a small underpass on the path's own level, the path drawn through
+  it) beside a footway mapped as a tunnel on flat ground (no lid over it: left out, as before).
 - **terrain**: a 350 m mountain with a switchback pass, a steep ridge road, a steep street grid, roads across
-  rolling hills, a valley road along a river.
+  rolling hills, a valley road along a river, and paths on a rough tilted field (a footway along the contour, a
+  cycleway down the slope, a path through a street, a dirt trail). This level is exported with "Level the ground
+  under paths" on (`exportOptions` in its meta.json, read by `exportArea.mjs`): the ground under each path is
+  smooth along it and level across it, the field beside it keeps its bumps. `EXPORT_OPTS='{"levelPaths":false}'`
+  gives the same level with the paths on the ground as surveyed.
 
 `addLabels.py` puts the labels in the level (an extension loaded with the mod): every situation's name floats over it
 in game, 250 m round the camera; `mapngTestLabels.toggle()` hides them.

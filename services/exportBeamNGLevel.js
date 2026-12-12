@@ -6,7 +6,7 @@ import { padTerrainToSquare } from './padToSquare.js';
 import { createZipStreamWriter, memorySink } from './zipStreamWriter.js';
 import { getTerrainHeightWorld } from './terrainLookup.js';
 import { viewDistanceMeters, fogDensityFor } from './viewDistance.js';
-import { planLevelTunnels, tunnelsCutBy, verdictWindows } from './levelTunnelPlan.js';
+import { planLevelTunnels, tunnelsCutBy, tunnelSystems, verdictWindows, PLAN_JOIN_M } from './levelTunnelPlan.js';
 import { chooseRoadNodeSpacing } from './beamngDecalRoads.js';
 import { exportDataInputs, prefetchLidarDecks, surveyForChunk, sampleMeanHeight } from './beamngLidarDecks.js';
 import { resolveRegionalBiome } from './beamngRegion.js';
@@ -15,6 +15,7 @@ import { buildLevelBackdrop } from './levelBackdrop.js';
 import { BEAMNG_EXPORT_SERVICE_LOG, sanitizeLevelId, computeBeamNGTerrainSize, computeSquareSize } from './beamngExportBase.js';
 import { squareChunkLayout, SQUARE_CORE_PX, SQUARE_MARGIN_PX } from './chunkLayout.js';
 import { exportSquareInChunks, cutMapWindow } from './squareChunks.js';
+import { isFootTunnelWay } from './beamngPedestrian.js';
 import { prepareCroppedTerrainData } from './cropTerrain.js';
 import { createChunkWork, levelFingerprint } from './chunkWork.js';
 import { opfsAvailable, opfsChunkBackend } from './chunkWorkOpfs.js';
@@ -183,13 +184,45 @@ async function levelTunnelVerdicts(plan, td, { N, mpp, options, levelName, onPro
   // (the plan's metres to the map's own grid, through lat / lng: a turned map's grid is not the plan's axes)
   const px = (p) => { const { u, v } = frameUV(b, c.lat + p.y / k.lat, c.lng + p.x / k.lng); return { x: u * N, y: v * N }; };
   // (only what the export lays: a footpath's tunnel or an underground railway is never solved)
-  const laid = plan.tunnels.filter((t) => t.drawn);
+  // (the short ones too, for the verdicts: plan.short)
+  const laid = [...plan.tunnels, ...(plan.short || [])].filter((t) => t.drawn);
   const onGrid = laid.map((t) => ({ pts: t.pts.map(px), length: t.length, ref: t }));
   const windows = squareChunkLayout(N).map((ch) => ({ x0: ch.x0, y0: ch.y0, x1: ch.x0 + ch.size, y1: ch.y0 + ch.size }));
-  const cut = tunnelsCutBy(onGrid, windows, 3 / mpp);
+  const cutAlone = tunnelsCutBy(onGrid, windows, 3 / mpp);
+  // (... and every tunnel that hangs together with one: a branch or a stub is solved with its main line, and a chunk
+  // that holds the branch whole but its main line cut decides it otherwise than the whole map. Chicago's station
+  // tracks, 2026-12-11: four ways the whole map builds were left by the chunk as "its tunnel was left on the
+  // ground", and one the whole map leaves was built there)
+  const groups = tunnelSystems(onGrid, PLAN_JOIN_M / mpp);
+  const cutGroups = new Set(cutAlone.map((t) => groups[onGrid.indexOf(t)]));
+  const cut = onGrid.filter((t, i) => cutGroups.has(groups[i]));
+  if (cut.length > cutAlone.length) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: long tunnels: ${cutAlone.length} cut by a chunk's grid; ${cut.length - cutAlone.length} more hang together with one of them (a branch, a stub past a junction) and are decided with it.`);
   if (!cut.length) { console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: long tunnels: none of the ${laid.length} planned that the export lays (of ${plan.tunnels.length}) is cut by a chunk's grid: each is decided by the chunk that sees it whole.`); return; }
-  const wins = verdictWindows(cut, { reachM: VERDICT_REACH_M / mpp, maxM: Math.min(VERDICT_MAX_PX, N), lo: 0, hi: N });
-  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: long tunnels: ${cut.length} of the ${laid.length} planned that the export lays (${plan.tunnels.length} with footpaths and underground railways) are cut by a chunk's grid; solved whole in ${wins.length} window(s) of the map (${wins.map((w) => `${w.size} px at (${w.x0}, ${w.y0}) for ${w.tunnels.length}`).join('; ')})${wins.none.length ? `; ${wins.none.length} too long for a window of ${Math.min(VERDICT_MAX_PX, N)} px (${wins.none.map((t) => `${Math.round(t.length)} m`).join(', ')}): each chunk decides for the part it sees` : ''}.`);
+  // A map that fits one window is solved whole, once: every tunnel the export lays gets the verdict the map built in
+  // one piece gives it, the uncut ones too (a chunk holds those whole, but not always the 300 m of approach road
+  // their ends are read from). Windows of a part of the map cut the tunnels that run on past them, as a chunk
+  // does: Chicago at 4096 px in three windows left four rail ways on the ground that the whole map builds.
+  // A bigger map: windows that each hold whole systems (a main line with its branches and stubs), where one fits.
+  let wins;
+  if (N <= VERDICT_MAX_PX) { wins = [{ x0: 0, y0: 0, size: N, tunnels: onGrid }]; wins.none = []; }
+  else {
+    const reach = VERDICT_REACH_M / mpp; const maxM = Math.min(VERDICT_MAX_PX, N);
+    const byGroup = new Map();
+    for (const t of cut) { const g = groups[onGrid.indexOf(t)]; if (!byGroup.has(g)) byGroup.set(g, []); byGroup.get(g).push(t); }
+    const items = []; let apart = 0;
+    for (const members of byGroup.values()) {
+      const whole = { pts: members.flatMap((t) => t.pts), length: members.reduce((n, t) => n + t.length, 0), members };
+      let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
+      for (const q of whole.pts) { if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y; }
+      // (a system too wide for one window: its tunnels each in a window of their own, as before)
+      if (members.length > 1 && Math.max(x1 - x0, y1 - y0) + 2 * reach > maxM) { apart++; for (const t of members) items.push({ pts: t.pts, length: t.length, members: [t] }); } else items.push(whole);
+    }
+    const made = verdictWindows(items, { reachM: reach, maxM, lo: 0, hi: N });
+    wins = made.map((w) => ({ ...w, tunnels: w.tunnels.flatMap((it) => it.members) }));
+    wins.none = (made.none || []).flatMap((it) => it.members);
+    if (made.none?.length || apart) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: long tunnels: ${apart} system(s) too wide for one window of ${maxM} px, their tunnels solved in windows of their own; ${made.none?.length || 0} tunnel(s) too long for any window, decided by each chunk.`);
+  }
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: long tunnels: ${cut.length} of the ${laid.length} planned that the export lays (${plan.tunnels.length} with footpaths and underground railways) are cut by a chunk's grid${N <= VERDICT_MAX_PX ? '; the map fits one window, so all are decided there' : ''}; solved whole in ${wins.length} window(s) of the map (${wins.map((w) => `${w.size} px at (${w.x0}, ${w.y0}) for ${w.tunnels.length}`).join('; ')})${wins.none.length ? `; ${wins.none.length} too long for a window of ${Math.min(VERDICT_MAX_PX, N)} px (${wins.none.map((t) => `${Math.round(t.length)} m`).join(', ')}): each chunk decides for the part it sees` : ''}.`);
   let made = 0; const lines = [];
   for (let i = 0; i < wins.length; i++) {
     options.signal?.throwIfAborted?.();
@@ -206,10 +239,10 @@ async function levelTunnelVerdicts(plan, td, { N, mpp, options, levelName, onPro
     const v = res?.tunnelVerdicts;
     if (!v) { console.warn(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: long tunnels: window ${i + 1} gave no verdicts (no roads laid there); its ${w.tunnels.length} tunnel(s) are decided by each chunk.`); continue; }
     const only = w.tunnels.map((t) => t.ref);
-    made += plan.setVerdicts({ built: v.built, left: v.left, only });
-    for (const t of only) lines.push(`${Math.round(t.length)} m (way ${t.ids.slice(0, 2).join(', ')}${t.ids.length > 2 ? ` and ${t.ids.length - 2} more` : ''}): ${t.verdict ? (t.verdict.built ? `built (${t.verdict.kind})${t.solved ? '' : ', no line from the solve'}` : `left on the ground (${t.verdict.reason})`) : t.mixed ? 'no verdict (the solve built part of it and left part)' : 'no verdict (not a drawn road there)'}`);
+    made += plan.setVerdicts({ built: v.built, left: v.left, only, everyWay: N <= VERDICT_MAX_PX });
+    for (const t of only) lines.push(`${Math.round(t.length)} m (way ${t.ids.slice(0, 2).join(', ')}${t.ids.length > 2 ? ` and ${t.ids.length - 2} more` : ''}): ${t.verdict ? (t.verdict.built ? `built (${t.verdict.kind})${t.solved ? '' : ', no line from the solve'}` : `left on the ground (${t.verdict.reason})`) : t.mixed ? `built in part by the solve: by way, ${t.ids.filter((id) => plan.wayVerdict(id)?.built).length} built, ${t.ids.filter((id) => plan.wayVerdict(id)?.built === false).length} left on the ground, ${t.ids.filter((id) => !plan.wayVerdict(id)).length} with no answer of their own (each chunk decides those)` : 'no verdict (not a drawn road there)'}`);
   }
-  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: long tunnels: ${made} of ${cut.length} cut tunnel(s) decided for the whole level in ${((performance.now() - t0) / 1000).toFixed(1)} s; every chunk follows: ${lines.join('; ')}.`);
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: long tunnels: ${made} of ${wins.reduce((n, w) => n + w.tunnels.length, 0)} tunnel(s) decided for the whole level in ${((performance.now() - t0) / 1000).toFixed(1)} s; every chunk follows: ${lines.join('; ')}.`);
 }
 
 async function exportSquareFromMap(terrainData, center, options, N) {
@@ -226,8 +259,11 @@ async function exportSquareFromMap(terrainData, center, options, N) {
   const mpp = computeSquareSize(td);
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square map ${N} x ${N} at ${mpp} m/px: ${n} chunk(s) of up to ${SQUARE_CORE_PX + 2 * SQUARE_MARGIN_PX} px, each cut from the map and exported one after another, then merged into one level with one terrain (squareChunks: false exports one grid).`);
   // (the card keeps this line in its list: why the level is made in pieces)
-  onProgress?.({ step: `Large map (${N} px): built in ${n} chunks one after another to keep memory low, then joined into one terrain`, pct: 0, phase: 'prepare', phaseFraction: 0, phaseWeights: CHUNKED_PHASE_WEIGHTS,
-    completed: { step: `Large map (${N} px): built in ${n} chunks one after another to keep memory low, then joined into one terrain`, durationMs: 0 } });
+  // (with helper processes, the desktop: several at a time where memory and cores allow, services/chunkWaves.js)
+  const whyLine = options.chunkPool && n > 1
+    ? `Large map (${N} px): built in ${n} chunks, several at a time where memory allows, then joined into one terrain`
+    : `Large map (${N} px): built in ${n} chunks one after another to keep memory low, then joined into one terrain`;
+  onProgress?.({ step: whyLine, pct: 0, phase: 'prepare', phaseFraction: 0, phaseWeights: CHUNKED_PHASE_WEIGHTS, completed: { step: whyLine, durationMs: 0 } });
   // the chunks kept on disk (services/chunkWork.js): the desktop runner's folder (options.chunkWork, a backend), or
   // the browser's private storage. Without one, every chunk is cut from the map as it is exported
   let work = null;
@@ -249,9 +285,10 @@ async function exportSquareFromMap(terrainData, center, options, N) {
         inLevel: (lat, lng) => { const { u, v } = frameUV(b, lat, lng); return u > 0 && u < 1 && v > 0 && v < 1; },
         edgeProbeM: 3 * mpp, minLength: LEVEL_TUNNEL_MIN_M,
         // (what the export lays as a road or a track: services/beamngTunnelGrading.js solveExportTunnels)
-        drawn: (f) => (f.type === 'railway' ? !!railKindOf(f.tags || {}) : shouldGenerateDecalRoads(f.tags?.highway, f.tags || {})),
+        // (... and a footpath's tunnel the export may build as an underpass, beamngPedestrian.js)
+        drawn: (f) => (f.type === 'railway' ? !!railKindOf(f.tags || {}) : shouldGenerateDecalRoads(f.tags?.highway, f.tags || {}) || isFootTunnelWay(f)),
       });
-      if (plan.tunnels.length) levelTunnels = plan;
+      if (plan.tunnels.length || plan.short.length) levelTunnels = plan;
       console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: long tunnels: ${plan.tunnels.length ? `${plan.tunnels.length} planned once for the whole level from the map (${plan.tunnels.slice(0, 8).map((t) => `${Math.round(t.length)} m, ${t.z0.toFixed(0)} to ${t.z1.toFixed(0)} m`).join('; ')}${plan.tunnels.length > 8 ? '; ...' : ''}): each chunk's end of a tunnel that its grid cuts takes its height from that line` : `none over ${LEVEL_TUNNEL_MIN_M} m lies whole inside the level: each chunk plans the tunnels it sees`}.`);
     } catch (e) { console.warn(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: long tunnels not planned for the whole level (${e?.message || e}); each chunk plans the tunnels it sees.`); }
   }
@@ -300,8 +337,11 @@ async function exportSquareFromMap(terrainData, center, options, N) {
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: road nodes every ${nodeBudget.spacing.toFixed(2)} m in every chunk: ${nodeBudget.lengthKm.toFixed(0)} km of roads in the whole level, ~${nodeBudget.estimatedNodes} DecalRoad nodes at 2 m${nodeBudget.spacing > 2 ? ', past what BeamNG draws at load' : ', within what BeamNG draws at load'}.`);
   const memory = options.zipSink ? null : memorySink();
   const writer = createZipStreamWriter(options.zipSink || memory);
+  let chunksFinished = 0;
   const { chunks, report, reportJson, structureChecks, ingameProbes } = await exportSquareInChunks({
     JSZip, td, center, levelName, work, releaseMap: options.releaseMap === true,
+    // (the desktop: several chunks at a time in helper processes, desktop/runner/chunkPool.mjs)
+    pool: options.chunkPool || null,
     sink: { put: (p, d) => writer.add(p, d), has: (p) => writer.has(p) },
     signal: options.signal || null,
     exportChunk: (ctd, cc, opts) => exportBeamNGLevel(ctd, cc, opts),
@@ -309,18 +349,21 @@ async function exportSquareFromMap(terrainData, center, options, N) {
     levelExtras,
     // (each chunk's own steps stay in the log; the card shows the chunk being made. No step cache: a chunk is not the
     // map the cache knows)
-    options: { ...options, includeBackdrop: false, ...(levelBiomeId ? { biomeId: levelBiomeId } : {}), levelName, levelTunnels, levelRoadNodeSpacingM: nodeBudget.spacing, ...(levelLidar ? { levelLidarFor: (off) => surveyForChunk(levelLidar, off) } : {}), zipSink: undefined, stepCache: null, onProgress: undefined, chunkWork: undefined, releaseMap: undefined },
+    options: { ...options, includeBackdrop: false, ...(levelBiomeId ? { biomeId: levelBiomeId } : {}), levelName, levelTunnels, levelRoadNodeSpacingM: nodeBudget.spacing, ...(levelLidar ? { levelLidarFor: Object.assign((off) => surveyForChunk(levelLidar, off), { survey: levelLidar }) } : {}), zipSink: undefined, stepCache: null, onProgress: undefined, chunkWork: undefined, chunkPool: undefined, releaseMap: undefined },
     // (the lines the window shows: translated there by services/statusLines.js, statusLines.chunkCutting /
     // chunkExporting / chunkDone / chunksPlanWater / chunksMerging)
     onProgress: (p) => {
       const prog = (step, f, extra = {}) => onProgress?.({ step, pct: Math.round(f * 90), phase: 'prepare', phaseFraction: f, phaseWeights: CHUNKED_PHASE_WEIGHTS, ...extra });
+      // (the bar follows how many chunks are finished: they are made in waves, not in the order of their numbers)
       if (p?.step === 'plan') prog('Planning the level’s water once for the whole map…', 0);
       // (the inputs cut and kept on disk before the first chunk: a short stretch at the front of the bar)
       else if (p?.step === 'save') prog(`Saving the map’s data to disk for chunk ${p.chunk} of ${p.of}…`, 0);
-      else if (p?.chunk && p.step === 'reused') prog(`Chunk ${p.chunk} of ${p.of}: taken from the last try…`, (p.chunk - 1) / p.of);
-      else if (p?.chunk && p.step === 'done') prog(`Chunk ${p.chunk} of ${p.of}: exporting…`, p.chunk / p.of, { completed: { step: p.reused ? `Chunk ${p.chunk} of ${p.of}: taken from the last try` : `Chunk ${p.chunk} of ${p.of} done`, durationMs: p.ms } });
+      // (several at a time in helper processes: the chunks being made now)
+      else if (p?.step === 'pool') { if (p.chunks.length) prog(p.chunks.length > 1 ? `Chunks ${p.chunks.join(', ')} of ${p.of}: exporting ${p.chunks.length} at a time…` : `Chunk ${p.chunks[0]} of ${p.of}: exporting…`, chunksFinished / p.of); }
+      else if (p?.chunk && p.step === 'reused') prog(`Chunk ${p.chunk} of ${p.of}: taken from the last try…`, chunksFinished / p.of);
+      else if (p?.chunk && p.step === 'done') { chunksFinished++; prog(`Chunk ${p.chunk} of ${p.of}: exporting…`, chunksFinished / p.of, { completed: { step: p.reused ? `Chunk ${p.chunk} of ${p.of}: taken from the last try` : `Chunk ${p.chunk} of ${p.of} done`, durationMs: p.ms } }); }
       else if (p?.chunk) {
-        prog(`Chunk ${p.chunk} of ${p.of}: ${p.step === 'generate' ? 'cutting from the map' : 'exporting'}…`, (p.chunk - 1 + (p.step === 'generate' ? 0 : 0.1)) / p.of);
+        prog(`Chunk ${p.chunk} of ${p.of}: ${p.step === 'generate' ? 'cutting from the map' : 'exporting'}…`, (chunksFinished + (p.step === 'generate' ? 0 : 0.1)) / p.of);
       } else onProgress?.({ step: 'Merging the chunks into one level…', pct: 92, phase: 'zip', phaseFraction: 0, phaseWeights: CHUNKED_PHASE_WEIGHTS });
     },
     log: (m) => console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: ${m}`),

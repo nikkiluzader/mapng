@@ -30,6 +30,8 @@ const FIELDS = [
   // (off unless switched on: since 0.3.1 a town street with no parking tags is built at its driving width)
   ['assumeParking', 'mapng_beamNGAssumeParking', (r) => r === 'true', String],
   ['followSurvey', 'mapng_beamNGFollowSurvey', (r) => r !== 'false', String],
+  // (off unless switched on: the ground levelled under footpaths and cycleways, services/pathGround.js)
+  ['levelPaths', 'mapng_beamNGLevelPaths', (r) => r === 'true', String],
   ['lidarDecks', 'mapng_beamNGLidarDecks', (r) => r !== 'false', String],
   // (the backdrop: chosen in Setup and remembered; its tiles download right after Generate, services/exportData.js)
   ['backdropSource', 'mapng_beamNGBackdropSource', (r) => r || (get('mapng_beamNGIncludeBackdrop') === 'true' ? 'global30m' : 'off'), String],

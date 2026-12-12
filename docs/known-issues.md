@@ -272,6 +272,14 @@ back on a fresh session, the saved log tail is `scratch/coverage/crash_log_tail.
   `core_modmanager.deactivateMod('<name>')`, then `activateMod('<name>')`; check `readFile` returns the file, then
   `freeroam_freeroam.startFreeroam('/levels/<name>/main.level.json')` (after `returnToMainMenu()` the menu stays drawn
   over the level until `guihooks.trigger('ChangeState', {state = 'play'})`).
+- **Also (2026-12-11): the game's UI dead after a load.** The camera or the UI was touched (`setFreeCamera`,
+  `ui_visibility`, a screenshot) while `core_gamestate.loading()` was still true: the load finished but the UI (CEF)
+  stayed blank from then on, level after level, and the next loads hung at the loading screen. **Rule:** nothing but
+  polling `core_gamestate.loading()` until it is false. **Getting by until the user restarts the game** (only they
+  can): `core_modmanager.initDB()`, `freeroam_freeroam.startFreeroam('/levels/<name>/main.level.json')`, poll; where
+  loading stays true, call `core_gamestate.loadingScreenActive()` (once so the old level unloads, again when
+  `worldReadyState == -1`); once a Lua reload and a second `startFreeroam` were needed. For shots, hide the broken
+  UI's layer with `document.documentElement.style.display = 'none'` through `ui_eval`.
 
 
 ## Paving in spikes, wedges and gaps round paths that enclose a lawn
@@ -413,3 +421,86 @@ The verdict passed only built / left and the heights of the cut ends. Now the le
 tunnel's own ways (`solvedZForWays`), which comes before a finished neighbour's heights. Check:
 `scratch/chunkab/tunbox.py <zip> x0 x1 y0 y1` lists the tunnel models in a box; the chunked level's now match the
 one-grid export's. Shots: `scratch/chunkab/drive2/a.jpg`, `b.jpg`, `o.jpg` (before: `scratch/chunkab/drive/`).
+
+## A wall across the road or track inside a tunnel, where a building is mapped over it
+
+**Seen:** driving a low tunnel under city blocks, a plain wall stands across the tube (Chicago, the tracks under the
+blocks along Carroll Avenue, 2026-12-11; the same in a one-grid export). A ray along the tube stops at it;
+`scratch/chunkab/rayhit.py` names the model: a building tile (`bld_*.dae`), not the tunnel.
+
+**Cause:** a building's walls start 0.6 m under the lowest ground of its outline. Where the survey shows the tunnel's
+own level there (an open trench beside the block, the ground under a lid), that foot lies under the tube's floor, and
+the wall mapped across the tunnel's line stands in the tube.
+
+**Fix:** `tubeOpenings` (services/buildingDetails.js): a stretch of wall that lies in a built tube, between its floor
+and its roof, starts on the tube's roof. The tubes come from `tunnelTubes` (services/beamngTunnels.js). The export log
+counts them ("Buildings over tunnels: ..."). Test scene: "building over the rail tunnel mouth" in the structures level.
+
+## Tunnels side by side stand in each other (a headwall or a tube wall across the neighbour's track)
+
+**Seen:** two or three single-track tunnels a few metres apart, each mapped as its own way with its own length
+(Chicago, the three tracks south of Union Station, 2026-12-11): each was solved alone, so a shorter one's headwall
+and wingwalls stood across the longer one's track and the tubes cut through each other.
+
+**Cause:** nothing looked at a tunnel's neighbours.
+
+**Fix (services/beamngTunnelGrading.js, `tubesCollide` / the "Tunnels side by side" block):** a tunnel whose tube would
+cut into a longer one's, along it and within the widening's reach, is built as part of that tube: the longer tunnel
+widened for it portal to portal, the shorter one's track on along whatever it is drawn on (also a switch part-way
+along another way) and out through the same cutting. Three things go with it, each seen wrong on the way:
+- the ways such a track runs on inside the tube are on the tube's floor however much ground lies over them
+  (`takenIn`, read by `tubeAt` in beamngDecalRoads.js);
+- the roads' terrain composition does not dig the hill down to them (their span is recorded like a gallery's
+  inside), otherwise a slot of hillside opens into the tube 40 m from its mouth;
+- tunnels that are only near each other, not in each other, pull their headwall and wingwalls in
+  (`fitBesideRoads` with the neighbouring tunnels).
+Test scene: "side-by-side rail tunnel 1..3" in the structures level; shots scratch/coverage/side/ru.jpg.
+
+## A paved slab or sidewalk inside a tunnel's mouth
+
+**Seen:** a piece of sidewalk standing in the tube just inside a portal (Chicago, 2026-12-11), where the survey shows
+the trench floor and a footway is mapped at street level over it.
+
+**Fix:** the paved sidewalks' "no paving here" mask (the sea's) also takes the terrain squares opened for tunnel mouths
+and every square whose ground lies inside a tube between its floor and its roof (`markGroundInTubes`).
+
+## A side tunnel that leaves a tunnel through its wall
+
+**Seen:** a tunnel-tagged road branching off inside another tunnel and leaving sideways (the structures level's
+"forked tunnel service drive"): left on the ground with "a ramp leaves the tube in a bore of its own", its bay in the
+main tube ending at a wall.
+
+**Fix (`sideTunnelStart`, services/beamngTunnels.js):** the main tube is widened beside the side road (a bay) up to the
+station where that road with its own tube has room beside the main wall; the bay ends there in a wall across, and the
+side tube starts just inside it, through an opening in that wall as wide as its mouth. The side tunnel is then solved
+as a tunnel of its own with no portal at that end, at the main road's height. A first try that only opened the main
+wall where the side road passed it left the stretch between wall and side tube open to the sky under the terrain.
+Not built: a side road leaving at more than about 65 degrees from the tube's line (logged, left on the ground).
+
+
+## A paved footway stops some metres short of its underpass
+
+**Seen:** in the structures test level (2026-12-12) the asphalt footway to the footpath underpass ended about 14 m
+before the mouth, bare ground between the slab and the underpass's apron.
+
+**Cause:** the paving keeps clear of each tunnel's footprint, the tube and its approach cuttings
+(`tunnelFootprints`, services/beamngDecalRoads.js). A path's underpass has the path itself as its approach.
+
+**Fix:** for a path's underpass (`t.foot`) the footprint is the tube alone; the path's own paving runs to the mouth.
+Check: the slab's vertices along the path in `sidewalks_*.dae` reach the mouth (gap only over the tube).
+
+## A chunk's log calls a tunnel part "a mismatch with the level" though the level is right
+
+**Seen:** Chicago 4096 in chunks: "this chunk's part cannot be built ... a mismatch with the level" for ways the
+whole map builds.
+
+**Causes, each now told apart in the log (services/beamngTunnelGrading.js):** the part's answer was read at its
+middle vertex, not its middle by length (`partWhere`); the part lies past the end of the whole map's tunnel line or
+beside its open cutting (`pastLevelLine`, `solvedPlaceForWays` in levelTunnelPlan.js): on the ground as in the whole
+map; the part lies wholly in the chunk's margin (`chunkOwns`): nothing of it is kept from that chunk, its owner
+builds it. A line that still says "mismatch" is a real one.
+
+## FS:fileSize of a test zip over 2 GB reads 1.8e19
+
+The game's `FS:fileSize` overflows on files over 2 GB (a 3.4 GB level zip reads 1.8446744072801e+19). The copy is
+fine; compare sizes with `ls -l` on the mods folder for such a zip.

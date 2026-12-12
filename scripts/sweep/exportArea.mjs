@@ -193,6 +193,9 @@ const { blob, structureChecks, steps: stepTimes } = await exportBeamNGLevel(terr
   // scripts/build-building-texture-pack.py writes one quality)
   ...(process.env.PACK ? { buildingTexturePack: { ...JSON.parse(fs.readFileSync(path.join(process.env.PACK, 'manifest.json'), 'utf8')),
     getFile: async (name) => { const p = path.join(process.env.PACK, name); return fs.existsSync(p) ? new Uint8Array(fs.readFileSync(p)) : null; } } } : {}),
+  // (the area's own export options: a synthetic test level whose scene needs an option that is off by default,
+  // scripts/coverage/testLevels.mjs)
+  ...(meta.exportOptions || {}),
   // extra export options as JSON, e.g. EXPORT_OPTS='{"shapeTerrain":false}'
   // (or EXPORT_OPTS=@file.json: the options in a file)
   ...(process.env.EXPORT_OPTS ? JSON.parse(process.env.EXPORT_OPTS.startsWith('@') ? fs.readFileSync(process.env.EXPORT_OPTS.slice(1), 'utf8') : process.env.EXPORT_OPTS) : {}),

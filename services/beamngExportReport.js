@@ -721,6 +721,7 @@ function buildDetailedReportSections(d) {
     lines.push(`- Shop fronts: ${st.shopFronts}, offices: ${st.offices}, courtyards (inner rings): ${st.withHoles}`);
     const dt = st.details || {};
     lines.push(`- Details: parapets ${dt.parapets || 0}, shop awnings / fascias ${dt.shopfronts || 0}, verandas ${dt.veranda || 0}, door hoods ${dt.hood || 0}, front steps ${dt.steps || 0}, chimneys ${dt.chimneys || 0}, roof plant pieces ${dt.roofPlant || 0}, church towers ${dt.towers || 0}, domes ${dt.domes || 0}, silos / tanks ${dt.silos || 0}, passage openings ${dt.passages || 0}, castles / forts ${dt.forts || 0} (merlons ${dt.merlons || 0}, sentry boxes ${dt.sentryBoxes || 0}, corner towers ${dt.cornerTowers || 0}, gates ${dt.gates || 0})`);
+    if (dt.overTunnels) lines.push(`- Walls standing in a tunnel's tube (a building mapped over the tunnel): ${dt.overTunnels} stretch(es) start on the tube's roof`);
     lines.push(`- Roofs on houses that are not one rectangle (an L, a T, a U: a main roof and a cross gable over each wing, where the footprint is a few rectangles along its own walls): ${dt.multiRoofs || 0} house(s), ${dt.crossGables || 0} wing roof(s); any other shape up to 1,200 m2, courtyards too, a hipped roof from its straight skeleton: ${dt.skeletonRoofs || 0}`);
     {
       const tp = br.texturePack; const ps = st.packSets || {};
@@ -958,6 +959,7 @@ export function buildBeamNGExportReport({
     ...(sanitizeTreeModelsOff(options?.treeModelsOff).length ? [`- Tree models left out (Fine-tuning): ${sanitizeTreeModelsOff(options.treeModelsOff).join(', ')}`] : []),
     `- Include rocks: ${formatBool(options?.includeRocks)}`,
     `- Street parking assumed where none is mapped: ${formatBool(options?.assumeParking === true)}`,
+    `- Ground levelled under footpaths and cycleways: ${options?.levelPaths === true ? (options?.shapeTerrain === false || options?.shapeExtras === false ? 'asked for, not done (terrain shaping for sidewalks, lakes and car parks is off)' : 'Yes') : 'No'}`,
     `- Map data bundled for bug reports (in export_report.json): ${formatBool(options?.bundleOsm !== false)}`,
     `- Roads follow the lidar survey's slope: ${originalTerrainData?.coarseElevation ? 'no (coarse elevation here: class grades)' : options?.roadsFollowSurvey !== false ? 'every road but motorways and trunk roads, 35% at most' : 'tertiary roads and smaller, 35% at most; main roads keep their class grade (switched off)'}`,
     `- View distance: ${viewDistanceChoice(options?.viewDistance) === 'auto' ? 'auto (the map\'s width, 4 km at least, 16 km at most)' : `${viewDistanceChoice(options?.viewDistance)} m`} (LevelInfo visibleDistance)`,

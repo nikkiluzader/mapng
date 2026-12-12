@@ -900,6 +900,41 @@ export function passageOpenings(a, b, passages) {
   return merged;
 }
 
+/**
+ * Where wall a-b stands in a tunnel's tube (services/beamngTunnels.js tunnelTubes): [[t0, t1, top]...] fractions of
+ * the wall and the tube's outer top there, for a wall whose foot (zFoot) is under that top and whose head (zHead) is
+ * over the tube's floor. The wall is asked every `step` metres. A building mapped over a tunnel (an office block over
+ * a station's tracks) had its walls down to the track bed: a wall across the tube every block.
+ */
+export function tubeOpenings(a, b, tubes, zFoot, zHead, step = 0.5) {
+  const e = v2(a, b); const L = len2(e);
+  if (L < 0.05 || !tubes?.length) return [];
+  const x0 = Math.min(a[0], b[0]); const x1 = Math.max(a[0], b[0]); const y0 = Math.min(a[1], b[1]); const y1 = Math.max(a[1], b[1]);
+  const near = tubes.filter((t) => t.box[0] <= x1 && t.box[2] >= x0 && t.box[1] <= y1 && t.box[3] >= y0);
+  if (!near.length) return [];
+  const topAt = (x, y) => {
+    let top = -Infinity;
+    for (const { pts } of near) for (let i = 0; i + 1 < pts.length; i++) {
+      const p = pts[i]; const q = pts[i + 1]; const ux = q[0] - p[0]; const uy = q[1] - p[1]; const L2 = ux * ux + uy * uy;
+      const f = L2 > 0 ? Math.max(0, Math.min(1, ((x - p[0]) * ux + (y - p[1]) * uy) / L2)) : 0;
+      const d = Math.hypot(p[0] + ux * f - x, p[1] + uy * f - y);
+      const half = p[2] + (q[2] - p[2]) * f + 0.25;
+      if (d > half) continue;
+      const t = p[3] + (q[3] - p[3]) * f; const fl = p[4] + (q[4] - p[4]) * f;
+      if (zFoot < t && zHead > fl && t > top) top = t;
+    }
+    return top;
+  };
+  const n = Math.max(1, Math.ceil(L / step)); const out = [];
+  let cur = null;
+  for (let k = 0; k <= n; k++) {
+    const f = k / n; const top = topAt(a[0] + e[0] * f, a[1] + e[1] * f);
+    if (top > -Infinity) { if (cur) { cur[1] = f; cur[2] = Math.max(cur[2], top); } else { cur = [f, f, top]; out.push(cur); } } else cur = null;
+  }
+  // (half a step each way: the samples stand inside, the tube's edge between two of them)
+  return out.map(([t0, t1, top]) => [Math.max(0, t0 - 0.5 / n), Math.min(1, t1 + 0.5 / n), top]).filter((o) => o[1] > o[0]);
+}
+
 /** The passage's inside: its two side walls and ceiling along the road from one opening to the next. */
 export function passageInside(m, p, q, half, zFloor, zTop, mat, tint) {
   const e = v2(p, q); const L = len2(e);

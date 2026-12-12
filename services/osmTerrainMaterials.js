@@ -457,7 +457,10 @@ const ROAD_STYLE = {
   // (a flight of steps: concrete under it, as wide as the flight (stepFlights.js), no grass growing up through the
   // treads; it fell to the ground's grass: sidewalk test level, 2026-11-24)
   steps:          { mat: 7, halfWidthM: 1.0 },
-  cycleway:       { mat: 7, halfWidthM: 1.2 },
+  // (asphaltPath: the ground under it is asphalt unless its surface=* says otherwise, as its decal is drawn
+  // (beamngPedestrian.js): concrete under an asphalt cycle path showed grey along its edges and from a distance, where
+  // the decal fades out: thecoachtoma, 2026-12-05. As wide as the decal, 2.5 m)
+  cycleway:       { mat: 7, halfWidthM: 1.25, asphaltPath: true },
   path:           { mat: 6, halfWidthM: 1.0 },
 };
 
@@ -1017,7 +1020,7 @@ function paintRoadFootprints(layerMap, terrainData, worldSize) {
     if (getEffectiveRoadLayer(feature.tags) !== 0) continue;
     squares.push({ mat: roadGroundMat(feature.tags, ROAD_STYLE.pedestrian.mat), ring: feature.geometry.map((pt) => toPx(pt.lat, pt.lng)) });
   }
-  let movedRoads = 0;
+  let movedRoads = 0; let asphaltPaths = 0;
   for (let fi = 0; fi < placedFeatures.length; fi++) {
     const feature = placedFeatures[fi];
     if (feature.type !== 'road' || !feature.geometry?.length) continue;
@@ -1053,8 +1056,10 @@ function paintRoadFootprints(layerMap, terrainData, worldSize) {
       if (sidewalkM <= CURB_ONLY_M) sidewalkM = 0;
     }
     if (feature !== osmFeatures[fi]) movedRoads++;
-    roads.push({ style: { ...style, mat: roadGroundMat(tags, style.mat) }, halfWidthM, sidewalkM, pts: feature.geometry.map((pt) => toPx(pt.lat, pt.lng)) });
+    if (style.asphaltPath) { const w = Number.parseFloat(tags.width); if (Number.isFinite(w) && w >= 1 && w <= 8) halfWidthM = w / 2; if (roadGroundMat(tags, 5) === 5) asphaltPaths++; }
+    roads.push({ style: { ...style, mat: roadGroundMat(tags, style.asphaltPath ? 5 : style.mat) }, halfWidthM, sidewalkM, pts: feature.geometry.map((pt) => toPx(pt.lat, pt.lng)) });
   }
+  console.log(`[Terrain Materials] Cycle paths: ${asphaltPaths} with asphalt painted under them at their width (untagged, or surface=asphalt / paved); the rest in their own surface=*.`);
   console.log(`[Terrain Materials] Road ground: ${movedRoads} road(s) painted where the export builds them (placement tags: moved off the mapped line, transitions joined to their neighbours); the rest on their mapped line.`);
   const paint = (road, halfM, mat, onlyOver = null) => {
     const halfPx = Math.max(1, halfM / metersPerPixel);

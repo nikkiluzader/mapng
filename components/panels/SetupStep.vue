@@ -113,6 +113,7 @@
             </select>
           </SettingRow>
           <SettingRow check v-model="setup.assumeParking.value" :label="t('exportPanel.ui.assumeParking')" :more="t('exportPanel.ui.assumeParkingHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')" />
+          <SettingRow check v-model="setup.levelPaths.value" data-testid="level-paths" :label="t('exportPanel.ui.levelPaths')" :more="t('exportPanel.ui.levelPathsHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')" />
           <SettingRow check v-model="setup.followSurvey.value" data-testid="follow-survey" :label="t('exportPanel.ui.followSurvey')" :more="t('exportPanel.ui.followSurveyHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')" />
           <SettingRow check v-model="setup.lidarDecks.value" :label="t('exportPanel.lidarDecks')" :more="t('exportPanel.ui.lidarDecksHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')" />
         </template>

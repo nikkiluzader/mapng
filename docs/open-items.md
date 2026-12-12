@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-12-11 (dev ahead of main; **0.3.10 is Latest**, published 2026-12-04 01:42 UTC)
+Last reviewed: 2026-12-12 (dev ahead of main; **0.3.10 is Latest**, published 2026-12-04 01:42 UTC)
 
 The short "now" board: current work, what waits on someone, and checks owed on shipped work. The other tracking
 files: `refs/output/backlog.md` holds everything wanted later, by area; `refs/output/releases.md` what shipped;
@@ -34,6 +34,17 @@ is where each item's full text, numbers and file names now live.
    last 10 messages), one item at a time.
 
 ## Branch state
+
+- **2026-12-12, on dev, not tagged:** the tunnel, underpass, paths, centre-line and chunk follow-ups of 2026-12-11/12
+  (refs/output/releases.md 0.3.11; draft page public/updates/0.3.11/, noindex). Tests 1800 pass, build clean.
+  **Before the v0.3.11-dev.1 tag (the user asked for it 2026-12-11, once the work is done):** the sweep matrix
+  (stopped at 22 of 147 cells, all ok, when C: ran low: scratch/sweep/matrix_dev1.log), the Chicago 4096 run with the
+  paths option after its fix, the side-by-side chunk check at 8192 (helpers are off unless MAPNG_CHUNKS_AT_ONCE is
+  set until then). Held back by RAM and C: space that night (see the chunk section's "Owed").
+- **C: space 2026-12-12:** fell to 8 GB free while the game loaded the 16384 test level (37 GB committed, the page
+  file grew) beside the nightly planet job. The game's cache of old test levels (temp/levels, 37 GB, of which about
+  30 GB are ab_* chunk test levels no longer installed) is worth deleting; the user's to do or allow.
+- Mods folder: my ab_app16kb.zip (3.4 GB) is still there, in use by the game; remove it once the game is closed.
 
 - **main = dev** at 01ba2a9 (2026-12-04): **v0.3.10 published** as Latest (refs/output/releases.md). Since dev.10:
   the website's Generate out of memory said plainly (reports MR-APA89Q, MR-ZSGHPD), version, update page, sitemap.
@@ -198,21 +209,65 @@ is where each item's full text, numbers and file names now live.
     the station tracks lie on the ground. Carroll Avenue's tunnel across the seam now matches the one-grid export
     (docs/known-issues.md). Sweep matrix on ca47ffcb and again with the tunnel change: 147 of 147 cells, no metric
     changed (scratch/sweep/matrix_ca47ffcb.json, matrix_tunnelfork.json).
-  - **Tunnel defects seen there, the same in the one-grid export (not chunk ones):**
-    - Carroll Avenue: a wall across the track inside the rail tube at x = -34.5 and at x = 47.4 (y 942), where the
-      rail box lies inside the road tunnel's box (`scratch/chunkab/wallat.py`; shots drive2 carl_9, carl_13).
-    - Chicago Subdivision tunnel by (-754, 536..648): tilted slabs across the track at the north portal, a collision
-      wall across the tube at y 557-561, slivers of ground through the tube wall (shots drive/trench_*).
-    - a roofed building by (-48, 345): its white columns carry a wall texture in stretched bands.
-    - North Garvey Court: one chunk's part "not under ground in the elevation data", left on the ground there
-      against the level's verdict (logged as a mismatch).
-  - **Forked-tunnel test scene, in game 2026-12-11:** the main tunnel is open portal to portal both ways, the other
-    carriageway a branch in the tube (scratch/coverage/fork). The service drive is still left on the ground ("a ramp
-    leaves the tube in a bore of its own"); its bay in the tube ends at a wall. Open: build such a side tunnel as a
-    bore of its own. The official test-level set has not been re-uploaded (ask first).
-  - **Owed:** parallel waves on the desktop; a full 16384 run for the memory peak; a 16384 level loaded in game.
+  - **Tunnel defects seen there 2026-12-11, fixed 2026-12-11/12** (all the same in the one-grid export):
+    - Carroll Avenue's wall across the track: building walls over a low tunnel start on the tube's roof; barrier
+      pieces reaching across a drawn track are dropped; nothing stands in a tunnel's mouth (6 m in front of a portal).
+    - Chicago Subdivision tunnel: the three single-track tunnels side by side are one wide tube (shots
+      scratch/chunkab/subc, scratch/coverage/side/ru.jpg).
+    - open roofs on posts: plain concrete posts.
+    - North Garvey Court and East Lower North Water Street: a chunk's part takes the whole map's answer where the
+      part's middle by length lies; a part past the whole tunnel's end, or beside its open cutting (the crossover
+      606126168 / 769465853 in the trench at Randolph Street), stays on the ground as in the whole map, logged, no
+      mismatch line. Last run: see "Chicago 4096, final build" below.
+  - **Forked-tunnel test scene:** the service drive is built as a bore of its own from a bay in the main tube
+    (structures test level, scratch/coverage/side/se.jpg).
+  - **Whole-map limits still logged at Chicago** (design limits, not chunk differences): North Lower Michigan
+    Avenue's side tunnels "could not be bored on its own" (x2), 1527646519 "could not be bored", East Lower North
+    Water Street's 191 m loop "leaves it too squarely for a bay": left on the ground by the whole map and the chunks
+    alike. Open: a side tunnel leaving at a right angle.
+  - **Footpath underpasses:** the path's own paving runs to the mouth (the tunnel's footprint for the paving is the
+    tube alone for a path: an asphalt footway stopped 14 m short, 2026-12-12); in game
+    public/updates/0.3.11/images/underpass.jpg. Seen beside it, not changed: a paved footway far from any road lies
+    flush with the ground and steps up 0.2 m where it comes within reach of a road (pavedSidewalks.js heightAt: no
+    road near means the ground's height, a road near means the walk's height + walkH); in backlog area 2.
+  - **Chicago 4096, final build 2026-12-12** (scratch/chunk1ter/chi4k_appz.log, 386 s): no "mismatch with the
+    level" line left. In game (shots scratch/chunkab/final2): Carroll Avenue's tube clear end to end both ways (rays
+    along the track reach x = 147, were stopped at x = 54), the Subdivision tunnel's north mouth clear (rays out to
+    y = 677, were stopped at 648), a Pedway underpass (283 m) with its entrance box and a clean lit corridor, the
+    elevated line across the y = 0 seam unbroken.
+  - **Level the ground under paths, in chunks** (2026-12-12, Chicago 4096 with the option on): steps across the two
+    seams under path-touched ground are no bigger than 400 m inside the chunks (median 1-2 cm, p95 0.15-0.47 m with
+    the option, 0.20-0.56 m without). Found there and fixed: ground 1.5 m or more off the path's height is left
+    alone (a wall's foot had come up 1.5 m and the paving's grading finished a 4 m shelf); diagram
+    scratch/pathground/wall_before_after.png. Owed: the same Chicago run again with the fix (held back by RAM,
+    see below).
+  - **8192 one chunk at a time, 2026-12-12:** 15 min 07 s, peak 6.5 GB, zip 1264 MB (scratch/chunk1ter/chi8k_seq.log).
+  - **Owed, held back on 2026-12-12 by RAM** (the nightly planet job's osmium extract held 38.7 GB of WSL's 47 GB
+    from 01:27; C: fell to 35 GB free from the page file and WSL's swap):
+    - chunks side by side on the desktop (POOL=1 at 8192 against the run above: same level, helpers' RSS), then the
+      desktop app end to end and packaged;
+    - a 16384 level loaded in game: tried with scratch/chunk1ter/ab_app16kb.zip (3.4 GB, 11,334 model files); the
+      game had 22.7 GB committed and had not finished loading after 40 minutes with the RAM taken; no figures yet.
+      Run it with the machine otherwise idle.
   Step 0 done (Chicago 4096 A/B: per-chunk fixed cost ~5 s; the overview must be coarse). Done means a 16384 export on the
   desktop within a few GB, sweep matrix clean, seams clean in game, terrain paintable in the World Editor.
+
+## Discord, last 100 messages checked 2026-12-12
+
+- **Done on dev:** multipolygon squares paved, window=no, cycle paths on asphalt, centre lines as mapped (overtaking
+  and change tags), footpath underpasses, the option to level the ground under paths (all thecoachtoma, 2026-12-05 to
+  12-09; refs/output/releases.md 0.3.11).
+- **"MapNG" band across the big map** (glitter_shitter, 0.3.10, a shaped level; picture
+  scratch/reports/discord1212/glitter_bigmap_band.png): not reproduced. A shaped single export and a shaped level in
+  pieces both show the ground picture in the big map here. The flag model's texture has that word on it; a guess,
+  unproven: the ground models' picture failed to load on their machine and the game drew another texture over the
+  ground. Needs their export report or the level.
+- **Ground cover / world texture breaks on larger sizes** (thecoachtoma 2026-12-10; a smaller export is fine): the
+  user asked for a report; none yet. Likely the chunked path (maps over 2048); to look at with the report.
+- **Car parks of asphalt or concrete as mesh** (thecoachtoma 2026-12-10): against the decision of 2026-12-03 (car
+  parks are terrain paint). The user's to decide.
+- **16k export stuck at 75 %** (phenombird): the chunked export is the answer (0.3.11); to confirm with a test build.
+- fidwix's "bug?": OSM data and a car mod by others' answers; koenqr: nothing to do.
 
 ## Discord, last 100 messages checked 2026-12-08
 

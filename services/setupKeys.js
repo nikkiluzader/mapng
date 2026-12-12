@@ -13,7 +13,7 @@ export const SETUP_STORAGE_KEYS = [
   'mapng_beamNGBasicPreset', 'mapng_beamNGContentOff', 'mapng_beamNGContentDefaultsOff', 'mapng_beamNGExcludeTags', 'mapng_beamNGRoadType', 'mapng_beamNGIncludeBuildings',
   'mapng_beamNGIncludeTrees', 'mapng_beamNGIncludeRocks', 'mapng_beamNGIncludeBridges', 'mapng_beamNGIncludeTunnels', 'mapng_beamNGIncludeWater', 'mapng_beamNGForestDensity',
   // roads and the map's lines
-  'mapng_beamNGRoadSurface', 'mapng_beamNGDecalSidewalks', 'mapng_beamNGCurbHeight', 'mapng_beamNGAssumeParking', 'mapng_beamNGFollowSurvey', 'mapng_beamNGLidarDecks',
+  'mapng_beamNGRoadSurface', 'mapng_beamNGDecalSidewalks', 'mapng_beamNGCurbHeight', 'mapng_beamNGAssumeParking', 'mapng_beamNGFollowSurvey', 'mapng_beamNGLevelPaths', 'mapng_beamNGLidarDecks',
   'mapng_measureRoadWidths', 'mapng_osmLinesAsDrawn', 'mapng_pavedAreasRounded',
   // surroundings and limits
   'mapng_beamNGBackdropSource', 'mapng_beamNGBackdropImagery', 'mapng_beamNGSafeCaps', 'mapng_beamNGBundleOsm', 'mapng_beamNGGroundModels',

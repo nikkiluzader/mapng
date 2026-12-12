@@ -5,6 +5,7 @@ import { generateDecalRoads, usedPavingMaterials } from '../services/beamngDecal
 import { pavingOf, pavingStrips, PAVING_MATERIALS } from '../services/beamngRoadStyles.js';
 import { pedestrianSurfaceLayers } from '../services/beamngPedestrian.js';
 import { fetchOSMData } from '../services/osm.js';
+import { isPlaza, buildPlazaMeshes } from '../services/plazas.js';
 
 test('OSM surfaces map to their paving', () => {
   assert.equal(pavingOf('sett'), 'sett');
@@ -79,7 +80,8 @@ test('a multipolygon plaza does not turn its outline ways into streets', async (
     elements: [
       { type: 'node', id: 1, lat: 0, lon: 0 }, { type: 'node', id: 2, lat: 0, lon: 0.001 },
       { type: 'node', id: 3, lat: 0.001, lon: 0.001 },
-      { type: 'way', id: 10, nodes: [1, 2, 3, 1], tags: { leisure: 'swimming_pool', name: 'Pool' } },
+      // (as Overpass answers 'out geom': the way's own geometry; without it the way was never read and this test passed empty)
+      { type: 'way', id: 10, nodes: [1, 2, 3, 4, 1], geometry: [{ lat: 0, lon: 0 }, { lat: 0, lon: 0.001 }, { lat: 0.001, lon: 0.001 }, { lat: 0.001, lon: 0 }, { lat: 0, lon: 0 }], tags: { leisure: 'swimming_pool', name: 'Pool' } },
       { type: 'relation', id: 20, members: [{ type: 'way', ref: 10, role: 'outer' }], tags: { type: 'multipolygon', highway: 'pedestrian' } },
     ],
   });
@@ -87,8 +89,29 @@ test('a multipolygon plaza does not turn its outline ways into streets', async (
   globalThis.fetch = async (url) => (String(url).includes('interpreter') ? new Response(data, { status: 200 }) : new Response('offline', { status: 503 }));
   try {
     const features = await fetchOSMData({ south: -0.001, west: -0.001, north: 0.002, east: 0.002 });
-    assert.ok(!features.some((f) => f.type === 'road'), 'no road from the pool outline');
+    assert.ok(!features.some((f) => f.type === 'road' && f.tags.area !== 'yes'), 'no road line from the pool outline');
+    // (the multipolygon itself: the square, read as a closed way with area=yes is)
+    const square = features.filter((f) => f.tags.highway === 'pedestrian');
+    assert.equal(square.length, 1);
+    assert.equal(square[0].tags.area, 'yes');
+    assert.ok(isPlaza(square[0]), 'a multipolygon square is a square');
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test('a square with holes (a multipolygon) is paved round them', () => {
+  const drape = { drapeAt: () => 0, grid: 4 };
+  const ring = [[0, 0], [40, 0], [40, 40], [0, 40], [0, 0]];
+  const hole = [[15, 15], [25, 15], [25, 25], [15, 25], [15, 15]];
+  const area = (meshes) => {
+    let a = 0;
+    for (const m of meshes) { const v = m.geometry.attributes.position.array; for (let i = 0; i + 8 < v.length; i += 9) a += Math.abs((v[i + 3] - v[i]) * (v[i + 7] - v[i + 1]) - (v[i + 6] - v[i]) * (v[i + 4] - v[i + 1])) / 2; }
+    return a;
+  };
+  const whole = buildPlazaMeshes([{ ring, surface: 'pavers' }], { drape });
+  const holed = buildPlazaMeshes([{ ring, holes: [hole], surface: 'pavers' }], { drape });
+  assert.equal(holed.count, 1);
+  assert.ok(Math.abs(area(whole.meshes) - 1600) < 2, `whole ${area(whole.meshes)}`);
+  assert.ok(Math.abs(area(holed.meshes) - 1500) < 2, `holed ${area(holed.meshes)}`);
 });

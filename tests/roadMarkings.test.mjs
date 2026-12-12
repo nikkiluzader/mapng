@@ -123,11 +123,50 @@ test('left-hand traffic: mapped lane widths and lane changes read in their own d
   // from the right edge: 5 m backward lane, then the centre line; then forward lanes, the kerb-side one (3 m) outermost
   // on the left, the 4 m lane by the centre
   const total = 12; const centre = -e + 2 * e * (5 / total); const sep = -e + 2 * e * (9 / total);
-  assert.ok(Math.abs(at('line_center')[0] - centre) < 1e-3, `centre ${at('line_center')} want ${centre}`);
+  // (the centre: a solid and a dashed line either side of it, since the forward lane next to it is tagged 'no')
+  const cl = at('line_center'); assert.equal(cl.length, 2);
+  assert.ok(Math.abs((cl[0] + cl[1]) / 2 - centre) < 1e-3, `centre ${cl} want ${centre}`);
   const seps = at('line_sep_'); assert.ok(seps.every((o) => Math.abs(o - sep) < 0.1), `divider ${seps} want ${sep}`);
   // the forward divider: the left lane (kerb side, 'yes') may move right across it, the right lane ('no') may not.
   // Driven with the node order on the left half: the kerb lane is the frame's plus side
   const c = lcc(tags, mlc('primary', tags, true));
   assert.deepEqual(c(2), { fromPlus: true, fromMinus: false });
   assert.equal(c(1), null, 'the centre line');
+});
+
+test('overtaking one way only, or forbidden on a road of four lanes: a mixed or a double centre line', () => {
+  const centre = (tags, opts) => buildLineMarkingLayers('primary', tags, 4, opts).filter((l) => l.name.startsWith('line_center'));
+  // forward only (traffic keeps right: the forward lanes on the minus side): dashed on their side, solid on the other
+  const fwd = centre({ overtaking: 'forward' }, { style: 'white' });
+  assert.deepEqual(fwd.map((l) => l.material).sort(), ['m_line_white', 'm_line_white_discontinue']);
+  const dash = fwd.find((l) => l.material === 'm_line_white_discontinue'); const solid = fwd.find((l) => l.material === 'm_line_white');
+  assert.ok(dash.offset < solid.offset, 'the dashed line on the forward lanes\' side');
+  // the same by the per-direction keys, and mirrored for the other direction and for left-hand traffic
+  const back = centre({ 'overtaking:forward': 'no', 'overtaking:backward': 'yes' }, { style: 'white' });
+  assert.ok(back.find((l) => l.material === 'm_line_white_discontinue').offset > back.find((l) => l.material === 'm_line_white').offset);
+  const lh = centre({ overtaking: 'forward' }, { style: 'white', leftHand: true });
+  assert.ok(lh.find((l) => l.material === 'm_line_white_discontinue').offset > lh.find((l) => l.material === 'm_line_white').offset);
+  // yellow where the centre line is yellow
+  assert.deepEqual(centre({ overtaking: 'backward' }, { style: 'americas' }).map((l) => l.material).sort(), ['m_line_yellow', 'm_line_yellow_discontinue']);
+  // forbidden: one solid line on a road of one lane each way, a double one where each way has two
+  assert.equal(centre({ overtaking: 'no' }, { style: 'white' }).length, 1);
+  const four = centre({ overtaking: 'no', lanes: '4' }, { style: 'white' });
+  assert.equal(four.length, 2); assert.ok(four.every((l) => l.material === 'm_line_white'));
+  assert.equal(centre({ overtaking: 'both' }, { style: 'white' })[0].material, 'm_line_white_discontinue');
+});
+
+test('lane-change tags of the lane next to the centre set the centre line where overtaking is not mapped', () => {
+  const centre = (tags, opts = { style: 'white' }) => buildLineMarkingLayers('primary', tags, 4, opts).filter((l) => l.name.startsWith('line_center'));
+  // change=no on a road of one lane each way: no lane may be left, a solid line
+  assert.deepEqual(centre({ change: 'no' }).map((l) => l.material), ['m_line_white']);
+  // forbidden for the forward lanes only: mixed, the dashed line on the backward lanes' side
+  const mixed = centre({ 'change:lanes:forward': 'not_left|yes', lanes: '3', 'lanes:forward': '2', 'lanes:backward': '1' });
+  assert.equal(mixed.length, 2);
+  assert.ok(mixed.find((l) => l.material === 'm_line_white_discontinue').offset > mixed.find((l) => l.material === 'm_line_white').offset);
+  // a "yes" says nothing of the centre; the region's habit stays
+  assert.deepEqual(centre({ change: 'yes' }).map((l) => l.material), ['m_line_white_discontinue']);
+  // overtaking comes first
+  assert.deepEqual(centre({ change: 'no', overtaking: 'yes' }).map((l) => l.material), ['m_line_white_discontinue']);
+  // left-hand traffic: the lane next to the centre is the last of its list
+  assert.deepEqual(centre({ 'change:lanes:forward': 'yes|not_right', 'change:lanes:backward': 'yes|no', lanes: '4' }, { style: 'white', leftHand: true }).map((l) => l.material), ['m_line_white', 'm_line_white']);
 });

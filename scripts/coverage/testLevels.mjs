@@ -399,6 +399,20 @@ function roads(regionKey) {
     label('change:lanes no|not_right|yes: each divider crossed from its right-hand lane only (solid + dashed pairs)', -450, -1000, [55, 0]);
     way(run(0, -1000, 400, -1000, 20), { highway: 'secondary', lanes: '4', 'lanes:forward': '2', 'lanes:backward': '2', 'change:lanes:forward': 'yes|no', 'change:lanes:backward': 'no|no', name: 'Lane change M2' });
     label('change:lanes:forward yes|no (solid + dashed), :backward no|no (solid)', 200, -1000, [55, 0]);
+    // P: the line between the two directions (thecoachtoma, Discord 2026-12-01 and 2026-12-12: "solid / double solid /
+    // dashed and their mixes on the lines"). overtaking=forward: a solid and a dashed line, the dashed on the forward
+    // (eastbound) lanes' side; overtaking=no on four lanes: a double solid line; change=no on two lanes: no lane may be
+    // left, one solid line; overtaking:forward=no + :backward=yes: the mixed pair the other way round. In the Americas
+    // the lines are yellow, and the forbidden ones a double yellow as before.
+    way(run(-280, -770, 20, -770, 20), { highway: 'secondary', lanes: '2', overtaking: 'forward', name: 'Centre line P1' });
+    label('overtaking=forward: solid + dashed centre line, dashed on the eastbound side', -130, -770, [45, 0]);
+    way(run(80, -770, 380, -770, 20), { highway: 'secondary', lanes: '4', 'lanes:forward': '2', 'lanes:backward': '2', overtaking: 'no', name: 'Centre line P2' });
+    label('overtaking=no, four lanes: a double solid centre line', 230, -770, [45, 0]);
+    way(run(-280, -840, 20, -840, 20), { highway: 'secondary', lanes: '2', change: 'no', name: 'Centre line P3' });
+    label('change=no, two lanes: a solid centre line', -130, -840, [45, 0]);
+    way(run(80, -840, 380, -840, 20), { highway: 'secondary', lanes: '2', 'overtaking:forward': 'no', 'overtaking:backward': 'yes', name: 'Centre line P4' });
+    label('overtaking:forward=no, :backward=yes: solid + dashed, dashed on the westbound side', 230, -840, [45, 0]);
+    for (const [x, y] of [[-130, -770], [230, -770], [-130, -840], [230, -840]]) drive(`driver: centre line at ${x},${y}`, x - 60, y - 1.6, 0);
     // O: a two-way road of 2 lanes forward (eastbound here) and 1 back, change:lanes:forward yes|no. Where traffic keeps
     // right the two forward lanes are the south pair and the centre line a third in from the north edge; where it keeps
     // left (the asia region's level) they are the north pair and the centre line a third in from the south edge. It
@@ -438,12 +452,15 @@ function roads(regionKey) {
 // ── structures: bridges over a gorge and a wide valley, overpasses on the flat, tunnels through a ridge ──
 function structures(regionKey) {
   const SIZE = 2048; const b = makeBuilder(regionKey, SIZE); const { way, run, label, drive, along } = b;
-  const GORGE_X = -450; const VALLEY_X = 150; const RIDGE_X = 700;
+  const GORGE_X = -450; const VALLEY_X = 150; const RIDGE_X = 700; const BANK_X = -820;
   const heightAt = (x, y) => {
     let h = 60;
     const dg = Math.abs(x - GORGE_X); if (dg < 90) h -= 45 * Math.max(0, 1 - (dg / 90) ** 4);        // a steep 45 m gorge
     const dv = Math.abs(x - VALLEY_X); if (dv < 260) h -= 20 * Math.max(0, 1 - (dv / 260) ** 2);      // a wide 20 m valley
     const dr = Math.abs(x - RIDGE_X); if (dr < 220) h += 110 * Math.cos((Math.PI * dr) / 440) ** 2;    // a 110 m ridge
+    // a road embankment on the flat (x = BANK_X, y = 100 .. 400): 6 m high, 12 m across its top, sides 1 in 1.5,
+    // ramps of 80 m at both ends; footpath underpasses go through it
+    { const dx = Math.abs(x - BANK_X); const along = Math.max(0, Math.min(1, (y - 100) / 80, (400 - y) / 80)); if (dx < 15 && along > 0) h += 6 * along * Math.min(1, (15 - dx) / 9); }
     return h;
   };
   way(run(GORGE_X, 1000, GORGE_X, -1000, 25), { waterway: 'stream', name: 'Gorge stream' });
@@ -503,6 +520,28 @@ function structures(regionKey) {
     way(run(X, -600, X, -500, 20), { highway: 'tertiary', name: 'Motorway bridge road' });
     label('bridge over a motorway', X, -650, [70, 60]);
   }
+  // footpath and cycleway underpasses through a road embankment (Discord 2026-12-05, "pedestrian bridges and tunnels
+  // don't generate"): a footway and a cycleway mapped tunnel=yes under the road on the embankment, each a small
+  // concrete box at the path's own level, the path drawn through on its floor; and a footway mapped as a tunnel on
+  // flat ground with nothing over it, which is left out as before
+  {
+    way(run(BANK_X, 60, BANK_X, 440, 20), { highway: 'tertiary', name: 'Embankment road' });
+    for (const [y, tags, what] of [[270, { highway: 'footway', surface: 'asphalt' }, 'footway underpass'], [225, { highway: 'cycleway' }, 'cycleway underpass']]) {
+      way(run(BANK_X - 70, y, BANK_X - 14, y, 14), tags);
+      way(run(BANK_X - 14, y, BANK_X + 14, y, 7), { ...tags, tunnel: 'yes', layer: '-1', name: what });
+      way(run(BANK_X + 14, y, BANK_X + 70, y, 14), tags);
+      label(`${what} through the embankment`, BANK_X, y, [60, 60]);
+      label(`${what}: west mouth`, BANK_X - 12, y, [14, 20]); label(`${what}: east mouth`, BANK_X + 12, y, [14, 200]);
+      // (walker's views: into each mouth from 12 m out, and from the middle both ways)
+      drive(`walker east: ${what} entrance`, BANK_X - 26, y, 0); drive(`walker west: ${what} entrance`, BANK_X + 26, y, Math.PI);
+      drive(`walker east: ${what} middle`, BANK_X, y, 0, 'up'); drive(`walker west: ${what} middle`, BANK_X, y, Math.PI, 'up');
+    }
+    label('road on the embankment over the underpasses', BANK_X, 250, [45, 150]);
+    way(run(BANK_X - 70, 480, BANK_X - 14, 480, 14), { highway: 'footway' });
+    way(run(BANK_X - 14, 480, BANK_X + 14, 480, 7), { highway: 'footway', tunnel: 'yes', layer: '-1', name: 'footway tunnel on flat ground' });
+    way(run(BANK_X + 14, 480, BANK_X + 70, 480, 14), { highway: 'footway' });
+    label('footway mapped as a tunnel with no ground over it (left out)', BANK_X, 480, [35, 60]);
+  }
   // tunnels through the ridge (x = RIDGE_X): short, long (diagonal), curved, graded, rail, twin
   {
     const tun = (pts, tags, what, inside) => {
@@ -535,6 +574,19 @@ function structures(regionKey) {
       const i0 = p.findIndex(([x]) => Math.abs(x - (RIDGE_X + (dir === 'east' ? -150 : 150))) < 11);
       const i1 = p.findIndex(([x]) => Math.abs(x - (RIDGE_X + (dir === 'east' ? 150 : -150))) < 11);
       tun(p, { highway: 'motorway', oneway: 'yes', lanes: '2' }, `twin tunnel ${dir}bound`, [i0, i1]);
+    }
+    // a building mapped over the rail tunnel's west mouth, its wings down beside the cutting: its foot lies under the
+    // tube's floor, and its wall across the tunnel's line stood in the tube as a wall across the track (Chicago's
+    // blocks over the Carroll Avenue tracks, 2026-12-11). The wall opens over the tube and starts on its roof.
+    way([[RIDGE_X - 160, -316], [RIDGE_X - 115, -316], [RIDGE_X - 115, -284], [RIDGE_X - 160, -284], [RIDGE_X - 160, -290], [RIDGE_X - 127, -290], [RIDGE_X - 127, -310], [RIDGE_X - 160, -310], [RIDGE_X - 160, -316]],
+      { building: 'commercial', 'building:levels': '6', name: 'building over the rail tunnel mouth' });
+    label('building over the rail tunnel mouth (its wall opens over the tube)', RIDGE_X - 121, -300, [70, 0]);
+    // three single-track rail tunnels side by side, 5.5 m apart, their covered stretches of different lengths
+    // (Chicago's tracks south of Union Station, 2026-12-11: each solved alone, they stood in each other, a headwall
+    // across a neighbour's track). Tubes that would cut into each other are one tube.
+    for (const [k, [y, x0, x1]] of [[-930, -150, 150], [-935.5, -110, 110], [-941, -70, 70]].entries()) {
+      const p = line(y, RIDGE_X - 320, RIDGE_X + 320);
+      tun(p, { railway: 'rail' }, `side-by-side rail tunnel ${k + 1}`, [p.findIndex(([x]) => x >= RIDGE_X + x0), p.findIndex(([x]) => x >= RIDGE_X + x1)]);
     }
     // a tunnel whose two carriageways part and meet again inside it, a service tunnel joining at the east fork
     // (Chicago's North Garvey Court under Wacker Drive, 2026-12-07: the longest path through the joined ways ran
@@ -581,6 +633,7 @@ function structures(regionKey) {
 function terrain(regionKey) {
   const SIZE = 2048; const b = makeBuilder(regionKey, SIZE); const { way, run, label } = b;
   const MTN = { x: 350, y: 350, r: 330, h: 350 };
+  const PATHS = { x0: -900, x1: -600, y0: 480, y1: 880 };
   const heightAt = (x, y) => {
     let h = 30;
     h += MTN.h * Math.exp(-((x - MTN.x) ** 2 + (y - MTN.y) ** 2) / (2 * MTN.r * MTN.r));
@@ -596,6 +649,10 @@ function terrain(regionKey) {
     h += Math.max(0, Math.min(1, (-350 - y) / 150)) * Math.max(0, Math.min(1, (dv - 140) / 100)) * 18 * Math.sin(x / 70) * Math.cos(y / 90);
     if (dv < 120) h -= 15 * (1 - (dv / 120) ** 2);
     if (dv < 240) h -= 0.005 * (x + 1000) * (1 - (dv / 240) ** 2);
+    // a rough field for the paths (north-west, on the hillside's level top): tilted 15 % to the east, with the
+    // bumps a fine survey leaves (15 to 25 cm, a few metres long), faded out over 40 m round it
+    const inField = Math.max(0, Math.min(1, (Math.min(x - (PATHS.x0 - 40), (PATHS.x1 + 40) - x, y - (PATHS.y0 - 40), (PATHS.y1 + 40) - y)) / 40));
+    if (inField > 0) h += inField * (-0.15 * (x - PATHS.x0) + 0.2 * Math.sin(x / 1.7) * Math.cos(y / 2.3) + 0.1 * Math.sin((x + y) / 0.9));
     return h;
   };
   // the pass: switchbacks up the mountain's south face to the saddle between the two peaks
@@ -634,8 +691,32 @@ function terrain(regionKey) {
   // a valley road along a river
   way(run(-1000, -880, 1000, -880, 25), { waterway: 'river', name: 'Valley river' });
   way(run(-950, -840, 950, -840, 20), { highway: 'secondary', name: 'Valley road' }); label('valley road beside the river', 0, -850, [80, 0]);
+  // paths on rough ground: the level is exported with "Level the ground under paths" on (meta.exportOptions), so
+  // the terrain under each is smooth along it and level across it; the field beside them keeps its bumps
+  // (services/pathGround.js; asked for on the Discord 2026-12-05). A footway along the contour (the cross slope
+  // under it), a cycleway straight down the slope, a path diagonally, a street across all of them (its ground
+  // is the road's own: the paths meet it at its height), and a dirt trail.
+  {
+    const { x0, x1, y0, y1 } = PATHS; const mx = (x0 + x1) / 2; const my = (y0 + y1) / 2;
+    const street = run(x0 - 20, my, x1 + 20, my, 20, [[mx - 60, my], [mx + 60, my], [mx, my]]);
+    way(street, { highway: 'residential', name: 'Street across the paths' });
+    const foot = run(mx - 60, y0, mx - 60, y1, 20, [[mx - 60, my]]);
+    way(foot, { highway: 'footway', surface: 'asphalt', name: 'Footway along the contour' });
+    const cycle = run(x0 + 20, y0 + 60, x1 - 20, y0 + 60, 20, [[mx - 60, y0 + 60], [mx + 60, y0 + 60]]);
+    way(cycle, { highway: 'cycleway', name: 'Cycleway down the slope' });
+    const diag = run(mx + 60, y0, mx + 60, y1, 20, [[mx + 60, my], [mx + 60, y0 + 60]]);
+    way(diag, { highway: 'path', surface: 'compacted', name: 'Path along the contour' });
+    way(run(x0 + 20, y1 - 60, x1 - 20, y1 - 200, 20), { highway: 'footway', name: 'Trail across the slope' });
+    label('paths on rough ground: levelled under each path', mx, my + 80, [120, 0]);
+    label('footway along the contour: level across, the field tilted beside it', mx - 60, y0 + 140, [25, 0]);
+    label('cycleway down the slope: smooth along, no bumps', mx - 20, y0 + 60, [25, 90]);
+    label('path meets the street at the street\'s height', mx + 60, my, [25, 0]);
+    label('trail across the slope', mx, y1 - 130, [30, 30]);
+    for (const f of [0.15, 0.45, 0.8]) { const [x, y, h] = b.along(foot, f); b.drive(`walker along the footway ${Math.round(f * 100)} %`, x, y, h); }
+    for (const f of [0.2, 0.6]) { const [x, y, h] = b.along(cycle, f); b.drive(`rider down the cycleway ${Math.round(f * 100)} %`, x, y, h); }
+  }
   const landCover = (x, y) => (heightAt(x, y) > 250 ? 60 : heightAt(x, y) > 150 ? 20 : y < -350 ? 40 : 10);
-  return { b, size: SIZE, heightAt, landCover };
+  return { b, size: SIZE, heightAt, landCover, meta: { exportOptions: { levelPaths: true } } };
 }
 
 import { sidewalks } from './sidewalkScene.mjs';
@@ -644,8 +725,8 @@ export const SUITES = { roads, structures, terrain, sidewalks: (region) => sidew
 if (import.meta.url === `file://${process.argv[1]}`) {
   const which = process.argv[2] || 'all'; const region = process.argv[3] || 'na_east';
   for (const s of which === 'all' ? Object.keys(SUITES) : [which]) {
-    const { b, size, heightAt, landCover } = SUITES[s](region);
-    await writeLevelArea({ name: `test_${s}_${region}`, size, b, heightAt, landCover, meta: { suite: s } });
+    const { b, size, heightAt, landCover, meta } = SUITES[s](region);
+    await writeLevelArea({ name: `test_${s}_${region}`, size, b, heightAt, landCover, meta: { suite: s, ...(meta || {}) } });
   }
   process.exit(0);
 }

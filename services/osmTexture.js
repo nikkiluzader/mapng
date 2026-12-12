@@ -1901,6 +1901,13 @@ const renderFeaturesToCanvas = (
       } else if (["footway", "path", "track"].includes(highway)) {
         ctx.strokeStyle = COLORS.track;
         ctx.lineWidth = 1.5 * SCALE_FACTOR;
+      } else if (highway === "cycleway" && (!f.tags?.surface || /^(asphalt|paved|chipseal)$/.test(String(f.tags.surface).trim().toLowerCase()))) {
+        // (a cycle path: the road's asphalt at the width its surface is drawn (beamngPedestrian.js FOOTPATH_WIDTH_M,
+        // or its width=*). It was a light grey line 1.5 m wide under a 2.5 m asphalt decal, grey along both edges and
+        // from a distance where the decal fades: thecoachtoma, 2026-12-05)
+        const w = Number.parseFloat(f.tags?.width);
+        ctx.strokeStyle = COLORS.road;
+        ctx.lineWidth = (Number.isFinite(w) && w >= 1 && w <= 8 ? w : 2.5) * SCALE_FACTOR;
       } else {
         ctx.strokeStyle = COLORS.path;
         ctx.lineWidth = 1.5 * SCALE_FACTOR;

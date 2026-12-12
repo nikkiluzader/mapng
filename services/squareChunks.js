@@ -11,6 +11,7 @@ import { makeAoBlob, makeNormalBlob, makeRoughnessBlob } from './osmTerrainMater
 import { planLevelWater } from './levelWater.js';
 import { waterOutlineKey } from './beamngWater.js';
 import { bedWindow, bedsFromWindow } from './chunkWork.js';
+import { saveGuestPlans } from './chunkGuest.js';
 
 const TEXTURE_KINDS = ['osm', 'game', 'hybrid'];
 
@@ -143,6 +144,42 @@ export function createChunkCutter(td, { log = () => {} } = {}) {
   return { cut, done, release, size: W };
 }
 
+/**
+ * A chunk's part of the level's standing water, for its export (levelWater): (chunkTerrainData) -> { levelOf, beds,
+ * report, minHeight } | null. waterMeta: the level's plan as kept ({ levels, report }, services/levelWater.js);
+ * tdMin: the map's lowest height; plan(): the plan itself while the level's process still holds it (a chunk cut
+ * from the map, not read back from the store).
+ */
+export function chunkWaterFor({ waterMeta, tdMin, plan = () => null }) {
+  const levels = waterMeta?.levels ? new Map(waterMeta.levels) : null;
+  const levelOf = levels ? (f) => { const k = waterOutlineKey(f); return k == null ? undefined : levels.has(k) ? levels.get(k) : null; } : null;
+  return (ctd) => {
+    if (!levelOf || !ctd.levelWindow) return null;
+    const water = plan();
+    // (river surfaces stay each chunk's own: the one-grid export plans them after the roads have cut the ground at
+    // their bridges, and the never-rising rule carries those dips downstream; planned on Generate's ground they came
+    // out 1.6 m over one grid's down Chicago's South Branch, where a chunk's own were within ~0.2 m. riversIn is kept
+    // for a plan made after the roads)
+    return { levelOf, beds: ctd.levelBed !== undefined ? bedsFromWindow(ctd.levelBed) : water ? water.bedsIn(ctd.levelWindow) : bedsFromWindow(null), report: waterMeta.report, minHeight: tdMin };
+  };
+}
+
+/** A chunk's terrain data read back from the chunk store (its input, cut from the map before the first chunk). td: the map, its big arrays not needed. */
+export async function restoreChunkInput(work, td, c) {
+  const rec = await work.getInput(c.key);
+  if (!rec) throw new Error(`its input is missing from the chunk store`);
+  const out = {
+    ...td, width: c.size, height: c.size, heightMap: rec.heightMap, minHeight: rec.minHeight, maxHeight: rec.maxHeight,
+    bounds: rec.bounds, levelWindow: rec.levelWindow, levelBed: rec.levelBed ?? null,
+    landCover: rec.landCover && rec.landCoverGrid ? { ...rec.landCover, grid: rec.landCoverGrid } : rec.landCover,
+    exportCropSize: null, exportCropStart: null, paintedPaintLayerBlob: null,
+    satelliteTextureUrl: rec.satellite ? URL.createObjectURL(rec.satellite) : null, satelliteBlob: null,
+    paintedTextureBlob: rec.painted || null,
+  };
+  for (const kind of TEXTURE_KINDS) { out[`${kind}TextureCanvas`] = null; out[`${kind}TextureBlob`] = rec[`tex_${kind}`] || null; out[`${kind}TextureUrl`] = null; }
+  return out;
+}
+
 // ── the export of a square map in chunks, with one real terrain ───────────────────────────────────────────────
 
 // (the level terrain's range round the finished map's: the export lowers ground under roads and water and raises it
@@ -162,7 +199,7 @@ export function levelTerrainRange(min, max, margin = LEVEL_TERRAIN_MARGIN_M) {
  * terrain.ter, heightmap and base texture are written once for the whole map. Maps up to the core size are one chunk.
  * Returns exportChunked's result.
  */
-export async function exportSquareInChunks({ JSZip, td, center, levelName, exportChunk, options = {}, levelInfo = null, levelExtras = null, onProgress = () => {}, log = () => {}, signal = null, sink = null, core = SQUARE_CORE_PX, margin, work = null, releaseMap = false }) {
+export async function exportSquareInChunks({ JSZip, td, center, levelName, exportChunk, options = {}, levelInfo = null, levelExtras = null, onProgress = () => {}, log = () => {}, signal = null, sink = null, core = SQUARE_CORE_PX, margin, work = null, releaseMap = false, pool = null }) {
   const W = Number(td.width);
   if (td.height !== td.width || (W & (W - 1)) !== 0) throw new Error(`a map exported in chunks with one terrain must be a square power of two (${td.width} x ${td.height})`);
   const mpp = computeSquareSize(td);
@@ -226,15 +263,7 @@ export async function exportSquareInChunks({ JSZip, td, center, levelName, expor
       if (work) await work.putMeta('water', waterMeta);
     } else log(`level water: the plan kept from the run that stopped (${waterMeta.none ? 'none' : `${waterMeta.levels.length} lake level(s)`})`);
   }
-  const levels = waterMeta?.levels ? new Map(waterMeta.levels) : null;
-  const levelOf = levels ? (f) => { const k = waterOutlineKey(f); return k == null ? undefined : levels.has(k) ? levels.get(k) : null; } : null;
-  const waterFor = (ctd) => (levelOf && ctd.levelWindow
-    // (river surfaces stay each chunk's own: the one-grid export plans them after the roads have cut the ground at
-    // their bridges, and the never-rising rule carries those dips downstream; planned on Generate's ground they came
-    // out 1.6 m over one grid's down Chicago's South Branch, where a chunk's own were within ~0.2 m. riversIn is kept
-    // for a plan made after the roads)
-    ? { levelOf, beds: ctd.levelBed !== undefined ? bedsFromWindow(ctd.levelBed) : water ? water.bedsIn(ctd.levelWindow) : bedsFromWindow(null), report: waterMeta.report, minHeight: tdMin }
-    : null);
+  const waterFor = chunkWaterFor({ waterMeta, tdMin, plan: () => water });
 
   // every chunk still to export cut from the map and kept on disk first; then the map's big arrays can go
   if (work && toCut.length) {
@@ -286,27 +315,23 @@ export async function exportSquareInChunks({ JSZip, td, center, levelName, expor
       log(`the map's heights, land cover and textures let go (${(freed / 2 ** 30).toFixed(2)} GB): every chunk reads its own part from disk`);
     }
   }
-  /** A chunk's terrain data read back from the store. */
-  async function restore(c) {
-    const rec = await work.getInput(c.key);
-    if (!rec) throw new Error(`its input is missing from the chunk store`);
-    const out = {
-      ...td, width: c.size, height: c.size, heightMap: rec.heightMap, minHeight: rec.minHeight, maxHeight: rec.maxHeight,
-      bounds: rec.bounds, levelWindow: rec.levelWindow, levelBed: rec.levelBed ?? null,
-      landCover: rec.landCover && rec.landCoverGrid ? { ...rec.landCover, grid: rec.landCoverGrid } : rec.landCover,
-      exportCropSize: null, exportCropStart: null, paintedPaintLayerBlob: null,
-      satelliteTextureUrl: rec.satellite ? URL.createObjectURL(rec.satellite) : null, satelliteBlob: null,
-      paintedTextureBlob: rec.painted || null,
-    };
-    for (const kind of TEXTURE_KINDS) { out[`${kind}TextureCanvas`] = null; out[`${kind}TextureBlob`] = rec[`tex_${kind}`] || null; out[`${kind}TextureUrl`] = null; }
-    return out;
-  }
+  const restore = (c) => restoreChunkInput(work, td, c);
+
+  // Several chunks at a time (the desktop: pool, helper processes that open the chunk store as guests,
+  // services/chunkGuest.js): what they need of the level kept in the store first
+  let helpers = null;
+  if (pool && work && layout.length > 1) {
+    try {
+      const kept = await saveGuestPlans(work, { td, options, layout, W, mpp, center, levelName, waterMeta, tdMin, log });
+      if (kept.ok) helpers = pool; else log(`helper processes: not used (${kept.why}); the chunks are made one at a time`);
+    } catch (e) { if (e?.name === 'ChunkStoreTakenError') throw e; log(`helper processes: not used (their plans could not be kept: ${e?.message || e}); the chunks are made one at a time`); }
+  } else if (pool) log(`helper processes: not used (${layout.length > 1 ? 'no chunk store on disk' : 'one chunk'})`);
 
   // (exportChunked lets a finished chunk's heights go once no later chunk can reach them: two margins)
   const overlap = 2 * (margin ?? SQUARE_MARGIN_PX);
   return exportChunked({
     JSZip, W, H: W, center, mpp, levelName, options, levelInfo, onProgress, log, signal, sink, layout, terrain, overlap,
-    work, finishedKeys,
+    work, finishedKeys, pool: helpers,
     // (the level's own terrain for its report: the whole map's, not the first chunk's)
     reportTerrain: { bounds: td.bounds, minHeight: Number(td.minHeight), maxHeight: Number(td.maxHeight), mpp },
     // (a chunk's input goes once its finished result is kept)

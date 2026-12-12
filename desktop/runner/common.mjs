@@ -38,7 +38,7 @@ if (process.env.MAPNG_ALLOC_PROFILE) {
 }
 
 /** This process's memory and busy cores to the app, each second. */
-export function startMemoryReports() {
+export function startMemoryReports({ extra = null } = {}) {
   if (!process.send) return;
   const heapLimit = v8.getHeapStatistics().heap_size_limit;
   let cpuBefore = process.cpuUsage(); let at = Date.now();
@@ -49,7 +49,10 @@ export function startMemoryReports() {
     const cores = ((cpuNow.user - cpuBefore.user) + (cpuNow.system - cpuBefore.system)) / 1000 / Math.max(1, now - at);
     cpuBefore = cpuNow; at = now;
     // (external and arrayBuffers: what the job holds outside the JS heap, typed arrays above all)
-    send({ type: 'memory', rss, heapUsed, external, arrayBuffers, heapLimit, cores });
+    // (extra(): what this job's helper processes hold and use, counted in: chunkPool.mjs)
+    const x = extra ? extra() : null;
+    if (x) send({ type: 'memory', rss: rss + x.rss, heapUsed: heapUsed + x.heapUsed, external: external + x.external, arrayBuffers: arrayBuffers + x.arrayBuffers, heapLimit, cores: cores + x.cores, helpers: x.helpers });
+    else send({ type: 'memory', rss, heapUsed, external, arrayBuffers, heapLimit, cores });
   }, 1000).unref();
 }
 

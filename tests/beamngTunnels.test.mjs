@@ -876,3 +876,74 @@ test('a chunk leaves a tunnel on the ground where its finished neighbour has the
   assert.equal(neighbourLeftTunnelOpen(null, new Map()), false);
   assert.equal(neighbourLeftTunnelOpen({ held: 3, shift: 9 }, new Map()), false);
 });
+
+test('a wall standing in a tunnel\'s tube opens over it; a wall over a deep tunnel does not', async () => {
+  const { tubeOpenings } = await import('../services/buildingDetails.js');
+  // a tube along x at y = 0: half 4 m, floor 10, outer top 16
+  const tubes = [{ box: [-54, -4, 54, 4], pts: [[-50, 0, 4, 16, 10], [50, 0, 4, 16, 10]] }];
+  // a wall across it from y = -20 to 20, its foot at 9.4 and its head at 40
+  const o = tubeOpenings([0, -20], [0, 20], tubes, 9.4, 40);
+  assert.equal(o.length, 1);
+  assert.ok(Math.abs(o[0][0] - 0.39) < 0.03 && Math.abs(o[0][1] - 0.61) < 0.03, `the stretch in the tube: ${o[0]}`);
+  assert.equal(o[0][2], 16);
+  // a wall along the tube, inside it: open all the way
+  assert.deepEqual(tubeOpenings([-10, 2], [10, 2], tubes, 9.4, 40).map((q) => [q[0], q[1]]), [[0, 1]]);
+  // the same wall on a hill 30 m over the tunnel, and one that ends under the tube's floor
+  assert.equal(tubeOpenings([0, -20], [0, 20], tubes, 46, 70).length, 0);
+  assert.equal(tubeOpenings([0, -20], [0, 20], tubes, 2, 9).length, 0);
+  // beside the tube
+  assert.equal(tubeOpenings([0, 10], [0, 30], tubes, 9.4, 40).length, 0);
+});
+
+test('ground inside a tube is marked for no paving; ground over its roof is not', async () => {
+  const { markGroundInTubes } = await import('../services/beamngTunnels.js');
+  // a 64 m grid of 1 m squares; a tube along x at y = 0: half 4 m, floor 10, outer top 16
+  const W = 64; const tubes = [{ box: [-24, -4, 24, 4], pts: [[-20, 0, 4, 16, 10], [20, 0, 4, 16, 10]] }];
+  // the ground a trench floor (10 m) west of x = 0, a hill over the tube (30 m) east of it
+  const mask = new Uint8Array(W * W);
+  const n = markGroundInTubes(mask, W, W, W, tubes, (x) => (x < 0 ? 10 : 30));
+  const at = (x, y) => mask[Math.floor(W / 2 - y) * W + Math.floor(x + W / 2)];
+  assert.ok(n > 100, `squares marked: ${n}`);
+  assert.equal(at(-10, 0), 1, 'on the trench floor in the tube');
+  assert.equal(at(10, 0), 0, 'the hill over the tube');
+  assert.equal(at(-10, 8), 0, 'beside the tube');
+  assert.equal(at(-28, 0), 0, 'before the tube');
+  // squares already set stay, and are not counted twice
+  assert.equal(markGroundInTubes(mask, W, W, W, tubes, () => 10) + n, mask.reduce((a, v) => a + v, 0));
+});
+
+test('tubes side by side that would cut into each other are found; far ones and crossing ones are not', async () => {
+  const { tubesCollide, tunnelTubes } = await import('../services/beamngTunnels.js');
+  const tube = (y, x0, x1, W = 3) => { const line = []; for (let x = x0; x <= x1; x += 5) line.push({ x, y, z: 10, s: x - x0 }); return { line, iS: 0, iN: line.length - 1, W, crown: 6, portals: [true, true] }; };
+  const a = tube(0, -100, 100); const b = tube(5.5, -60, 60); const far = tube(60, -60, 60); const past = tube(5.5, 60, 160);
+  assert.equal(tubesCollide(a, b), true, '5.5 m apart, inside the longer one\'s length');
+  assert.equal(tubesCollide(a, far), false, '60 m apart');
+  assert.equal(tubesCollide(a, past), false, 'runs on past the longer one\'s end');
+  assert.equal(tubesCollide(a, a), false);
+  const t = tunnelTubes([a])[0];
+  assert.equal(t.pts.length, a.line.length);
+  assert.ok(t.pts[0][2] > 3 && t.pts[0][3] > 16 && t.pts[0][4] === 10, `half, top, floor: ${t.pts[0]}`);
+});
+
+
+test('a footpath\'s underpass: a small low box on the path\'s own level, built only under a lid', () => {
+  // an embankment 6 m high across y = 0 (12 m of top, sides 1:1.5), flat ground at 45 m
+  const bank = (x, y) => 45 + Math.max(0, Math.min(6, (15 - Math.abs(y)) / 1.5));
+  const path = { xy: [[0, -14], [0, 14]], half: 1.25, foot: true };
+  const t = solveTunnel(path, { groundAt: bank, approaches: [{ xy: [[0, -14], [0, -60]] }, { xy: [[0, 14], [0, 60]] }] });
+  assert.equal(t.ok, true, t.reason);
+  assert.equal(t.low, true, 'a low box');
+  // a person's opening, not a road's: narrower than a lane and its walkways, a few metres of wall
+  assert.ok(t.W < 2.2, `inside half width ${t.W}`);
+  // (its wingwalls keep the thickness that hides the terrain's opened squares: the headwall is the opening, the
+  // wings and a metre and a half of face a side, no wider)
+  assert.ok(t.headHalf < 8.5, `the headwall no wider than the opening and its wings need: ${t.headHalf}`);
+  // its floor on the path's own level, both ends
+  for (const p of [t.line[0], t.line.at(-1)]) assert.ok(Math.abs(p.z - 45) < 0.3, `floor at ${p.z}`);
+  // the same path on flat ground: no lid, nothing built
+  const flat = solveTunnel(path, { groundAt: () => 45, approaches: [{ xy: [[0, -14], [0, -60]] }, { xy: [[0, 14], [0, 60]] }] });
+  assert.equal(flat.ok, false);
+  // a road through the same embankment keeps a road's portal
+  const road = solveTunnel({ xy: path.xy, half: 3.5 }, { groundAt: bank, approaches: [{ xy: [[0, -14], [0, -60]] }, { xy: [[0, 14], [0, 60]] }] });
+  if (road.ok) assert.ok(road.headHalf > t.headHalf + 2, 'a road\'s headwall is the wider one');
+});

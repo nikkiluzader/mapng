@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MapNG 0.3.11: Big Maps in Chunks, Tunnels and Paths</title>
+<meta name="description" content="MapNG 0.3.11: maps over 2 km built in chunks and joined into one level, tunnels side by side and side tunnels, footpath underpasses, level ground under paths, centre lines as mapped, sidewalks on bridge approaches.">
+<link rel="canonical" href="https://mapng.com/updates/0.3.11/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="MapNG 0.3.11: big maps in chunks, tunnels and paths">
+<meta property="og:description" content="Big maps built in chunks with one terrain, tunnels side by side, footpath underpasses, level ground under paths, centre lines as mapped.">
+<meta property="og:url" content="https://mapng.com/updates/0.3.11/">
+<meta property="og:image" content="https://mapng.com/updates/0.3.11/images/tunnels-one-tube.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>
+  // the theme before the first paint: the app's link (?theme=), else this visit's, else the app's own choice, else the system's
+  (function () { var t; try { var q = new URLSearchParams(location.search).get('theme'); if (q === 'dark' || q === 'light') sessionStorage.setItem('mapng_page_theme', q); t = sessionStorage.getItem('mapng_page_theme') || localStorage.getItem('theme'); } catch (e) { /* storage blocked */ } if (t !== 'dark' && t !== 'light') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; document.documentElement.setAttribute('data-theme', t); })();
+</script>
+<style>
+  /* BeamNG.drive's UI fonts, as the app (public/fonts, SIL OFL) */
+  @font-face { font-family: "Noto Sans"; src: url(/fonts/noto-sans-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Overpass"; src: url(/fonts/overpass-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Overpass Mono"; src: url(/fonts/overpass-mono-latin-wght-normal.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+  :root {
+    --bg: #f7f7f8; --surface: #ffffff; --surface-2: #f2f2f4; --border: #e3e3e8;
+    --text: #1d1d22; --text-2: #4a4a55; --muted: #6e6e7a;
+    --brand: #ff6600; --brand-ink: #c2410c; --brand-tint: #fff4ec;
+    --ok: #15803d; --code-bg: #1d1d22; --code-text: #f4f4f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111114; --surface: #1a1a1f; --surface-2: #222229; --border: #2e2e36;
+      --text: #ececf0; --text-2: #c2c2cc; --muted: #9a9aa6;
+      --brand: #ff7a1f; --brand-ink: #ffa463; --brand-tint: #2a1c12;
+      --ok: #4ade80; --code-bg: #0b0b0e; --code-text: #ececf0;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111114; --surface: #1a1a1f; --surface-2: #222229; --border: #2e2e36;
+    --text: #ececf0; --text-2: #c2c2cc; --muted: #9a9aa6;
+    --brand: #ff7a1f; --brand-ink: #ffa463; --brand-tint: #2a1c12;
+    --ok: #4ade80; --code-bg: #0b0b0e; --code-text: #ececf0;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--brand-ink); }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 16px; }
+  header.top { background: linear-gradient(90deg, #ff6600, #f59e0b); color: #fff; }
+  header.top .wrap { padding-top: 20px; padding-bottom: 36px; }
+  .brand { display: inline-flex; align-items: center; gap: 8px; color: #fff; text-decoration: none; font-weight: 700; font-size: 15px; opacity: .95; }
+  .brand img { width: 22px; height: 22px; }
+  h1, h2, h3 { font-family: "Overpass", "Noto Sans", system-ui, sans-serif; }
+  h1 { font-size: clamp(28px, 5vw, 40px); line-height: 1.15; margin: 22px 0 10px; letter-spacing: -0.01em; }
+  .lede { font-size: 18px; max-width: 640px; margin: 0; color: rgba(255,255,255,.95); }
+  main { padding: 0 0 64px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: -22px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .card b { display: block; font-size: 15px; margin-bottom: 2px; }
+  .card span { color: var(--text-2); font-size: 14px; }
+  .card .tick { color: var(--ok); font-weight: 700; margin-right: 4px; }
+  section { margin-top: 44px; }
+  h2 { font-size: 24px; line-height: 1.25; margin: 0 0 10px; }
+  h3 { font-size: 17px; margin: 22px 0 6px; }
+  p, li { color: var(--text-2); }
+  .note { background: var(--brand-tint); border-left: 3px solid var(--brand); border-radius: 0 8px 8px 0; padding: 10px 14px; color: var(--text); font-size: 15px; }
+  pre { background: var(--code-bg); color: var(--code-text); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font-size: 14px; line-height: 1.5; }
+  code { font-family: "Overpass Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; }
+  p code, li code, td code { background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 0 5px; color: var(--text); }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: var(--surface-2); font-weight: 600; color: var(--text); white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td { color: var(--text-2); }
+  .flow { list-style: none; padding: 0; margin: 14px 0 0; counter-reset: step; }
+  .flow li { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px 12px 52px; margin: 0 0 22px; counter-increment: step; }
+  .flow li::before { content: counter(step); position: absolute; left: 14px; top: 12px; width: 26px; height: 26px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+  .flow li:not(:last-child)::after { content: ""; position: absolute; left: 26px; bottom: -22px; width: 2px; height: 22px; background: var(--border); }
+  .flow b { color: var(--text); }
+  .flow .where { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--brand-ink); background: var(--brand-tint); border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: 1px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 12px; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .stat .v { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
+  .stat .k { font-size: 13px; color: var(--muted); }
+  .usage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
+  .usage-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+  .usage-card h3 { font-size: 14px; margin: 0 0 6px; }
+  .usage-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; font-size: 13px; margin: 4px 0; }
+  .usage-row .bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+  .usage-row .bar span { display: block; height: 100%; background: var(--brand); border-radius: 2px; }
+  .usage-row .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .never { columns: 2 240px; column-gap: 24px; padding-left: 20px; }
+  .never li { break-inside: avoid; margin-bottom: 6px; }
+  footer { border-top: 1px solid var(--border); margin-top: 56px; padding-top: 18px; font-size: 14px; color: var(--muted); }
+  footer p { color: var(--muted); }
+
+  /* this page's own pieces */
+  .pill { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .02em; border-radius: 999px; padding: 1px 9px; margin-right: 6px; vertical-align: 1px; white-space: nowrap; }
+  .pill.desk { color: var(--brand-ink); background: var(--brand-tint); }
+  .pill.web { color: var(--text); background: var(--surface-2); border: 1px solid var(--border); }
+  .pill.both { color: #fff; background: var(--brand); }
+  .measures { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 14px; }
+  .measure { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .measure h3 { margin: 6px 0 4px; font-size: 16px; }
+  .measure p { margin: 0; font-size: 14.5px; }
+  .measure .how { margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 12px; }
+  .two > div { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .two h3 { margin-top: 0; }
+  .two ul { padding-left: 18px; margin: 6px 0 0; }
+  .two li { font-size: 14.5px; margin-bottom: 4px; }
+  .limits li { margin-bottom: 8px; }
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding: 0; list-style: none; }
+  .toc a { display: inline-block; font-size: 14px; text-decoration: none; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; color: var(--text); }
+  .toc a:hover { border-color: var(--brand); }
+
+  /* this page: pictures and the summary tiles */
+  section { padding-top: 34px; }
+  section h2 { font-size: 24px; line-height: 1.25; margin: 0 0 10px; }
+  section p, section li { color: var(--text-2); }
+  section p { margin: 0 0 12px; max-width: 70ch; }
+  section ul { margin: 0 0 12px; padding-left: 20px; max-width: 70ch; }
+  section li { margin-bottom: 6px; }
+  figure { margin: 16px 0 20px; }
+  figure img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+  figcaption { font-size: 13.5px; color: var(--muted); margin-top: 6px; max-width: 78ch; }
+  .kicker { font: 700 11px/1 "Overpass", "Noto Sans", sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--brand-ink); margin-bottom: 8px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .btn { display: inline-block; padding: 10px 16px; border-radius: 8px; font-weight: 700; font-size: 14px; text-decoration: none; border: 1px solid var(--border); color: var(--text); background: var(--surface); }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .note { border-left: 3px solid var(--brand); background: var(--brand-tint); padding: 10px 14px; margin: 14px 0; color: var(--text-2); max-width: 74ch; }
+  footer { border-top: 1px solid var(--border); margin-top: 40px; padding: 20px 0 0; font-size: 13.5px; color: var(--muted); }
+
+  /* 0.3.5: pictures still to come (draft) */
+  .ph { border: 2px dashed var(--border); border-radius: 8px; background: var(--surface-2); color: var(--muted); padding: 34px 18px; text-align: center; font-size: 14px; }
+  .ph b { display: block; color: var(--text-2); margin-bottom: 4px; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .pair figure { margin: 0; }
+  .draft-tag { display: inline-block; margin: 14px 0 0; padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,.25); color: #fff; font-size: 13px; font-weight: 600; }
+</style>
+<link rel="stylesheet" href="/pages.css">
+<script src="/pages.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>MapNG 0.3.11: big maps in chunks, tunnels and paths</h1>
+    <p class="lede">Maps over 2 km are built a chunk at a time and joined into one level, tunnels that share a tube or leave one are built, and footpaths get underpasses and level ground.</p>
+    <span class="draft-tag">Draft: not released yet</span>
+  </div>
+</header>
+<main class="wrap">
+
+  <section id="chunks" data-nav="Big maps">
+    <div class="kicker">Export</div>
+    <h2>Big maps, a chunk at a time</h2>
+    <ul>
+      <li><b>Every map over 2048 px is built in square chunks</b> and joined into one level with one terrain. Memory stays about one chunk&rsquo;s whatever the map&rsquo;s size, so a 16 km map no longer needs the whole grid in memory at once.</li>
+      <li><b>A stopped export picks up where it was.</b> Finished chunks are kept on disk; the export report is the whole level&rsquo;s.</li>
+      <li><b>Planned once for the whole map:</b> the backdrop, the regional look, the spawn, the water, and every long tunnel (built or left on the ground, its kind and its heights), so a tunnel is the same in each chunk it crosses.</li>
+      <li><b>One of each:</b> a building or a bridge on a chunk border is built by one chunk only; rivers stand level across the joins.</li>
+      <li><b>The same ground as before.</b> Against the one-grid export of central Chicago at 4096 px, the ground is within 1 mm at the median and 0.15 m at the 99th percentile.</li>
+    </ul>
+    <figure><img src="images/chunks-terrain.png" alt="Height maps of central Chicago at 4096 px: the one-grid export, the chunked export and their difference, which is flat but for thin lines." loading="lazy"><figcaption>Central Chicago, 4 km: the one-grid export against the chunked one.</figcaption></figure>
+    <figure><img src="images/chunks-tunnels.png" alt="Two top views of Chicago with tunnel lines coloured by what each chunk built: before, pieces of one tunnel differ between chunks; after, each tunnel has one colour." loading="lazy"><figcaption>Long tunnels are decided once for the whole map: before, a chunk could bore a tunnel its neighbour left on the ground.</figcaption></figure>
+  </section>
+
+  <section id="tunnels" data-nav="Tunnels">
+    <div class="kicker">Structures</div>
+    <h2>Tunnels that share a tube, and tunnels that leave one</h2>
+    <ul>
+      <li><b>Tunnels side by side are one tube.</b> Single-track tunnels a few metres apart, each mapped with its own length, stood in each other with a headwall across the neighbour&rsquo;s track. They are now one wide tube with every track out through the same mouth.</li>
+      <li><b>A side tunnel through the wall.</b> A tunnel road that branches off inside another tunnel and leaves sideways gets a bay in the main tube and its own bore from the bay&rsquo;s end wall. It used to be left on the ground.</li>
+      <li><b>Footpath and cycleway underpasses.</b> A footway, cycleway, path or bridleway mapped as a tunnel is built as a small box where ground or a road lies over it, with short approaches and a mouth sized for a path. The switch is &ldquo;Footpath underpasses&rdquo; in What to build.</li>
+      <li><b>No building wall across a tunnel:</b> a building mapped over a low tunnel starts its wall on the tube&rsquo;s roof. <b>No paving inside a tunnel&rsquo;s mouth.</b></li>
+      <li><b>Carriageways that part and meet again</b> inside a tunnel no longer fold the tunnel back on itself.</li>
+    </ul>
+    <figure><img src="images/tunnels-one-tube.jpg" alt="Views inside and outside a wide rail tunnel with three tracks leaving through one mouth." loading="lazy"><figcaption>Three tracks mapped as three tunnels: one tube, one mouth.</figcaption></figure>
+    <figure><img src="images/side-tunnel.jpg" alt="Inside a road tunnel where a side road leaves through a bay and its own bore." loading="lazy"><figcaption>A side tunnel leaving the main tube through a bay.</figcaption></figure>
+    <figure><img src="images/underpass.jpg" alt="A footpath underpass through a road embankment in the game: a small concrete mouth, the path running through." loading="lazy"><figcaption>A footpath underpass through a road embankment.</figcaption></figure>
+    <figure><img src="images/underpass-sections.png" alt="Long sections of a footway and a cycleway underpass through a road embankment: the path level, the box and the road above." loading="lazy"><figcaption>Sections of the two underpasses in the structures test level.</figcaption></figure>
+  </section>
+
+  <section id="paths" data-nav="Paths">
+    <div class="kicker">Ground</div>
+    <h2>Paths on level ground</h2>
+    <ul>
+      <li><b>Level the ground under paths</b> (Setup, roads; off by default). Fine elevation data is bumpy under a narrow path. With the option on, the ground under footpaths and cycleways is smoothed along the path, set level across it and eased back beside it. Roads, rail beds and tunnels are left alone, and so is the foot of a wall or a cutting beside the path: no point moves more than 0.75 m.</li>
+      <li><b>Asphalt under cycle paths</b> at their own width; concrete showed grey along their edges and from a distance.</li>
+      <li><b>Squares mapped as multipolygons are paved.</b> A pedestrian area drawn as a relation (an outline with holes) came out as bare ground.</li>
+      <li><b>window=no</b> on a building or a building part leaves its walls without windows.</li>
+    </ul>
+    <figure><img src="images/paths-ingame.jpg" alt="A footway across a rough field in the game, twice: before, the path rides the bumps; after, it lies smooth with the ground eased beside it." loading="lazy"><figcaption>A footway across a rough field, before and after.</figcaption></figure>
+    <figure><img src="images/paths-before-after.png" alt="Top views and sections of a footway, a cycleway and a path across a rough tilted field, before and after: the sections under the paths are smooth after." loading="lazy"><figcaption>The terrain test level: sections along and across each path, before and after.</figcaption></figure>
+    <figure><img src="images/cycleway-asphalt.jpg" alt="A cycle path across grass in the game, asphalt to its edges." loading="lazy"><figcaption>A cycle path: asphalt to its edges.</figcaption></figure>
+  </section>
+
+  <section id="sidewalks" data-nav="Sidewalks">
+    <div class="kicker">Streets</div>
+    <h2>Sidewalks</h2>
+    <ul>
+      <li><b>Sidewalks with no kerb join the road.</b> A mapped sidewalk of the road&rsquo;s own surface right beside it, where the data says there is no kerb between them, lies on the road&rsquo;s plane with a solid white line along the road&rsquo;s edge.</li>
+      <li><b>Pedestrian streets are paved to their walls.</b> The paving reaches the building fronts along the street; no strip of bare ground along the shops.</li>
+      <li><b>Sidewalks climb bridge approaches</b> with the road, on fill built out past them, instead of staying at the ground behind long wing walls.</li>
+    </ul>
+    <figure><img src="images/kerbless.jpg" alt="A road with a sidewalk at the same height beside it, a white line between them." loading="lazy"><figcaption>A sidewalk with no kerb, on the road&rsquo;s plane.</figcaption></figure>
+    <figure><img src="images/st-george-before-after.jpg" alt="St. George Street in St. Augustine, twice: before, bare strips along the shop fronts; after, paving to the walls." loading="lazy"><figcaption>St. George Street, St. Augustine.</figcaption></figure>
+    <figure><img src="images/ramp-before-after.jpg" alt="A street rising to a bridge, twice: before, the sidewalks stay at the ground behind wing walls; after, they climb with the road." loading="lazy"><figcaption>A bridge approach: the sidewalks climb with the road.</figcaption></figure>
+  </section>
+
+  <section id="markings" data-nav="Markings">
+    <div class="kicker">Roads</div>
+    <h2>Centre lines as mapped</h2>
+    <ul>
+      <li><b>One side may cross.</b> overtaking=forward or backward (or overtaking:forward and :backward) draws a solid line and a dashed line side by side, the dashed one on the side that may cross.</li>
+      <li><b>A double solid line</b> where overtaking=no on a road with two lanes or more each way (a double yellow in the Americas, as before).</li>
+      <li><b>Lane-change tags count too.</b> Where overtaking is not mapped, change=no or change:lanes of the lane next to the centre forbid crossing from that side.</li>
+    </ul>
+    <figure><img src="images/centre-line-driver.jpg" alt="A two-lane road from the driver&rsquo;s seat with a yellow centre line: dashed on the driver&rsquo;s side, solid on the other." loading="lazy"><figcaption>overtaking=forward: this direction may cross, the other may not.</figcaption></figure>
+  </section>
+
+  <section id="fixes" data-nav="Fixes">
+    <div class="kicker">From your reports</div>
+    <h2>Fixes</h2>
+    <ul>
+      <li><b>Two exports of the same place paint the same ground</b> (the texture&rsquo;s grain was random).</li>
+      <li><b>Water by tunnels:</b> a tunnel&rsquo;s dry zone clears only the water standing over its road.</li>
+      <li><b>Open roofs on posts</b> have plain concrete posts (a sheet-metal texture showed on them in stretched bands).</li>
+    </ul>
+  </section>
+
+  <footer>
+    <p>MapNG is free and open source: <a href="https://github.com/nikkiluzader/mapng">github.com/nikkiluzader/mapng</a>. Thanks to everyone on Discord who sent maps, screenshots and reports. Earlier updates: <a href="/updates/0.3.10/">0.3.10</a>, <a href="/updates/0.3.9/">0.3.9</a>.</p>
+  </footer>
+</main>
+</body>
+</html>

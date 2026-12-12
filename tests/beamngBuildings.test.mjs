@@ -225,3 +225,23 @@ test('ruins: roofless broken stone walls, no roof over them (coverage level, 202
   assert.equal(inside, 0, 'nothing over the middle: no roof');
   assert.ok(top > 101.5 && top < 105, `walls broken to a few metres: ${(top - 100).toFixed(1)} m`);
 });
+
+test('window=no: plain walls, no window sheet, no laid-over windows, no shop floor', () => {
+  const flats = planBuilding({ building: 'apartments', 'building:levels': '5' }, opts({ area: 900 }));
+  assert.ok(flats.band, 'a block of flats carries a window sheet');
+  const blind = planBuilding({ building: 'apartments', 'building:levels': '5', window: 'no' }, opts({ area: 900 }));
+  assert.equal(blind.band, null);
+  assert.equal(blind.office, false);
+  assert.equal(blind.windows, false);
+  assert.equal(blind.windowless, true);
+  assert.ok(BUILDING_MATERIALS[blind.wall], `a plain wall material (${blind.wall})`);
+  assert.equal(planBuilding({ building: 'apartments', 'building:levels': '5', window: 'no', 'building:material': 'brick' }, opts({ area: 900 })).wallFamily, 'brick');
+  assert.equal(planBuilding({ building: 'office', 'building:levels': '30', window: 'no' }, opts({ area: 900 })).office, false, 'no glass tower');
+  assert.equal(planBuilding({ building: 'retail', shop: 'supermarket', window: 'no' }, opts({ area: 900 })).shopFloor, false);
+  const house = planBuilding({ building: 'house', window: 'no' }, opts());
+  assert.equal(house.windows, false);
+  assert.equal(planBuilding({ building: 'house', window: 'yes' }, opts()).windows, true);
+  // (built: the same walls with and without, fewer triangles without the windows)
+  const tri = (tags) => { let n = 0; for (const m of buildTexturedBuildings([rect('b', 0, 0, 12, 9, tags)], project).meshes) n += m.geometry.getAttribute('position').count / 3; return n; };
+  assert.ok(tri({ building: 'house', window: 'no' }) < tri({ building: 'house' }), 'a windowless house has fewer triangles');
+});

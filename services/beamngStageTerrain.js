@@ -15,7 +15,7 @@ import { carveLakeBeds, lowerSeabed, planLakes } from './beamngWater.js';
 import { satelliteGroundClasses } from './osmTexture.js';
 import { stepHash, cachedStep, terrainFingerprint } from './stepCache.js';
 import { geoToWorldPoint, terrainGroundAt } from './terrainLookup.js';
-import { lowBoxSquareAt, tunnelReach, galleryRoofHalf } from './beamngTunnels.js';
+import { lowBoxSquareAt, tunnelReach, galleryRoofHalf, tunnelTubes } from './beamngTunnels.js';
 import { buildCarriagewayIndex, isOnOtherCarriageway } from './roadMarkingCuts.js';
 import { backdropImageryFetch } from './backdropImagery.js';
 import { relaxSeams } from './terrainSeams.js';
@@ -762,6 +762,8 @@ export async function exportThumbnail(ex) {
       replace: liftedBuildings,
       // (the optional texture pack, as the building step reads it: which sets there are and their sizes)
       texturePack: packForBuilding(options.buildingTexturePack),
+      // (the built tunnels' tubes: a building mapped over one opens its walls over the tube)
+      tubes: tunnelTubes(decalRoads.tunnels?.tunnels),
     };
     // (kept in the step cache by the shaped terrain and these: a re-export
     // that changed only trees or a name reuses the buildings)

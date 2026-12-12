@@ -6,7 +6,7 @@ import { geoToWorldPoint } from './terrainLookup.js';
 import { seamHolds } from './chunkSeamRoads.js';
 import { deckHeightAt, resample } from './beamngBridges.js';
 import {
-  solveTunnel, chainTunnelParts, absorbBranch, nearestOnTunnel, isBoredTunnelTag, isGalleryTag, tunnelGroundAt,
+  solveTunnel, chainTunnelParts, absorbBranch, tubesCollide, sideTunnelStart, extraAt, ABSORB_MAX_M, nearestOnTunnel, isBoredTunnelTag, isGalleryTag, tunnelGroundAt,
   tunnelHoleAt, tunnelReach, fitBesideRoads, fitTwinBores, galleryRoofHalf, GALLERY_TOP_M,
 } from './beamngTunnels.js';
 import { RAIL_DEPTH_M, RAIL_GRADE_CEILING } from './railways.js';
@@ -18,6 +18,7 @@ import { heightMapEditor } from './beamngHeightEdits.js';
 import { BRIDGE_REACH_MAX_M, BRIDGE_REACH_GRADE, planCrossingPoints } from './beamngBridgeGrading.js';
 
 const LOW_MOUTH_CAP_M = 12;
+const LEVEL_LINE_BESIDE_M = 40;  // a chunk's tunnel part this near the level's solved line, alongside it, belongs to that tube (a track taken into it)
 const TUNNEL_APPROACH_M = 300;   // how far an approach road is followed out from a portal (a cut-and-cover trench)
 
 const TUNNEL_TOUCH_M = 1.5;      // a road ending this close to a tunnel's end continues it
@@ -35,7 +36,7 @@ const TUNNEL_ROCK_REACH_M = 60;  // ... looked for this far along it
  * half width. Bridges are solved first: a bridge meeting a portal sets its
  * height (and gets no cutting).
  */
-export function* solveExportTunnels(drivableRoads, terrainData, squareSize, bridges, halfOf, { done = new Set(), shape = true, seam = null, levelTunnels = null } = {}) {
+export function* solveExportTunnels(drivableRoads, terrainData, squareSize, bridges, halfOf, { done = new Set(), shape = true, seam = null, levelTunnels = null, chunkOwns = null, footOnly = false, footApproaches = [] } = {}) {
   const out = { bySeg: new Map(), tunnels: [], skipped: [], holes: [], graded: new Set(), tube: new Set(), mouth: new Map(), inside: new Map() };
   // before the bridges are solved (bridges null): a tunnel meeting a bridge
   // road waits for them
@@ -49,11 +50,14 @@ export function* solveExportTunnels(drivableRoads, terrainData, squareSize, brid
   drivableRoads.forEach((seg, segIndex) => {
     const tags = seg.sourceFeature?.tags || {};
     // (a railway's segment: its tunnels are bored as a road's are)
-    if ((!seg.rail && !shouldGenerateDecalRoads(seg.highway, tags)) || !Array.isArray(seg.geometry) || seg.geometry.length < 2) return;
+    // (seg.foot: a footpath's or a cycleway's tunnel, footTunnelSegments below; solved in a pass of their own,
+    // footOnly, with the roads and tracks as what lies beside and over them)
+    if ((!seg.rail && !seg.foot && !shouldGenerateDecalRoads(seg.highway, tags)) || !Array.isArray(seg.geometry) || seg.geometry.length < 2) return;
     const xy = toXY(seg.geometry);
     if (isBoredTunnelTag(tags) && !isBridgeRoad(tags)) {
+      if (!!seg.foot !== !!footOnly) return;
       parts.push({
-        xy, segIndex, half: halfOf(seg), gallery: isGalleryTag(tags), grade: seg.rail ? RAIL_GRADE_CEILING[seg.rail] ?? null : null,
+        xy, segIndex, half: halfOf(seg), gallery: !seg.foot && isGalleryTag(tags), foot: !!seg.foot, grade: seg.rail ? RAIL_GRADE_CEILING[seg.rail] ?? null : null,
         // (OSM's maxheight, metres: a low box's headroom may come down to it)
         maxheight: parseMaxheightM(tags.maxheight),
         osm: { id: seg.sourceFeature?.id ?? null, name: tags['tunnel:name'] || tags.name || tags.ref || null, highway: seg.highway },
@@ -65,8 +69,33 @@ export function* solveExportTunnels(drivableRoads, terrainData, squareSize, brid
   if (!parts.length) return out;
   // galleries and tunnels chained apart (a gallery runs on into a tunnel's mouth)
   const paths = []; const branched = []; const trees = [];
-  for (const kind of [false, true]) {
-    const subset = parts.map((p, i) => i).filter((i) => parts[i].gallery === kind);
+  // (a chunk of a chunked level: the parts chained as the whole map's solve has them, each solved tunnel's ways
+  // together and apart from the next one's. Chained by what the chunk sees, a track the whole map builds was a
+  // branch of one it leaves ("its tunnel was left on the ground"), and a loop's part with no loop in sight was
+  // built: Chicago, 2026-12-11. Ways the level has no answer for chain among themselves, as before.)
+  // (where a part lies, for a way the whole map built in one place and left in another: its middle)
+  // (a part's place for the level's answers: half-way along it by length. Its middle point by count lay 1 m from the
+  // start of a 27 m part whose points crowd at one end, on the main tube it branches from, and the part took the
+  // main tube's answer: Chicago's East Lower North Water Street, 2026-12-12)
+  const partWhere = (p) => {
+    const L = pathLength(p.xy); let run = 0; let at = p.xy[0];
+    for (let i = 1; i < p.xy.length; i++) {
+      const d = fastHypot(p.xy[i][0] - p.xy[i - 1][0], p.xy[i][1] - p.xy[i - 1][1]);
+      if (run + d >= L / 2 && d > 0) { const f = (L / 2 - run) / d; at = [p.xy[i - 1][0] + (p.xy[i][0] - p.xy[i - 1][0]) * f, p.xy[i - 1][1] + (p.xy[i][1] - p.xy[i - 1][1]) * f]; break; }
+      run += d;
+    }
+    return levelLatLng(terrainData.bounds, at[0], at[1], terrainData.width * squareSize);
+  };
+  const groupMemo = new Map();
+  const levelGroup = (p) => {
+    if (!levelTunnels?.wayGroup || p.osm?.id == null) return null;
+    if (!groupMemo.has(p)) groupMemo.set(p, levelTunnels.wayGroup(p.osm.id, partWhere(p)));
+    return groupMemo.get(p);
+  };
+  const groupKeys = [...new Set(parts.map(levelGroup))];
+  if (levelTunnels?.wayGroup) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: tunnels${early ? '' : ' (after the bridges)'}: ${parts.length} tunnel part(s) chained in ${groupKeys.filter((g) => g !== null).length} group(s) the level's solve of the whole map names, ${parts.filter((p) => levelGroup(p) === null).length} part(s) it has no answer for chained by themselves.`);
+  for (const kind of [false, true]) for (const group of groupKeys) {
+    const subset = parts.map((p, i) => i).filter((i) => parts[i].gallery === kind && levelGroup(parts[i]) === group);
     if (!subset.length) continue;
     const res = chainTunnelParts(subset.map((i) => parts[i]));
     const remap = (path) => ({ ...path, idx: path.idx.map((k) => subset[k]) });
@@ -74,16 +103,18 @@ export function* solveExportTunnels(drivableRoads, terrainData, squareSize, brid
     branched.push(...res.branched.map((group) => group.map((k) => subset[k])));
     trees.push(...res.trees.map((tr) => ({ main: remap(tr.main), branches: tr.branches.map(remap) })));
   }
-  for (const group of early ? branched : []) {
+  for (const group of early || footOnly ? branched : []) {
     out.skipped.push({ osm: group.map((i) => parts[i].osm), reason: 'branches inside the tunnel (a loop, or ramps off ramps)', length: group.reduce((n, i) => n + pathLength(parts[i].xy), 0) });
   }
   // The road a tunnel end runs on into, followed outwards: the one most in
   // line with the tunnel when several meet there; a bridge gives its deck
   // height instead.
+  // (a footpath's underpass: the paths it runs on into, not a road that happens to end at its mouth)
+  const approachPool = footOnly ? footApproaches.map((a) => ({ xy: toXY(a.geometry), segIndex: -1, half: a.half, path: true })).filter((a) => a.xy.length >= 2) : others;
   const approachAt = (end, dir) => {
     const near = (p) => fastHypot(p[0] - end[0], p[1] - end[1]) < TUNNEL_TOUCH_M;
     let best = null;
-    for (const r of others) {
+    for (const r of approachPool) {
       const a = r.xy[0]; const b = r.xy[r.xy.length - 1];
       const line = near(a) ? r.xy : near(b) ? [...r.xy].reverse() : null;
       if (!line || line.length < 2) continue;
@@ -130,7 +161,7 @@ export function* solveExportTunnels(drivableRoads, terrainData, squareSize, brid
       const dl = fastHypot(tip[0] - prev[0], tip[1] - prev[1]) || 1;
       const heading = [(tip[0] - prev[0]) / dl, (tip[1] - prev[1]) / dl];
       // (never on along a bridge: the approach ends where the road goes onto one)
-      const next = others.filter((r) => !used.has(r) && !r.bridge && !r.bridgeRoad
+      const next = approachPool.filter((r) => !used.has(r) && !r.bridge && !r.bridgeRoad
         && (fastHypot(r.xy[0][0] - tip[0], r.xy[0][1] - tip[1]) < TUNNEL_TOUCH_M || fastHypot(r.xy[r.xy.length - 1][0] - tip[0], r.xy[r.xy.length - 1][1] - tip[1]) < TUNNEL_TOUCH_M))
         .map((r) => {
           const piece = fastHypot(r.xy[0][0] - tip[0], r.xy[0][1] - tip[1]) < TUNNEL_TOUCH_M ? r.xy : [...r.xy].reverse();
@@ -193,7 +224,7 @@ export function* solveExportTunnels(drivableRoads, terrainData, squareSize, brid
   const meetsBridge = ([x, y]) => bridgeEnds.some((q) => fastHypot(q[0] - x, q[1] - y) < TUNNEL_TOUCH_M);
   const absorbedSide = new Set();
   const takeSideRamps = (t) => {
-    if (t.kind === 'gallery') return;
+    if (t.kind === 'gallery' || t.foot) return;
     for (const r of others) {
       if (usedByApproach.has(r) || r.bridge || r.bridgeRoad) continue;
       for (const end of [r.xy[0], r.xy[r.xy.length - 1]]) {
@@ -208,13 +239,15 @@ export function* solveExportTunnels(drivableRoads, terrainData, squareSize, brid
       }
     }
   };
-  const solvePath = (path) => {
-    const key = path.idx.join(',');
+  // (join: { at: [x, y], z }: the path's first point lies in another tunnel's wall, at that road height: a side
+  // tunnel leaving a tube. No portal there, as at a map's edge)
+  const solvePath = (path, join = null) => {
+    const key = path.idx.join(',') + (join ? ':side' : '');
     if (done.has(key)) return undefined;   // solved (or left out) in the first phase
     const xy = path.xy;
     const half = Math.max(...path.idx.map((i) => parts[i].half));
     const n = xy.length;
-    const approaches = [approachAt(xy[0], dirOut(xy[0], xy[1])), approachAt(xy[n - 1], dirOut(xy[n - 1], xy[n - 2]))];
+    const approaches = [join ? null : approachAt(xy[0], dirOut(xy[0], xy[1])), approachAt(xy[n - 1], dirOut(xy[n - 1], xy[n - 2]))];
     if (approaches.some((a) => a?.defer)) return undefined;   // meets a bridge: after the bridges
     // bridge roads crossing an approach: where (arc length from the tunnel's end)
     for (const a of approaches) {
@@ -240,7 +273,7 @@ export function* solveExportTunnels(drivableRoads, terrainData, squareSize, brid
     // (a chunked level: this tunnel was solved whole for the level, and left on the ground there. A chunk's grid
     // cuts it, and the part a chunk sees passes tests the whole tunnel fails: services/levelTunnelPlan.js
     // setVerdicts. Every chunk leaves it on the ground, as a map built in one piece does.)
-    const levelVerdict = levelTunnels?.verdictForWays ? levelTunnels.verdictForWays(path.idx.map((i) => parts[i].osm?.id)) : null;
+    const levelVerdict = levelTunnels?.verdictForWays ? levelTunnels.verdictForWays(path.idx.map((i) => parts[i].osm?.id), path.idx.map((i) => partWhere(parts[i]))) : null;
     if (levelVerdict && !levelVerdict.built) {
       const osm = path.idx.map((i) => parts[i].osm);
       const reason = `${levelVerdict.reason} (the level's verdict for the whole tunnel, ${Math.round(levelVerdict.length)} m: this chunk sees ${Math.round(pathLength(xy))} m of it)`;
@@ -284,7 +317,9 @@ export function* solveExportTunnels(drivableRoads, terrainData, squareSize, brid
       const ll = levelLatLng(b, p[0], p[1], ws); const z = levelTunnels.zAt(ll.lat, ll.lng);
       return Number.isFinite(z) ? z - terrainData.minHeight : null;
     };
-    const freeZ = levelTunnels ? [planZ(bore[0]), planZ(bore[bore.length - 1])] : null;
+    let freeZ = levelTunnels ? [planZ(bore[0]), planZ(bore[bore.length - 1])] : null;
+    if (join) freeZ = [join.z, freeZ?.[1] ?? null];
+    const isFreeEndHere = join ? (x, y) => isFreeEnd(x, y) || fastHypot(x - join.at[0], y - join.at[1]) < 0.5 : isFreeEnd;
     // (... and all along it: the height of the level's own solve of this tunnel, by its ways. It comes before a
     // finished neighbour's: the first chunk's part of a tunnel is no better than any other's, and the next chunk
     // followed it 4 m down, its roof 0.3 m over the railway beside it, Chicago's Carroll Avenue 2026-12-11. The kind
@@ -298,13 +333,40 @@ export function* solveExportTunnels(drivableRoads, terrainData, squareSize, brid
       levelHeld.add(`${Math.round(x * 10)},${Math.round(y * 10)}`);
       return z - terrainData.minHeight;
     } : null;
+    const levelTube = levelVerdict?.built && levelTunnels?.solvedTubeForWays ? (x, y) => {
+      const ws = terrainData.width * squareSize; const ll = levelLatLng(terrainData.bounds, x, y, ws);
+      return levelTunnels.solvedTubeForWays(wayIds, ll.lat, ll.lng);
+    } : null;
     const heldZ = levelZ ? (x, y) => levelZ(x, y) ?? (knownZ ? knownZ(x, y) : null) : knownZ;
     const levelMode = levelVerdict?.built ? (levelVerdict.kind === 'cutcover' ? true : levelVerdict.low ? 'low' : false) : undefined;
-    const t = solveTunnel({ xy: bore, half, gallery, ...(railGrade > 0 ? { grade: railGrade } : {}), ...(maxheights.length ? { maxheight: Math.min(...maxheights) } : {}) }, { groundAt, approaches, isFreeEnd, squareSize, streetsOver, overStreets, raw: !shape && !terrainData?.coarseElevation, knownZ: heldZ, freeZ, levelMode });
-    if (levelZ) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: tunnel ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'}: ${levelHeld.size} station(s) at the height of the level's own solve of the whole tunnel (asked for as ${levelMode === true ? 'cut and cover' : levelMode === 'low' ? 'a low box' : 'a bore'}; came out ${t.ok ? (t.kind === 'cutcover' ? 'cut and cover' : t.low ? 'a low box' : 'a bore') : `unbuilt: ${t.reason}`}).`);
+    const t = solveTunnel({ xy: bore, half, gallery, ...(path.idx.some((i) => parts[i].foot) ? { foot: true } : {}), ...(railGrade > 0 ? { grade: railGrade } : {}), ...(maxheights.length ? { maxheight: Math.min(...maxheights) } : {}) }, { groundAt, approaches, isFreeEnd: isFreeEndHere, squareSize, streetsOver, overStreets, raw: !shape && !terrainData?.coarseElevation, knownZ: heldZ, freeZ, levelMode, levelTube });
+    if (levelZ) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: tunnel ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'}: ${levelHeld.size} station(s) at the height of the level's own solve of the whole tunnel (asked for as ${levelMode === true ? 'cut and cover' : levelMode === 'low' ? 'a low box' : 'a bore'}; came out ${t.ok ? (t.kind === 'cutcover' ? 'cut and cover' : t.low ? 'a low box' : 'a bore') : `unbuilt: ${t.reason}${t.askedReason ? `; as asked: ${t.askedReason}` : ''}`}).`);
     if (freeZ && (freeZ[0] !== null || freeZ[1] !== null)) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: tunnel ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'}: ${freeZ.filter((v) => v !== null).length} end(s) cut by this chunk's grid take the level's own line for the tunnel (${freeZ.map((v) => (v === null ? 'its own end' : `${(v + terrainData.minHeight).toFixed(1)} m`)).join(', ')}).`);
     if (knownZ) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: tunnel ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'}: ${t.ok ? (t.seam ? `${t.seam.held} station(s) where the finished neighbours have the say at their heights, its own line moved by up to ${t.seam.shift.toFixed(2)} m to meet them` : 'no station in the seam\'s band on a road the neighbours handed on') : `left on the ground (${t.reason})`}${seamSeen.size ? `; the neighbours have this road as: ${[...seamSeen.keys()].map((k) => { const [from, kind] = k.split(':'); return `chunk ${from} ${kind === 'open' ? 'in the open' : `a ${kind} tunnel`}`; }).join(', ')}` : ''}.`);
-    if (levelVerdict?.built) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: tunnel ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'}: the level's verdict for the whole tunnel is built (${levelVerdict.kind}); ${t.ok ? `built here too (${t.kind})` : `this chunk's part cannot be built (${t.reason}): left on the ground here, a mismatch with the level`}.`);
+    // (a chunked level: the whole map built these ways as a tunnel, but its line reaches none of this part's
+    // stations: the tube is elsewhere along the ways, a neighbouring chunk's, and this part is the stretch of them
+    // the whole map has in the open, past the tunnel's end. On the ground here too, whatever this part alone would
+    // come to. Chicago's Metra tracks south of Randolph Street: the tunnel's line starts 72 m north of the chunk's
+    // edge, the chunk's own stretch of the same ways is open track, and its log called that a mismatch.)
+    // (not a track the whole map took into a wider neighbour's tube: its line there is the neighbour's, some metres
+    // beside this track all along, and the chunk builds it as before. Chicago's third track south of Union Station.)
+    // (... and a part beside the stretch of the whole map's line that is itself in the open, its approach cutting: a
+    // crossover between two tracks in the trench before their tube, Chicago's Metra tracks at Randolph Street)
+    const pastLevelLine = () => {
+      if (!levelTunnels?.solvedPlaceForWays) return false;
+      const ws = terrainData.width * squareSize;
+      return bore.every(([x, y]) => { const ll = levelLatLng(terrainData.bounds, x, y, ws); const r = levelTunnels.solvedPlaceForWays(wayIds, ll.lat, ll.lng); return !r || r.beyond || r.d > LEVEL_LINE_BESIDE_M || r.tube === false; });
+    };
+    if (levelZ && levelVerdict?.built && !join && levelHeld.size === 0 && pastLevelLine()) {
+      const reason = `outside the whole map's tube: its line reaches none of this part's stations, or runs in its open cutting beside them (this part alone: ${t.ok ? `a ${t.kind} tunnel of ${Math.round(t.tubeLength ?? t.length)} m` : t.reason}); on the ground here, as in the whole map`;
+      console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: tunnel ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'}: ${reason}.`);
+      out.skipped.push({ osm, reason, length: pathLength(xy) }); return null;
+    }
+    // (a part that cannot be built here and lies wholly in this chunk's margin: the level keeps nothing of it from
+    // this chunk, the chunk that owns the place builds it; no mismatch. Chicago's crossover between the Metra tracks
+    // at Randolph Street: 47 m of it in the south-east chunk's margin, beside the tube its owner builds it into)
+    const inMargin = !t.ok && typeof chunkOwns === 'function' && !bore.some(([x, y]) => chunkOwns(x, y));
+    if (levelVerdict?.built) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: tunnel ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'}: the level's verdict for the whole tunnel is built (${levelVerdict.kind}); ${t.ok ? `built here too (${t.kind})` : inMargin ? `this chunk's part cannot be built (${t.reason}), and all of it lies in this chunk's margin, outside its core: nothing of it is kept from this chunk, the chunk that owns the place builds it` : `this chunk's part cannot be built (${t.reason}): left on the ground here, a mismatch with the level`}.`);
     if (!t.ok) { out.skipped.push({ osm, reason: t.reason, length: t.length }); return null; }
     // (a chunked level: the finished neighbours have this tunnel's road in the open where they keep the ground, and
     // this chunk's own line lies more than a cut-and-cover dig under it there: the neighbour, with the tunnel's other
@@ -316,10 +378,12 @@ export function* solveExportTunnels(drivableRoads, terrainData, squareSize, brid
       out.skipped.push({ osm, reason, length: t.length }); return null;
     }
     t.osm = osm;
+    if (path.idx.some((i) => parts[i].foot)) t.foot = true;
     t.approachKinds = approaches.map((a) => (!a ? null : Number.isFinite(a.deckZ) ? `bridge (${(a.rock || []).length} rock pts)` : a.onBridge ? 'bridge (deck solved later)' : `road ${Math.round(pathLength(a.xy))} m`));
     t.key = `t${String(out.tunnels.length + 1).padStart(3, '0')}`;
     t.groundBefore = t.line.map((p) => p.g);
     t.branches = [];
+    Object.defineProperty(t, 'sourcePath', { value: { xy, half, segs: path.idx.map((i) => parts[i].segIndex) }, enumerable: false });
     out.tunnels.push(t);
     for (const i of path.idx) out.bySeg.set(parts[i].segIndex, t);
     return t;
@@ -343,12 +407,109 @@ export function* solveExportTunnels(drivableRoads, terrainData, squareSize, brid
       const away = approachAt(xy[n - 1], dirOut(xy[n - 1], xy[n - 2]));
       const full = away && !away.defer && !Number.isFinite(away.deckZ) ? [...xy, ...away.xy.slice(1)] : xy;
       const half = Math.max(...branch.idx.map((i) => parts[i].half));
+      const widthsBefore = t.line.map((q) => [q.wl, q.wr]);
       const res = absorbBranch(t, { xy: full, half, tunnelLength }, { groundAt });
+      // (a side tunnel that leaves the tube: a bore of its own from the tube's wall, the wall opened for it)
+      if (!res.ok && /a bore of its own/.test(res.reason)) {
+        // (the bay the failed try had begun: undone, the side tunnel's own bay in its place)
+        t.line.forEach((q, i) => { [q.wl, q.wr] = widthsBefore[i]; });
+        const plan = sideTunnelStart(t, xy, half);
+        const side = plan ? solvePath({ idx: branch.idx, xy: plan.xy }, { at: plan.xy[0], z: plan.z }) : null;
+        if (side) {
+          for (const [i, key, w] of plan.widen) t.line[i][key] = Math.max(t.line[i][key] ?? t.W, w);
+          t.maxExtra = Math.max(0, ...t.line.map((q) => Math.max(q.wl ?? t.W, q.wr ?? t.W) - t.W));
+          (t.sideOpenings ||= []).push(plan.opening);
+          side.joins = t.key;
+          Object.defineProperty(side, 'joinsOf', { value: t, enumerable: false, configurable: true, writable: true });
+          console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Side tunnel: ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'} leaves ${t.key}'s tube ${plan.inside.toFixed(0)} m from their junction: a bore of its own from the tube's wall (${side.tubeLength.toFixed(0)} m, ${side.kind}), the tube widened beside it over ${plan.widen.length} station(s) (a bay), the bay's end wall on its ${plan.opening.side > 0 ? 'right' : 'left'} opened for it (${((plan.opening.f1 - plan.opening.f0) * 100).toFixed(0)} % of that panel).`);
+          continue;
+        }
+        console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Side tunnel: ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'} leaves ${t.key}'s tube but ${plan ? 'could not be bored on its own' : 'leaves it too squarely for a bay (or the bay would be too wide)'}: left on the ground.`);
+        if (plan && side === null) continue;   // (solvePath has noted why)
+      }
       if (!res.ok) { out.skipped.push({ osm, reason: res.reason, length: tunnelLength }); continue; }
       t.osm.push(...osm);
       t.branches.push({ osm, absorbed: res.absorbed, trench: res.trench });
       for (const i of branch.idx) out.bySeg.set(parts[i].segIndex, t);
     }
+  }
+  // Tunnels side by side whose tubes would cut into each other are one tube: the shorter one a branch in the longer
+  // one's, widened for it (beamngTunnels.js tubesCollide). Three single-track rail tunnels 5 to 14 m apart under one
+  // deck, each solved alone, came out as a bore and two boxes 2 m apart in height standing in each other, a
+  // headwall across a neighbour's track (Chicago Subdivision south of Union Station, 2026-12-11).
+  {
+    const live = out.tunnels.filter((t) => t.kind !== 'gallery' && t.sourcePath).sort((a, b) => b.tubeLength - a.tubeLength);
+    const names = (t) => t.osm.map((o) => o?.name || o?.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)';
+    let joined = 0;
+    for (let bi = live.length - 1; bi > 0; bi--) {
+      const B = live[bi];
+      for (let ai = 0; ai < bi; ai++) {
+        const A = live[ai];
+        // (a side tunnel starts in its tunnel's wall by design)
+        if (!out.tunnels.includes(A) || B.joins || A.joins === B.key || !tubesCollide(A, B)) continue;
+        // (b's road on past its own ends, as far as it still runs in a's tube: the same tube there. A track's cover
+        // mapped 20 m shorter than its neighbour's does not end in the neighbour's wall)
+        const takeIn = ({ xy: own, half }) => {
+        // (while it is beside a's line, tube and cuttings, within the widening's reach: it leaves by a's mouth, not
+          // through a wall, and runs out through a's cutting, not through its wingwall)
+          const inTube = (q) => { const n = nearestOnTunnel(A, q[0], q[1], A.W + ABSORB_MAX_M - half - 2); return !!n && !n.beyond; };
+          // (along whatever is drawn there: a road, a track, a tunnel's way that was left on the ground)
+          const loose = [...others, ...parts.filter((q) => !out.bySeg.has(q.segIndex))].filter((r) => !r.bridge && !r.bridgeRoad);
+          const runOn = (end, before) => {
+            const more = []; const used = new Set();
+            let tip = end; let heading = dirOut(end, before);
+            for (let guard = 0; guard < 40; guard++) {
+              let best = null;
+              for (const r of loose) {
+                if (used.has(r) || r.xy.length < 2) continue;
+                // (met at an end, or part-way along: a crossover ends on the track it joins, at a switch)
+                let at = -1; let dBest = Math.max(TUNNEL_TOUCH_M, 2.5);
+                for (let v = 0; v < r.xy.length; v++) { const d = fastHypot(r.xy[v][0] - tip[0], r.xy[v][1] - tip[1]); if (d < dBest) { dBest = d; at = v; } }
+                if (at < 0) continue;
+                for (const piece of [r.xy.slice(at), r.xy.slice(0, at + 1).reverse()]) {
+                  if (piece.length < 2) continue;
+                  const k = Math.min(piece.length - 1, 3); const L = fastHypot(piece[k][0] - piece[0][0], piece[k][1] - piece[0][1]) || 1;
+                  const align = ((piece[k][0] - piece[0][0]) * heading[0] + (piece[k][1] - piece[0][1]) * heading[1]) / L;
+                  if (align > 0.8 && (!best || align > best.align)) best = { r, piece, align };
+                }
+              }
+              if (!best) break;
+              used.add(best.r);
+              const pts = best.piece;
+              for (let k = 0; k + 1 < pts.length; k++) {
+                const L = fastHypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]); const steps = Math.max(1, Math.ceil(L / 2));
+                for (let j = 1; j <= steps; j++) {
+                  const q = [pts[k][0] + ((pts[k + 1][0] - pts[k][0]) * j) / steps, pts[k][1] + ((pts[k + 1][1] - pts[k][1]) * j) / steps];
+                  if (!inTube(q)) return more;
+                  more.push(q);
+                }
+              }
+              const n = pts.length; tip = pts[n - 1]; heading = dirOut(pts[n - 1], pts[n - 2]);
+            }
+            return more;
+          };
+          const ahead = runOn(own[own.length - 1], own[own.length - 2]); const behind = runOn(own[0], own[1]);
+          const xyAll = [...behind.reverse(), ...own, ...ahead];
+          // (the drawn ways it ran on along: in a's tube there, whatever ground lies over them. beamngDecalRoads
+          // tubeAt puts them on the tube's floor)
+          for (const run of [behind, ahead]) if (run.length > 1) Object.defineProperty(A, 'takenIn', { value: [...(A.takenIn || []), run], enumerable: false, configurable: true, writable: true });
+  return absorbBranch(A, { xy: xyAll, half, tunnelLength: pathLength(xyAll) }, { groundAt });
+        };
+        const res = takeIn(B.sourcePath);
+        // (and the tunnels b had taken in before: in a's tube now, each on along its own track)
+        if (res.ok) for (const src of B.joinedPaths || []) takeIn(src);
+        if (!res.ok) { console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Tunnels side by side: ${names(B)} cuts into ${names(A)}'s tube but could not be taken into it (${res.reason}): both stay as they are.`); continue; }
+        out.tunnels.splice(out.tunnels.indexOf(B), 1);
+        for (const [seg, tt] of [...out.bySeg]) if (tt === B) out.bySeg.set(seg, A);
+        A.osm.push(...B.osm);
+        A.joinedPaths = [...(A.joinedPaths || []), B.sourcePath, ...(B.joinedPaths || [])];
+        A.branches.push({ osm: B.osm, absorbed: res.absorbed, trench: res.trench, beside: true }, ...B.branches);
+        joined++;
+        console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Tunnels side by side: ${names(B)} (${B.tubeLength.toFixed(0)} m of tube, ${B.kind}) would cut into ${names(A)}'s tube (${A.tubeLength.toFixed(0)} m, ${A.kind}): built as one tube, widened to ${(2 * A.W + (A.maxExtra || 0)).toFixed(1)} m, on ${names(A)}'s line and heights.`);
+        break;
+      }
+    }
+    if (!joined) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Tunnels side by side: no two tunnels' tubes cut into each other (${live.length} looked at).`);
   }
   // ramps meeting the approaches in their cuttings, now the tunnels' own
   // ramps are in
@@ -356,7 +517,11 @@ export function* solveExportTunnels(drivableRoads, terrainData, squareSize, brid
   // the other roads beside them: their ground left alone, walls clear of them
   const besides = others.filter((r) => !usedByApproach.has(r) && !absorbedSide.has(r) && !r.bridge && !r.bridgeRoad && !out.bySeg.has(r.segIndex))
     .map((r) => ({ xy: r.xy, half: halfOf(drivableRoads[r.segIndex]) }));
-  for (const t of out.tunnels) if (t.kind !== 'gallery') fitBesideRoads(t, besides, groundAt);
+  for (const t of out.tunnels) if (t.kind !== 'gallery') fitBesideRoads(t, besides, groundAt, out.tunnels);
+  {
+    const n = out.tunnels.filter((t) => t.besideTunnels);
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Tunnels side by side: ${n.length ? `${n.length} tunnel(s) pull their headwall or wingwalls in to keep clear of a neighbouring tunnel's tube (${n.map((t) => `${t.osm?.[0]?.name || t.osm?.[0]?.id || '?'}: ${t.besideTunnels} station(s)`).slice(0, 12).join('; ')})` : 'no tunnel has another one within its headwall\'s or wingwalls\' reach'}.`);
+  }
   fitTwinBores(out.tunnels, (msg) => console.log(`[BeamNG Export Service] ${msg}`));
   if (!out.tunnels.length && (early || !galleryPaths.length)) return out;
 
@@ -384,6 +549,14 @@ export function* solveExportTunnels(drivableRoads, terrainData, squareSize, brid
   };
   // (a bore with a stretch standing in the open at an end of it: a gallery's mouth)
   const mouthInOpen = (t) => t.kind !== 'gallery' && (t.exposed || []).some(([a, b, kind]) => kind === 'air' && (a <= t.line[t.iS].s + 1 || b >= t.line[t.iN].s - 1));
+  const nearTaken = (t, x, y) => t.takenIn.some((run) => {
+    for (let i = 0; i + 1 < run.length; i++) {
+      const a = run[i]; const b = run[i + 1]; const ux = b[0] - a[0]; const uy = b[1] - a[1]; const L2 = ux * ux + uy * uy;
+      const f = L2 > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * ux + (y - a[1]) * uy) / L2)) : 0;
+      if (fastHypot(a[0] + ux * f - x, a[1] + uy * f - y) < 8) return true;
+    }
+    return false;
+  });
   const gradeOne = (t) => {
     // (a gallery left ungraded has no hillside brought up to its roof: its concrete back wall instead)
     if (t.kind === 'gallery' && !shape) t.keepWall = true;
@@ -400,7 +573,10 @@ export function* solveExportTunnels(drivableRoads, terrainData, squareSize, brid
             const want = shape ? tunnelGroundAt(t, x, y, h) : h;
             if (Math.abs(want - h) > 1e-3) { hm.set(idx, want + minHeight); changed++; if (want < h - CUT_KEEP_M) out.graded.add(idx); }
             // over the tube itself (inside its portals): the tunnel's alone
-            const on = t.portals[0] || t.portals[1] ? nearestOnTunnel(t, x, y, t.headHalf) : null;
+            // (as wide as the tube is there: a tube widened for the tracks beside it had the ground over its widening
+            // dug down to those tracks by the roads' composition, the hillside open into the tube 40 m from its mouth)
+            const onWide = t.portals[0] || t.portals[1] ? nearestOnTunnel(t, x, y, Math.max(t.headHalf, t.W + (t.maxExtra || 0) + 1)) : null;
+            const on = onWide && Math.abs(onWide.d) <= Math.max(t.headHalf, t.W + extraAt(t, t.line[onWide.i], Math.sign(onWide.d) || 1) + 1) ? onWide : null;
             // (and the height its inside spans, floor to roof top: no other road's surface is composed in there.
             // A track along the Axenstrasse's gallery, at the survey's picture of its roof, was laid 4.5 m over
             // the road inside it)
@@ -408,7 +584,9 @@ export function* solveExportTunnels(drivableRoads, terrainData, squareSize, brid
             // (galleries and a bore's gallery stretches only: open to the side, a road beside them at the survey's height
             // is what ends up inside. A road crossing over a shallow box lower than its roof is a clearance conflict
             // of its own (the D 902 over the D 87A's box): composed as before)
-            if (on && on.into >= 0 && !on.beyond) { out.tube.add(idx); if (t.arcades?.some((ar) => on.s >= ar.s0 && on.s <= ar.s1)) span(on.z, on.z + GALLERY_TOP_M); }
+            // (... and a way taken into the tube with a neighbouring tunnel's track: its surface is the tube's floor,
+            // not ground to dig down to. Composed, it cut a slot through the hill into the tube along that track)
+            if (on && on.into >= 0 && !on.beyond) { out.tube.add(idx); if (t.arcades?.some((ar) => on.s >= ar.s0 && on.s <= ar.s1)) span(on.z, on.z + GALLERY_TOP_M); else if (t.takenIn && nearTaken(t, x, y)) span(on.z - 1.5, on.z + t.crown + 1); }
             // (a gallery has no portals, but under its roof the ground is its own too: the roads' composition
             // rebuilt that same picture of the roof inside it)
             else if (t.kind === 'gallery' && shape) { const g = nearestOnTunnel(t, x, y, galleryRoofHalf(t)); if (g && !g.beyond) { out.tube.add(idx); span(g.z, g.z + t.need); } }

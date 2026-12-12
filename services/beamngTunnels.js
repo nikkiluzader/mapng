@@ -137,6 +137,20 @@ const LOW_MOUTH_OUT_M = 8;
 const LOW_CEILING_CLEAR_M = 0.3;        // ground this far under the ceiling or lower stands in the box
 const LOW_LID_RAISE_M = 0.8;            // past the mouth, ground this close under the ceiling is the lid's own: raised onto the roof, not opened
 const LOW_MOUTH_FILL_M = 1;            // ground this much under the road in a mouth is made up to it           // ... and this far out past its apron the carriageway is cleared to the road            // a low box's mouth: this far in from its face
+// A footpath's or a cycleway's tunnel (an underpass, path.foot): a low box only, a person's height, where the survey
+// shows a lid over the path. Never a bore, a gallery or a box dug under flat ground: with no lid in the survey the
+// path's tunnel is left out, as it was before they were built at all.
+const FOOT_WALL_M = 2.5;
+const FOOT_ARCH_M = 0.2;
+const FOOT_MIN_CROWN_M = 2.3;          // its headroom fitted under the lid, never lower than this
+const FOOT_SIDE_M = 0.35;              // clear of the path's edge to each wall
+const FOOT_MIN_TUBE_M = 5;             // a shorter one is left out
+const FOOT_FILL_M = 0.6;               // a lid this much lower than the box is raised over it
+const FOOT_MAX_FILL_M = 1.2;            // cover made up over it, at most
+const FOOT_HEAD_SIDE_M = 1.5;           // its headwall reaches this far past the lining ...
+const FOOT_HEAD_GROW_M = 1;             // ... and stands this much over the box (a road's low box: RAW_HEAD_GROW_M)
+const FOOT_WING_GAP_M = 0.5;
+const lowFillOf = (path) => (path.foot ? FOOT_FILL_M : LOW_FILL_M);
 const LOW_FILL_M = 1.8;              // a lid this much lower than the box is raised over it (a long underpass under a thin lid: 0.8 left Val d'Isère's 335 m bus tunnel a road on top of its own roof)
 const CC_WALL_M = 5;                   // box walls ...
 const CC_ARCH_M = 0.8;                 // ... and a shallow vault
@@ -466,13 +480,24 @@ function stations(xy, step = STEP_M) {
  */
 export function solveTunnel(path, opts) {
   if (path.gallery) return solveGallery(path, opts);
+  // (a footpath's tunnel: an underpass under the lid the survey shows, or nothing)
+  if (path.foot) return solveTunnelAs(...overTheStep(path, opts), 'low');
   // (a chunk of a chunked level, on a tunnel the level solved whole: the kind the whole tunnel has there, tried
   // first. A chunk sees a part of it and its tests come out otherwise: a bore with a 60 m open cutting where the
   // whole tunnel is one low box, Chicago's Carroll Avenue. opts.levelMode: false a bore, 'low', true cut and cover)
   if (opts.levelMode !== undefined && opts.levelMode !== null) {
     const forced = opts.levelMode === 'low' ? solveTunnelAs(...overTheStep(path, opts), 'low') : solveTunnelAs(path, opts, opts.levelMode);
     if (forced.ok) return forced;
+    // (why the level's kind could not be built here: kept for the log, with whatever the tries below come to)
+    const r = solveTunnelFree(path, opts);
+    r.askedReason = forced.reason;
+    return r;
   }
+  return solveTunnelFree(path, opts);
+}
+
+// A tunnel path solved with no kind asked for: a bore, a low box, a gallery or cut and cover, whichever it can be.
+function solveTunnelFree(path, opts) {
   // A bore's road is the straight grade between its portals. It is dug deeper for cover only a little
   // (DIG_FOR_COVER_M): a road sagging 3.5 m under what the survey shows as ground was the D 902 along Lac du
   // Chevril, whose avalanche galleries' roofs are that ground (lidar-road 7 to 9 m for 150 m of a way tagged
@@ -977,7 +1002,7 @@ function followLid(straight, g, gLow, st, need, maxGrade) {
   return out;
 }
 
-function solveTunnelAs(path, { groundAt, approaches = [null, null], isFreeEnd = () => false, squareSize = 1, raw = false, overStreets = [], knownZ = null, freeZ = null }, mode, digMax = Infinity) {
+function solveTunnelAs(path, { groundAt, approaches = [null, null], isFreeEnd = () => false, squareSize = 1, raw = false, overStreets = [], knownZ = null, freeZ = null, levelTube = null }, mode, digMax = Infinity) {
   // mode: false a bore, true a cut-and-cover box sunk under the street, 'low' a low box at the road's own level
   // (a railway's own grade where its kind climbs steeper than a road: a funicular's tunnel climbs its mountain at
   // 50 % and more; held to a road's 6 % the Funival's ends, 768 m apart in height over 1.6 km, left it on the surface)
@@ -987,10 +1012,10 @@ function solveTunnelAs(path, { groundAt, approaches = [null, null], isFreeEnd = 
   const st = stations(path.xy);
   const n = st.length;
   const L = st[n - 1].s;
-  if (L < MIN_TUBE_M) return { ok: false, reason: `short (${Math.round(L)} m)`, length: L };
-  const W = path.half + WALKWAY_M;
-  let wall = cutCover ? CC_WALL_M : low ? LOW_WALL_M : WALL_M;
-  const arch = cutCover ? CC_ARCH_M : low ? LOW_ARCH_M : archRise(W);
+  if (L < (path.foot ? FOOT_MIN_TUBE_M : MIN_TUBE_M)) return { ok: false, reason: `short (${Math.round(L)} m)`, length: L };
+  const W = path.half + (path.foot ? FOOT_SIDE_M : WALKWAY_M);
+  let wall = cutCover ? CC_WALL_M : low ? (path.foot ? FOOT_WALL_M : LOW_WALL_M) : WALL_M;
+  const arch = cutCover ? CC_ARCH_M : low ? (path.foot ? FOOT_ARCH_M : LOW_ARCH_M) : archRise(W);
   let crown = wall + arch;                     // inner crown over the road
   let need = crown + LINING_M + (cutCover ? CC_COVER_M : low ? LOW_COVER_M : MIN_COVER_M); // ground over the road
   // (a low box: the lid as it stands across the lanes, the lower of its two sides
@@ -1175,11 +1200,16 @@ function solveTunnelAs(path, { groundAt, approaches = [null, null], isFreeEnd = 
     for (let i = lo; i < hi; i++) clear.push(g[i] - z[i] - LINING_M - LOW_COVER_M);
     clear.sort((a, b) => a - b);
     const mid = clear.length ? clear[Math.floor(clear.length / 2)] : crown;
-    const floor = Number.isFinite(path.maxheight) && path.maxheight > 0 ? Math.min(LOW_MIN_CROWN_M, path.maxheight + MAXHEIGHT_PAD_M) : LOW_MIN_CROWN_M;
+    const lowest = path.foot ? FOOT_MIN_CROWN_M : LOW_MIN_CROWN_M;
+    const floor = Number.isFinite(path.maxheight) && path.maxheight > 0 ? Math.min(lowest, path.maxheight + MAXHEIGHT_PAD_M) : lowest;
     const fit = clamp(mid, floor, crown);
     if (fit < crown) { wall = fit - arch; crown = fit; need = crown + LINING_M + LOW_COVER_M; }
   }
-  const covered = (i) => g[i] - z[i] >= need - (low ? LOW_FILL_M : 0) - 1e-6;
+  // (a chunk of a chunked level, on a tunnel the level solved whole: the tube is where the whole tunnel has it.
+  // A chunk's part with no cover of its own, a stretch the whole tunnel carries through as tube, was left on the
+  // ground there against the level's verdict: Chicago's North Garvey Court, 2026-12-11)
+  const lt = levelTube ? st.map((p) => levelTube(p.x, p.y)) : null;
+  const covered = (i) => (lt && lt[i] != null ? lt[i] : g[i] - z[i] >= need - (low ? lowFillOf(path) : 0) - 1e-6);
   // (a chunked level: an end at the chunk's edge where the neighbour has this road in the open is no free end: the
   // tube starts where the road is first under cover, as at any portal, not at the chunk's edge)
   if (free[0] && known(0) && !covered(0)) free[0] = false;
@@ -1226,7 +1256,7 @@ function solveTunnelAs(path, { groundAt, approaches = [null, null], isFreeEnd = 
   }
   const tubeLength = st[iN].s - st[iS].s;
   // (a low box under a street crossing it: the street's width is its length, a real structure however short)
-  const minTube = streetLid ? MIN_LOW_UNDER_STREET_M : MIN_TUBE_M;
+  const minTube = path.foot ? FOOT_MIN_TUBE_M : streetLid ? MIN_LOW_UNDER_STREET_M : MIN_TUBE_M;
   if (st[c1].s - st[c0].s < minTube) return { ok: false, reason: `bore only ${Math.round(st[c1].s - st[c0].s)} m under ground`, length: L };
   const exposed = [...roofed];
   if (bridged[0] && c0 > 0) exposed.push([st[0].s, st[c0].s]);
@@ -1236,7 +1266,20 @@ function solveTunnelAs(path, { groundAt, approaches = [null, null], isFreeEnd = 
   let short = 0;
   let maxFill = 0;
   const dips = [];
-  for (let i = c0; i <= c1; i++) {
+  // (a chunk's part of a tunnel the level solved whole: c0 to c1 is where the whole tunnel is tube, which runs on
+  // past its last covered station to its mouth (a low box's lid ends in a step, a raw portal stands out of the
+  // slope). The whole tunnel's dips are counted between its covered ends, so this part's are too: between the
+  // first and last station with cover of its own, where it has any. Counted to the mouth, the thinning cover
+  // there was a "dip" 4.3 m deep and 116 m long, and a rail tunnel the whole map builds as a low box was left on
+  // the ground by the chunk that held it: Chicago, 2026-12-11)
+  let d0 = c0; let d1 = c1;
+  if (lt) {
+    const own = (i) => g[i] - z[i] >= need - (low ? lowFillOf(path) : 0) - 1e-6;
+    let o0 = -1; let o1 = -1;
+    for (let i = c0; i <= c1; i++) if (own(i)) { if (o0 < 0) o0 = i; o1 = i; }
+    if (o0 >= 0 && o1 > o0) { d0 = o0; d1 = o1; }
+  }
+  for (let i = d0; i <= d1; i++) {
     const lack = need - (g[i] - z[i]);
     if (lack <= 0) continue;
     short++;
@@ -1246,12 +1289,16 @@ function solveTunnelAs(path, { groundAt, approaches = [null, null], isFreeEnd = 
     else dips.push({ from: i, to: i, depth: lack });
   }
   for (const dip of dips) dip.length = st[dip.to].s - st[dip.from].s + STEP_M;
-  const tooDeep = dips.find((dip) => dip.depth > MAX_FILL_M && (dip.length > NOTCH_M || dip.depth > NOTCH_FILL_M));
+  // (a footpath's underpass: no ground heaped metres high over a path, FOOT_MAX_FILL_M)
+  const fillMost = path.foot ? FOOT_MAX_FILL_M : MAX_FILL_M;
+  const tooDeep = dips.find((dip) => dip.depth > fillMost && (dip.length > NOTCH_M || dip.depth > NOTCH_FILL_M));
   // the profile, for diagnosing a tunnel left on the ground
   const profile = () => st.map((p, i) => ({ s: p.s, x: p.x, y: p.y, z: z[i], g: g[i] }));
   // (a low box under a lid a little lower than it all along is still under it: only a real gap counts)
-  const shortCount = low ? dips.reduce((m, dip) => m + (dip.depth > LOW_FILL_M ? dip.to - dip.from + 1 : 0), 0) : short;
-  if (shortCount / (c1 - c0 + 1) > MAX_SHORT_SHARE) return { ok: false, reason: 'mostly not under ground in the elevation data', length: L, profile: profile() };
+  const shortCount = low ? dips.reduce((m, dip) => m + (dip.depth > lowFillOf(path) ? dip.to - dip.from + 1 : 0), 0) : short;
+  // (a chunk's part of a tunnel the level solved whole and built: where the whole tunnel is tube, so is this part)
+  const levelSaysTube = !!lt && lt.slice(c0, c1 + 1).filter((v) => v === true).length > (c1 - c0 + 1) / 2;
+  if (!levelSaysTube && shortCount / (d1 - d0 + 1) > MAX_SHORT_SHARE) return { ok: false, reason: 'mostly not under ground in the elevation data', length: L, profile: profile() };
   // A stretch too thinly covered to fill, on a way that is a tunnel for most of
   // its length: one OSM way often runs through bores and galleries in turn
   // (the D 902 along Lac du Chevril: 1.3 km tagged tunnel=yes, 96 m of it a
@@ -1261,7 +1308,7 @@ function solveTunnelAs(path, { groundAt, approaches = [null, null], isFreeEnd = 
   // made up, the ground in it opened, arcade openings where the open air is
   // beside it; the rest is built as before. A road hanging in the air along
   // the stretch (the data and the map disagree) is still left on the ground.
-  const deepDip = (dip) => dip.depth > MAX_FILL_M && (dip.length > NOTCH_M || dip.depth > NOTCH_FILL_M);
+  const deepDip = (dip) => dip.depth > fillMost && (dip.length > NOTCH_M || dip.depth > NOTCH_FILL_M);
   if (tooDeep) {
     const bedded = (dip) => { for (let i = dip.from; i <= dip.to; i++) if (g[i] - z[i] < OPEN_RUN_BED_M) return false; return true; };
     const deep = dips.filter(deepDip);
@@ -1382,6 +1429,8 @@ function solveTunnelAs(path, { groundAt, approaches = [null, null], isFreeEnd = 
   // (a chunked level: the neighbour's heights again, exactly, after the curves)
   let seamHeld = 0;
   if (kz) for (const p of all) { const h = knownZ(p.x, p.y); if (Number.isFinite(h)) { p.z = h; seamHeld++; } }
+  // (a footpath's underpass: a smaller face round a person's opening)
+  const headGrow = path.foot ? FOOT_HEAD_GROW_M : RAW_HEAD_GROW_M;
   const tunnel = {
     ok: true,
     ...(seamHeld ? { seam: { held: seamHeld, shift: seamShift } } : {}),
@@ -1405,7 +1454,7 @@ function solveTunnelAs(path, { groundAt, approaches = [null, null], isFreeEnd = 
     W, wall, arch, crown, need,
     // headwall top over the road: a bore's tall face, a box's to the street
     // (a low box: its headwall just over the lid, not a bore's tall face standing out of a lawn)
-    headTop: cutCover ? need + CC_HEAD_OVER_M : low ? need + CC_HEAD_OVER_M + RAW_HEAD_GROW_M : HEAD_TOP_M + (raw ? RAW_HEAD_GROW_M : 0),
+    headTop: cutCover ? need + CC_HEAD_OVER_M : low ? need + CC_HEAD_OVER_M + headGrow : HEAD_TOP_M + (raw ? RAW_HEAD_GROW_M : 0),
     // per portal [start, end]: a box's headwall up to the street behind it
     // (Deck Park's east portals: the street 10.3 m over the road where the
     // freeway is sunk deeper; at the cover height the street behind was cut
@@ -1426,7 +1475,7 @@ function solveTunnelAs(path, { groundAt, approaches = [null, null], isFreeEnd = 
       // At that height Val d'Isère's headwalls stood 2.4 m and more over the town's ground, square blocks round every
       // portal; the real portals are openings flush in a wall under the street, Mapillary. Under a lid higher than
       // that (Deck Park's), taller walls raised the backfill over the sidewalks on the street)
-      if (low) return Math.min(need + CC_HEAD_OVER_M + RAW_HEAD_GROW_M, Math.max(need, street) + CC_HEAD_OVER_M);
+      if (low) return Math.min(need + CC_HEAD_OVER_M + headGrow, Math.max(need, street) + CC_HEAD_OVER_M);
       return Math.max(need, street) + CC_HEAD_OVER_M;
     }),
     length: L, tubeLength, fill: maxFill, short,
@@ -1446,12 +1495,12 @@ function solveTunnelAs(path, { groundAt, approaches = [null, null], isFreeEnd = 
   // wall set at a slant to the grid stood up its face as dark triangles to two thirds of its height: Fizz_Mechanic's
   // portals by Lac du Chevril, the funicular's bottom portal)
   tunnel.wingT = Math.max(3, 2 * Math.SQRT2 * squareSize + 0.2);
-  tunnel.wingD = W + LINING_M + WING_GAP_M;
-  tunnel.headHalf = Math.max(W + LINING_M + HEAD_SIDE_M, tunnel.wingD + tunnel.wingT + 1);
+  tunnel.wingD = W + LINING_M + (path.foot ? FOOT_WING_GAP_M : WING_GAP_M);
+  tunnel.headHalf = Math.max(W + LINING_M + (path.foot ? FOOT_HEAD_SIDE_M : HEAD_SIDE_M), tunnel.wingD + tunnel.wingT + 1);
   // the terrain as surveyed: bigger holes round the tube, so a headwall
   // bigger all round (taller, wider, deeper) hides their ragged edges
   if (tunnel.raw) {
-    tunnel.headHalf += RAW_HEAD_GROW_M;
+    tunnel.headHalf += headGrow;
     tunnel.headDepth *= 2;
     tunnel.stepAt = tunnel.headDepth / 2;
   }
@@ -1658,10 +1707,120 @@ const across = (t, n) => Math.max(0, Math.abs(n.d) - extraAt(t, t.line[n.i], Mat
 // the junction out, through the portal and the cutting, while the ramp stays
 // within ABSORB_MAX_M of its walls; past that the ramp climbs out in a trench
 // of its own.
-const ABSORB_MAX_M = 24;
+export const ABSORB_MAX_M = 24;
 const OPEN_GROUND_M = 0.5;         // ground between a branch and the tunnel's road under this over the road: open, no wall
 const SURFACE_BESIDE_BORE_M = 3;   // a surface road this far in past a portal is beside the bore, not joining its cutting
 const BRANCH_TRENCH_MAX_M = 400;
+
+/**
+ * Marks, in a north-up pixel mask (mask[r * W + c], r from the north; ws the grid's side in metres), every square
+ * whose ground lies inside one of the tubes (from tunnelTubes), between its floor (0.5 m under it counts) and its
+ * roof: the floor of a trench a tube was built through. Returns how many it marked; squares already set are left.
+ */
+export function markGroundInTubes(mask, W, H, ws, tubes, groundAt) {
+  let inside = 0;
+  for (const { box, pts } of tubes) {
+    const c0 = Math.max(0, Math.floor((box[0] / ws + 0.5) * W)); const c1 = Math.min(W - 1, Math.ceil((box[2] / ws + 0.5) * W));
+    const r0 = Math.max(0, Math.floor((0.5 - box[3] / ws) * H)); const r1 = Math.min(H - 1, Math.ceil((0.5 - box[1] / ws) * H));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      if (mask[r * W + c]) continue;
+      const x = ((c + 0.5) / W - 0.5) * ws; const y = (0.5 - (r + 0.5) / H) * ws; let g = null;
+      for (let k = 0; k + 1 < pts.length; k++) {
+        const p = pts[k]; const q = pts[k + 1]; const ux = q[0] - p[0]; const uy = q[1] - p[1]; const L2 = ux * ux + uy * uy;
+        const f = L2 > 0 ? Math.max(0, Math.min(1, ((x - p[0]) * ux + (y - p[1]) * uy) / L2)) : 0;
+        if (Math.hypot(p[0] + ux * f - x, p[1] + uy * f - y) > p[2] + (q[2] - p[2]) * f) continue;
+        g ??= groundAt(x, y);
+        if (g > p[4] + (q[4] - p[4]) * f - 0.5 && g < p[3] + (q[3] - p[3]) * f) { mask[r * W + c] = 1; inside++; break; }
+      }
+    }
+  }
+  return inside;
+}
+
+/**
+ * Where a side tunnel (xy from its junction in t's tube outwards, half its road's half width) gets a bore of its
+ * own. The main tube is widened beside the side road (a bay) up to a station where that road, with its own tube's
+ * walls, has room beside the tube's normal wall; there the bay ends in a wall across (the step back to the tube's
+ * width), and the side tube starts through an opening in that wall.
+ * Returns { xy (the side tube's line, from just inside the bay's end wall), z (t's road height there), inside (m of
+ * the side road in t's tube), widen: [[i, key, w]] (the bay: t's stations and their new half widths), opening:
+ * { i, j, side, f0, f1 } (the stretch of the end wall's panel that is open) }, or null when it never leaves the tube
+ * that way (it leaves squarely, or the bay would be wider than a tube takes).
+ */
+const SIDE_MIN_COS = 0.42;   // a side road leaving at more than about 65 deg from the tube's line: no bay's end wall for it
+export function sideTunnelStart(t, xy, half) {
+  const st = stations(xy);
+  const hw = half + LINING_M;
+  const widen = new Map();
+  let k0 = -1; let cut = null;
+  const seen = [];
+  for (let k = 1; k < st.length; k++) {
+    const n = nearestOnTunnel(t, st[k].x, st[k].y, t.W + ABSORB_MAX_M + 40);
+    if (!n || n.beyond || n.into <= 0) return null;
+    const p = t.line[n.i]; const side = Math.sign(n.d) || 1;
+    const dx = st[k].x - st[k - 1].x; const dy = st[k].y - st[k - 1].y; const dl = Math.hypot(dx, dy) || 1;
+    const cos = Math.abs((dx * p.tx + dy * p.ty) / dl);
+    const m = hw / Math.max(cos, SIDE_MIN_COS);
+    seen.push({ k, i: n.i, side, d: Math.abs(n.d) });
+    if (Math.abs(n.d) - m - 0.5 > t.W + extraAt(t, p, side) + LINING_M) {
+      if (cos < SIDE_MIN_COS || n.i + 1 > t.iN) return null;
+      k0 = k; cut = { i: n.i, side, wide: Math.abs(n.d) + m + 1, z: n.z };
+      break;
+    }
+  }
+  if (!cut || cut.wide - t.W > ABSORB_MAX_M) return null;
+  const key = cut.side > 0 ? 'wr' : 'wl';
+  const put = (i, w) => { if (i >= t.iS && i <= cut.i) widen.set(i, Math.max(widen.get(i) ?? 0, w, t.line[i][key] ?? t.W)); };
+  for (const q of seen) { if (q.side !== cut.side) continue; for (const i of [q.i - 1, q.i, q.i + 1]) put(i, q.d + half + WALKWAY_M); }
+  put(cut.i, cut.wide); put(cut.i - 1, cut.wide);
+  // the end wall's panel: from the bay's corner at the last wide station to the tube's wall at the next
+  const pa = t.line[cut.i]; const pb = t.line[cut.i + 1];
+  const nrm = (p) => { const nx = -p.ty; const ny = p.tx; const sgn = (st[k0].x - p.x) * nx + (st[k0].y - p.y) * ny < 0 ? -1 : 1; return [nx * sgn, ny * sgn]; };
+  const na = nrm(pa); const nb = nrm(pb);
+  const wa = widen.get(cut.i); const wb = pb[key] ?? t.W;
+  const A = [pa.x + na[0] * wa, pa.y + na[1] * wa]; const B = [pb.x + nb[0] * wb, pb.y + nb[1] * wb];
+  const ab = [B[0] - A[0], B[1] - A[1]]; const abL = Math.hypot(ab[0], ab[1]);
+  for (let k = Math.max(1, k0 - 2); k < st.length; k++) {
+    const P = st[k - 1]; const Q = st[k]; const r = [Q.x - P.x, Q.y - P.y];
+    const den = r[0] * ab[1] - r[1] * ab[0];
+    if (Math.abs(den) < 1e-9) continue;
+    const u = ((A[0] - P.x) * ab[1] - (A[1] - P.y) * ab[0]) / den;
+    const f = ((A[0] - P.x) * r[1] - (A[1] - P.y) * r[0]) / den;
+    if (u < 0 || u > 1 || f < 0 || f > 1) continue;
+    const rl = Math.hypot(r[0], r[1]);
+    const sin = Math.abs(den) / (rl * abL); const cos = Math.abs(r[0] * ab[0] + r[1] * ab[1]) / (rl * abL);
+    if (sin < 0.3) return null;
+    const mouth = (hw + 0.2) / sin / abL;
+    const sX = P.s + (Q.s - P.s) * u;
+    const s0 = Math.max(st[0].s + STEP_M, sX - (hw * cos) / sin - 0.3);
+    const at = (s) => { let i = 1; while (i < st.length - 1 && st[i].s < s) i++; const a = st[i - 1]; const b = st[i]; const g = (s - a.s) / ((b.s - a.s) || 1); return [a.x + (b.x - a.x) * g, a.y + (b.y - a.y) * g]; };
+    const rest = [at(s0), ...st.filter((q) => q.s > s0 + 0.5).map((q) => [q.x, q.y])];
+    if (rest.length < 3) return null;
+    return {
+      xy: rest, z: cut.z, inside: s0, widen: [...widen].map(([i, w]) => [i, key, w]),
+      opening: { i: cut.i, j: cut.i + 1, side: cut.side, f0: Math.max(0, f - mouth), f1: Math.min(1, f + mouth) },
+    };
+  }
+  return null;
+}
+
+/**
+ * Would tunnel b's tube cut into tunnel a's, and can a take it in? True when every station of b's tube lies inside
+ * a's (between a's portals, near enough for absorbBranch to widen a round it) and at least one is nearer a's line
+ * than the two tubes' walls allow. Twin bores a tube's width apart stay two tunnels.
+ */
+export function tubesCollide(a, b) {
+  if (!a?.line || !b?.line || a === b) return false;
+  let hit = false;
+  for (let i = b.iS; i <= b.iN; i++) {
+    const p = b.line[i];
+    const n = nearestOnTunnel(a, p.x, p.y, a.W + ABSORB_MAX_M + 10);
+    if (!n || n.beyond || n.into < 0) return false;
+    if (Math.abs(n.d) + b.W - a.W > ABSORB_MAX_M) return false;
+    if (Math.abs(n.d) < a.W + b.W + 2 * LINING_M) hit = true;
+  }
+  return hit;
+}
 
 /**
  * Take a branch into a solved tunnel: branch { xy (from the junction
@@ -1711,7 +1870,9 @@ export function absorbBranch(t, branch, { groundAt }) {
   // the widening without steps: each side a little smoothed (a max over its neighbours)
   for (const key of ['wl', 'wr']) {
     const v = t.line.map((p) => p[key] ?? t.W);
-    t.line.forEach((p, i) => { p[key] = Math.max(...v.slice(Math.max(0, i - 2), i + 3)); });
+    // (a side tunnel's end wall is a step in the width: it stays where it is)
+    const held = (i) => (t.sideOpenings || []).some((w) => (w.side > 0 ? 'wr' : 'wl') === key && i > w.i - 3 && i <= w.i + 2);
+    t.line.forEach((p, i) => { if (!held(i)) p[key] = Math.max(...v.slice(Math.max(0, i - 2), i + 3)); });
   }
   t.maxExtra = Math.max(0, ...t.line.map((p) => Math.max(p.wl, p.wr) - t.W));
   // then on its own: rising from the road's height to the ground
@@ -1749,13 +1910,35 @@ const BESIDE_REACH_M = 40;             // roads this far off the line count
  * t.foreign (the ones near it) and t.clear[side] (per line index, the gap
  * from the line to the nearest one's edge that side, or Infinity); the
  * wingwalls are refitted to it.
+ * neighbours: the other built tunnels. Their roads are not "other roads" (each grades its own ground), but a
+ * headwall or a wingwall keeps clear of their tubes and cuttings as it does of a road: three single-track tunnels
+ * side by side, ending at different places, each had its neighbour's headwall standing across its tube (Chicago
+ * Subdivision south of Union Station, 2026-12-11).
  */
-export function fitBesideRoads(t, roads, groundAt) {
+export function fitBesideRoads(t, roads, groundAt, neighbours = []) {
   const box = tunnelReach(t);
   t.foreign = roads.filter((r) => r.xy.some(([x, y]) => x > box[0] - BESIDE_REACH_M && x < box[2] + BESIDE_REACH_M && y > box[1] - BESIDE_REACH_M && y < box[3] + BESIDE_REACH_M));
   t.clear = { [-1]: t.line.map(() => Infinity), [1]: t.line.map(() => Infinity) };
-  if (!t.foreign.length) return t;
   const reach = t.headHalf + (t.maxExtra || 0) + 2;
+  const beside = neighbours.filter((u) => {
+    if (u === t || u.kind === 'gallery' || !u.line?.length) return false;
+    const ub = tunnelReach(u);
+    return !(ub[0] > box[2] + reach || ub[2] < box[0] - reach || ub[1] > box[3] + reach || ub[3] < box[1] - reach);
+  });
+  if (!t.foreign.length && !beside.length) return t;
+  // is (x, y) in a neighbouring tunnel's tube or on its cutting's floor?
+  const inNeighbour = (x, y) => {
+    for (const u of beside) {
+      const half = u.W + LINING_M;
+      for (let k = 0; k + 1 < u.line.length; k++) {
+        const a = u.line[k]; const b = u.line[k + 1]; const ux = b.x - a.x; const uy = b.y - a.y; const L2 = ux * ux + uy * uy;
+        const f = L2 > 0 ? Math.max(0, Math.min(1, ((x - a.x) * ux + (y - a.y) * uy) / L2)) : 0;
+        if ((a.x + ux * f - x) ** 2 + (a.y + uy * f - y) ** 2 <= half * half) return true;
+      }
+    }
+    return false;
+  };
+  let pulled = 0;
   t.line.forEach((p, i) => {
     // only round the portals and along the cuttings
     if (p.kind !== 'cut' && Math.min(Math.abs(i - t.iS), Math.abs(i - t.iN)) * STEP_M > t.headDepth + BACKFILL_M) return;
@@ -1763,10 +1946,12 @@ export function fitBesideRoads(t, roads, groundAt) {
       // (the last step short of it: the edge is somewhere in the step)
       for (let o = 0; o <= reach; o += 0.25) {
         const [x, y] = lateral(p, side * o);
-        if (onForeignRoad(t, x, y, 0)) { t.clear[side][i] = Math.max(0, o - 0.25); break; }
+        if (t.foreign.length && onForeignRoad(t, x, y, 0)) { t.clear[side][i] = Math.max(0, o - 0.25); break; }
+        if (beside.length && inNeighbour(x, y)) { t.clear[side][i] = Math.max(0, o - 0.25); pulled++; break; }
       }
     }
   });
+  if (pulled) t.besideTunnels = pulled;
   t.wings = wingTops(t, groundAt);
   return t;
 }
@@ -2345,7 +2530,30 @@ export function onCuttingFloor(t, n, pad = 0) {
   return across(t, n) <= half + pad;
 }
 
+/**
+ * The built tubes as plain data, for what stands over them (services/beamngBuildings.js: a building mapped over a
+ * tunnel opens its walls over the tube): [{ box: [x0, y0, x1, y1], pts: [[x, y, half, top, floor]] }], one point a
+ * station of the tube, half its width with the lining, top the lining's outer top and floor the road, both in the
+ * tunnels' heights (over the terrain's lowest).
+ */
+export function tunnelTubes(tunnels) {
+  const out = [];
+  for (const t of tunnels || []) {
+    if (!t?.line || t.kind === 'gallery' || !(t.iN > t.iS)) continue;
+    const pts = [];
+    for (let i = t.iS; i <= t.iN; i++) {
+      const p = t.line[i];
+      pts.push([p.x, p.y, Math.max(p.wl ?? t.W, p.wr ?? t.W) + LINING_M, p.z + t.crown + LINING_M, p.z]);
+    }
+    const half = Math.max(...pts.map((q) => q[2]));
+    out.push({ box: [Math.min(...pts.map((q) => q[0])) - half, Math.min(...pts.map((q) => q[1])) - half, Math.max(...pts.map((q) => q[0])) + half, Math.max(...pts.map((q) => q[1])) + half], pts });
+  }
+  return out;
+}
+
 /** Is (x, y, z..zTop) inside a tunnel's structure (tube, headwalls, wingwalls)? */
+/** How far in front of a portal's face a tunnel's opening is kept clear of anything standing (hitsTunnel). */
+export const TUNNEL_MOUTH_CLEAR_M = 6;
 export function hitsTunnel(tunnels, x, y, z, zTop = z) {
   for (const t of tunnels) {
     if (!t.box) t.box = tunnelReach(t);
@@ -2357,7 +2565,11 @@ export function hitsTunnel(tunnels, x, y, z, zTop = z) {
     const inTube = n.into >= -0.5 && ad <= (arcH ? galleryRoofHalf(t) : t.W + LINING_M) + 0.5;
     const inCut = n.into < 0 && t.line[n.i].kind === 'cut' && ad <= wingDAt(t, n.i, Math.sign(n.d) || 1) + wingTAt(t, n.i, Math.sign(n.d) || 1) + 0.5 && t.wings[Math.sign(n.d) || 1].has(n.i);
     const inHead = n.into >= -0.5 && n.into <= t.headDepth + 0.5 && ad <= t.headHalf + 0.5;
-    if (!(inTube || inCut || inHead)) continue;
+    // (the mouth: the tube's opening carried a few metres out in front of the portal. A wall mapped on the street over
+    // a portal follows the ground, and 0.7 m in front of the portal's face the ground is the track's cutting: its
+    // panels stood across the track at the mouth. Chicago's tracks south of Union Station, 2026-12-11)
+    const inMouth = n.into < -0.5 && n.into >= -TUNNEL_MOUTH_CLEAR_M && ad <= t.W + LINING_M + 0.5;
+    if (!(inTube || inCut || inHead || inMouth)) continue;
     if (zTop >= n.z - 1 && z <= n.z + (inHead ? headTopAt(t, n.s) : t.crown + LINING_M) + 0.5) return true;
   }
   // gallery windows: the passage and its face plate
@@ -2482,10 +2694,22 @@ export function buildTubeGeometry(t) {
         // the segment (the wall drawn under and over the opening)
         const open = new Map((t.windows || []).filter((w) => i >= w.i && i < w.j)
           .map((w) => [w.side > 0 ? loop.length - 2 : 0, w.kind === 'gallery' ? [WINDOW_CURB_M, t.wall] : [w.sill, Math.min(t.wall, w.spring)]]));
+        // (a side tunnel's mouth in the wall: open from the road to the wall's top)
+        for (const w of t.sideOpenings || []) if (i >= w.i && i < w.j) open.set(w.side > 0 ? loop.length - 2 : 0, [0, t.wall, w.f0 ?? 0, w.f1 ?? 1]);
         for (let k = 0; k < loop.length; k++) {
           if (open.has(k)) {
-            const [lo, hi] = open.get(k);
+            const [lo, hi, f0, f1] = open.get(k);
             const k2 = (k + 1) % loop.length;
+            // (a side tunnel's mouth: only its own stretch of the panel is open, the wall stands beside it)
+            if (f0 != null) {
+              const P = (f, c) => { const A = at(p, loop[c]); const B = at(q, loopQ[c]); return A.map((v, j) => v + (B[j] - v) * f); };
+              for (const [g0, g1] of [[0, f0], [f1, 1]]) {
+                if (g1 - g0 < 1e-3) continue;
+                const a = P(g0, k); const b = P(g0, k2); const c = P(g1, k); const d = P(g1, k2);
+                T.tri(a, b, c, [[0, 0], [1, 0], [0, 1]], want);
+                T.tri(b, d, c, [[1, 0], [1, 1], [0, 1]], want);
+              }
+            }
             const v0 = Math.min(loop[k][1], loop[k2][1]); const v1 = Math.max(loop[k][1], loop[k2][1]);
             const u = loop[k][0];
             for (const [b0, b1] of [[v0, lo], [hi, v1]]) {

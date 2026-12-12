@@ -49,6 +49,8 @@ export const CONTENT_GROUPS = [
   ] },
   { id: 'tunnels', items: [
     { id: 'tunnels', option: { includeTunnels: false } },
+    // (the underpasses of footpaths and cycleways mapped as tunnels: beamngPedestrian.js isFootTunnelWay)
+    { id: 'footTunnels' },
   ] },
   { id: 'railways', items: [
     { id: 'railways', tags: ['railway=rail', 'railway=light_rail', 'railway=subway', 'railway=tram', 'railway=narrow_gauge', 'railway=monorail', 'railway=funicular', 'railway=preserved'], option: { includeRailways: false } },
@@ -180,6 +182,20 @@ const WATER_ITEM = { river: 'rivers', lake: 'lakes', sea: 'sea' };
 const FOOT_WAYS = new Set(['footway', 'path', 'cycleway', 'steps', 'bridleway', 'pedestrian', 'corridor']);
 /** A footbridge: a path, cycleway or flight of steps mapped as a bridge (no road's bridge). */
 export const footBridgeOf = (f) => f?.type === 'road' && FOOT_WAYS.has(f.tags?.highway) && !!f.tags?.bridge && f.tags.bridge !== 'no';
+const FOOT_TUNNEL_WAYS = new Set(['footway', 'cycleway', 'path', 'bridleway']);
+/**
+ * A footpath's or a cycleway's tunnel that the export may build as an underpass (services/beamngTunnels.js, a foot
+ * tunnel): tunnel=yes on a footway, cycleway, path or bridleway. Not a passage inside a building or a station
+ * (indoor=yes, a level below 0), not steps, not an area, not a bridge. Asked for on the Discord 2026-12-05:
+ * "pedestrian bridges and tunnels don't generate".
+ */
+export function footTunnelOf(f) {
+  const t = f?.tags || {};
+  if (f?.type !== 'road' || !FOOT_TUNNEL_WAYS.has(t.highway) || !(f.geometry?.length >= 2)) return false;
+  if (String(t.tunnel ?? '').toLowerCase() !== 'yes' || t.area === 'yes' || (t.bridge && t.bridge !== 'no')) return false;
+  if (t.footway === 'traffic_island' || t.footway === 'access_aisle' || t.indoor === 'yes' || String(t.level ?? '').startsWith('-')) return false;
+  return true;
+}
 /** The features left with the footbridges taken out (their stretch of path with them): { features, removed }. */
 export function filterFootBridges(features, options) {
   if (!Array.isArray(features) || contentOn(options, 'footBridges')) return { features, removed: 0 };
@@ -301,6 +317,7 @@ const PATH_HIGHWAYS = new Set(['footway', 'path', 'cycleway', 'bridleway', 'pede
 export function itemOfFeature(f) {
   const t = f?.tags || {};
   if (footBridgeOf(f)) return 'footBridges';
+  if (footTunnelOf(f)) return 'footTunnels';
   for (const it of TAGGED) if (matchParsed(t, it.exact, it.anyValue) && !(f.type === 'road' && it.id === 'railways')) return it.id;
   switch (f?.type) {
     case 'road': return PATH_HIGHWAYS.has(t.highway) ? 'paths' : 'roadSurfaces';

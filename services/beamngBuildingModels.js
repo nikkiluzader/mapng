@@ -104,6 +104,7 @@ async function buildBuildingsOnWorkers(terrainData, features, project, options) 
     passages: ctx.streets.passages,
     texturePack: options.texturePack || null,
     ownsSpec: options.ownsSpec || null,
+    tubes: options.tubes || null,
   };
   // (options.onTile: each finished tile handed over as its share comes back, and only what it returns kept:
   // collected whole, a downtown's tiles were all in memory at once at the end of this step)
@@ -144,7 +145,7 @@ async function buildBuildingsOnWorkers(terrainData, features, project, options) 
   return { count, stats, tileDaes, meshes, triangles };
 }
 
-export async function generateOSMObjectsDAE(terrainData, worldSize, reportStats = null, { raceways = [], gateRoads = [], dams = null, replace = null, onTile = null, onStatus = null, texturePack = null } = {}) {
+export async function generateOSMObjectsDAE(terrainData, worldSize, reportStats = null, { raceways = [], gateRoads = [], dams = null, replace = null, onTile = null, onStatus = null, texturePack = null, tubes = null } = {}) {
   onStatus?.('choose');
   if (!terrainData.osmFeatures?.length) return null;
 
@@ -160,7 +161,7 @@ export async function generateOSMObjectsDAE(terrainData, worldSize, reportStats 
   const { features, stats: partStats } = resolveBuildingParts(mapFeatures);
   console.log(`[BeamNG Export Service] Building parts (building:part): ${partStats.parts ? `${partStats.parts} mapped; ${partStats.built} built in place of ${partStats.outlinesReplaced} outline(s) (${partStats.raised} start above the ground, ${partStats.orphanParts} with no outline round them); ${partStats.partsDropped} left out under an outline they cover less than half of (the outline is built)` : 'none mapped here'}.`);
   const project = (lat, lng) => geoToWorldPoint(lat, lng, terrainData, squareSize, 0);
-  const buildOptions = { texturePack, onTile, onStatus, ownsSpec: exportState.chunkOwnsSpec, maxBuildings: exportState.caps.buildings, tileM: buildingTileSize(worldSize), squareSize, groundAt: terrainGroundAt(terrainData, squareSize), drape: terrainDrape(terrainData, squareSize), raceways, gateRoads, dams };
+  const buildOptions = { texturePack, tubes, onTile, onStatus, ownsSpec: exportState.chunkOwnsSpec, maxBuildings: exportState.caps.buildings, tileM: buildingTileSize(worldSize), squareSize, groundAt: terrainGroundAt(terrainData, squareSize), drape: terrainDrape(terrainData, squareSize), raceways, gateRoads, dams };
   const parallel = await buildBuildingsOnWorkers(terrainData, features, project, buildOptions);
   let buildingCount; let buildingStats; let tileDaes; let meshCount; let triangles;
   if (parallel) {
@@ -173,6 +174,7 @@ export async function generateOSMObjectsDAE(terrainData, worldSize, reportStats 
     tileDaes = await buildBuildingTileDAEs(built.tiles || []);
     if (onTile) tileDaes = tileDaes.map(onTile);
   }
+  console.log(`[BeamNG Export Service] Buildings over tunnels: ${tubes?.length || 0} built tube(s) looked at; ${buildingStats?.details?.overTunnels || 0} stretch(es) of wall standing in a tube start on its roof instead of the ground under it.`);
   if (exportState.chunkOwnsSpec) console.log(`[BeamNG Export Service] Chunk: ${buildingStats?.otherChunk || 0} building(s), fountain(s), pool(s), field(s) and stand(s) whose middle is outside its core left to their own chunks (each mesh built once).`);
   if (reportStats) {
     reportStats.built = buildingCount;

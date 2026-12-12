@@ -169,6 +169,28 @@ export function laneChangeCrossing(tags = {}, counts) {
   };
 }
 
+/**
+ * What the lane-change tags say about the line between the two directions of a two-way road: { fwd, back }, each false
+ * (that direction's lane next to the oncoming traffic may not leave toward it) or null (nothing said). The lane next
+ * to the centre is the first of its list where traffic keeps right, the last where it keeps left; "no" forbids any
+ * change, not_left / not_right the one toward the centre. A "yes" there says nothing: the wiki reads it as the lane's
+ * own side only ("on the leftmost lane equivalent to not_left"). overtaking=* comes first where it is mapped.
+ */
+export function centreCrossingFromChange(tags = {}, counts) {
+  if (!counts || counts.oneWay) return { fwd: null, back: null };
+  const lh = !!counts.leftHand;
+  const parse = (v) => (v === undefined || String(v).trim() === '' ? null : String(v).split('|').map((x) => x.trim().toLowerCase()));
+  const side = (dir, n) => {
+    if (!(n >= 1)) return null;
+    const lanes = parse(tags[`change:lanes:${dir}`]);
+    const list = lanes && lanes.length === n ? lanes : (() => { const p = parse(tags[`change:${dir}`] ?? tags.change); return p && p.length === 1 ? Array(n).fill(p[0]) : null; })();
+    if (!list) return null;
+    const v = lh ? list[n - 1] : list[0];
+    return v === 'no' || v === (lh ? 'not_right' : 'not_left') ? false : null;
+  };
+  return { fwd: side('forward', counts.fwd ?? counts.nF), back: side('backward', counts.back ?? counts.nB) };
+}
+
 export function buildLineMarkingLayers(highway, tags = {}, styleHalfWidth = 3.5, options = {}) {
   const style = options.style === 'white' ? 'white' : 'americas';
   const majorRoad = MAJOR_ROAD_MARKINGS.has(highway);
@@ -229,19 +251,46 @@ export function buildLineMarkingLayers(highway, tags = {}, styleHalfWidth = 3.5,
   // follows node order, so its lanes occupy the negative-offset (right) side.
   if (2 * styleHalfWidth >= CENTRE_LINE_MIN_WIDTH_M) {
     const centerOffset = -edgeOffset + 2 * edgeOffset * shareAt(nF, lanes);
-    let centre;
-    if (style === 'americas') {
-      centre = overtaking === 'yes'
-        ? { material: GLOBAL_DECAL_MATERIALS.lineYellowDashed, width: 0.15 }
-        : { material: GLOBAL_DECAL_MATERIALS.lineYellowDouble, width: 0.4 };
+    // The centre line, from overtaking=* (the OSM wiki's Key:change leaves the line between the two directions to
+    // it: a lane's "left" there is its own direction's next lane). yes / both: either side may cross, dashed; no:
+    // neither, solid (a double line where a direction has two lanes or more, and everywhere in the Americas);
+    // forward / backward, or overtaking:forward / :backward: one side only, a solid line and a dashed one side by
+    // side, the dashed on the side that may cross (thecoachtoma, Discord 2026-12-01 and 2026-12-12: "solid /
+    // double solid / dashed and their mixes on the lines"). Untagged: the region's habit, as before.
+    // Where overtaking is not mapped, change=* / change:lanes:* of the lane next to the centre (no, or not toward
+    // the centre) forbids that direction's crossing: centreCrossingFromChange.
+    const yn = (v) => { const x = String(v ?? '').trim().toLowerCase(); return x === 'yes' ? true : x === 'no' ? false : null; };
+    let fwdMay = yn(tags['overtaking:forward']); let backMay = yn(tags['overtaking:backward']);
+    if (overtaking === 'yes' || overtaking === 'both') { fwdMay ??= true; backMay ??= true; }
+    else if (overtaking === 'no') { fwdMay ??= false; backMay ??= false; }
+    else if (overtaking === 'forward') { fwdMay ??= true; backMay ??= false; }
+    else if (overtaking === 'backward') { fwdMay ??= false; backMay ??= true; }
+    // (no overtaking tag for a direction: what its lane-change tags say of the lane next to the centre)
+    const byChange = centreCrossingFromChange(tags, counts);
+    fwdMay ??= byChange.fwd; backMay ??= byChange.back;
+    // (one direction said, the other not: the other keeps the region's habit, but a line forbidden from one side in
+    // a region of dashed lines is still a mixed line, and in the Americas the unsaid side stays solid)
+    const tagged = fwdMay !== null || backMay !== null;
+    const habit = style === 'americas' ? false : true;   // (untagged: a double yellow in the Americas, dashed white elsewhere)
+    fwdMay ??= habit; backMay ??= habit;
+    const solid = style === 'americas' ? GLOBAL_DECAL_MATERIALS.lineYellowSingle : GLOBAL_DECAL_MATERIALS.lineWhite;
+    const dashed = style === 'americas' ? GLOBAL_DECAL_MATERIALS.lineYellowDashed : GLOBAL_DECAL_MATERIALS.lineWhiteDashed;
+    const centreBase = { renderPriority: 2, ...LINE_LAYER_BASE };
+    if (fwdMay && backMay) {
+      layers.push({ name: 'line_center', material: dashed, width: 0.15, offset: centerOffset, ...centreBase });
+    } else if (!fwdMay && !backMay) {
+      if (style === 'americas') layers.push({ name: 'line_center', material: GLOBAL_DECAL_MATERIALS.lineYellowDouble, width: 0.4, offset: centerOffset, ...centreBase });
+      else if (tagged && Math.min(nF, lanes - nF) >= 2) {
+        // (a double solid white: two lines, the game has no white pair in one material)
+        layers.push({ name: 'line_center', material: solid, width: MIXED_LINE_W_M, offset: centerOffset - MIXED_LINE_GAP_M, ...centreBase });
+        layers.push({ name: 'line_center_b', material: solid, width: MIXED_LINE_W_M, offset: centerOffset + MIXED_LINE_GAP_M, ...centreBase });
+      } else layers.push({ name: 'line_center', material: solid, width: 0.15, offset: centerOffset, ...centreBase });
     } else {
-      centre = overtaking === 'no'
-        ? { material: GLOBAL_DECAL_MATERIALS.lineWhite, width: 0.15 }
-        : { material: GLOBAL_DECAL_MATERIALS.lineWhiteDashed, width: 0.15 };
+      // (the forward lanes are on the frame's minus side where traffic keeps right, on its plus side where it keeps left)
+      const fwdSide = counts.leftHand ? 1 : -1; const dashSide = fwdMay ? fwdSide : -fwdSide;
+      layers.push({ name: 'line_center', material: dashed, width: MIXED_LINE_W_M, offset: centerOffset + dashSide * MIXED_LINE_GAP_M, ...centreBase });
+      layers.push({ name: 'line_center_solid', material: solid, width: MIXED_LINE_W_M, offset: centerOffset - dashSide * MIXED_LINE_GAP_M, ...centreBase });
     }
-    layers.push({
-      name: 'line_center', ...centre, offset: centerOffset, renderPriority: 2, ...LINE_LAYER_BASE,
-    });
   }
 
   let seps = 0;
@@ -390,7 +439,7 @@ export function getLayeredRoadDecals(centerNodes, highway, tags, styleHalfWidth,
     let trimStartM = 0;
     let trimEndM = 0;
     if (shouldTrimAtJunction) {
-      if (layer.name === 'line_center') {
+      if (layer.name.startsWith('line_center')) {   // (also the second line of a double or mixed centre line)
         trimStartM = Math.max(0, startTrim.center || 0);
         trimEndM = Math.max(0, endTrim.center || 0);
       } else if (offset > 0.01) {

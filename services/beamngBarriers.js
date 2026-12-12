@@ -370,7 +370,7 @@ function gateObjects(gates, ground, free, startIndex = 0) {
   return objects;
 }
 
-export function buildNativeBarrierObjects(terrainData, squareSize, biome = null, { skipAt = () => false, skipLineAt = () => false, gateWays = [], trackGates = [], gateFree = () => true, extra = [] } = {}) {
+export function buildNativeBarrierObjects(terrainData, squareSize, biome = null, { skipAt = () => false, skipLineAt = () => false, skipSpanAt = () => false, gateWays = [], trackGates = [], gateFree = () => true, extra = [] } = {}) {
   // (extra: barriers the exporter adds, e.g. guardrails along a road on a
   // dam; one with __zAt(x, y) stands on that surface, not the terrain)
   const features = [...(terrainData.osmFeatures?.filter((feature) => (
@@ -413,6 +413,7 @@ export function buildNativeBarrierObjects(terrainData, squareSize, biome = null,
   /**
    * Place repeated barrier panels along one OSM barrier polyline.
    */
+  let acrossTrack = 0;
   const pushFeatureInstances = (feature, asset, namePrefix) => {
     // (OSM's straight edges round a curve rounded off: a fountain's ring
     // wall came out a dozen-sided polygon; real corners stay square)
@@ -591,6 +592,8 @@ export function buildNativeBarrierObjects(terrainData, squareSize, biome = null,
       // not on a drawn road or under a deck (OSM's line, or the road's width,
       // put walls and fences across lanes where they meet)
       if (skipAt(at.x, at.y, at.z)) continue;
+      // (nor reaching across a drawn track, joint to joint)
+      if (skipSpanAt(j0.x, j0.y, j1.x, j1.y)) { acrossTrack++; continue; }
       let scaleZ = asset.scaleZ ?? 1;
       if (retainTop) {
         // base under the low side's ground (the tilt lowers one end's foot
@@ -731,6 +734,7 @@ export function buildNativeBarrierObjects(terrainData, squareSize, biome = null,
   const ground = terrainGroundAt(terrainData, squareSize);
   const gates = [...gatePlan.gates, ...trackGates];
   appendAll(objects, gateObjects(gates, ground, gateFree));
+  Object.defineProperty(objects, 'acrossTrack', { value: acrossTrack, enumerable: false });
   Object.defineProperty(objects, 'gateStats', {
     value: Object.entries(gates.reduce((c, g) => { c[g.style] = (c[g.style] || 0) + 1; return c; }, {})),
     enumerable: false,

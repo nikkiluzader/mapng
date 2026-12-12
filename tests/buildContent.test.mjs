@@ -169,3 +169,17 @@ test('road classes: each one leaves the data by its highway tags; Roads only kee
   assert.equal(itemOf({ type: 'road', tags: { highway: 'service' } }), 'serviceRoads');
   assert.equal(itemOf({ type: 'road', tags: { highway: 'footway' } }), 'paths');
 });
+
+test('footpath underpasses have their own switch, and only outdoor path tunnels count', async () => {
+  const { footTunnelOf } = await import('../services/buildContent.js');
+  const way = (tags) => ({ type: 'road', tags, geometry: [{ lat: 0, lng: 0 }, { lat: 0, lng: 0.001 }] });
+  assert.equal(footTunnelOf(way({ highway: 'footway', tunnel: 'yes' })), true);
+  assert.equal(footTunnelOf(way({ highway: 'cycleway', tunnel: 'yes', layer: '-1' })), true);
+  assert.equal(footTunnelOf(way({ highway: 'footway', tunnel: 'yes', indoor: 'yes' })), false, 'a passage inside a building');
+  assert.equal(footTunnelOf(way({ highway: 'footway', tunnel: 'yes', level: '-1' })), false, 'a station level');
+  assert.equal(footTunnelOf(way({ highway: 'footway', tunnel: 'building_passage' })), false);
+  assert.equal(footTunnelOf(way({ highway: 'steps', tunnel: 'yes' })), false);
+  assert.equal(footTunnelOf(way({ highway: 'residential', tunnel: 'yes' })), false, 'a road tunnel is the tunnels switch');
+  assert.equal(itemOfFeature(way({ highway: 'footway', tunnel: 'yes' })), 'footTunnels');
+  assert.equal(presetOf(['footTunnels']), 'custom');
+});

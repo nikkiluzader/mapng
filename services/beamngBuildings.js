@@ -28,7 +28,7 @@
  * (metres, Z up) with one geometry group per material; their material names
  * match getBuildingMaterialDefs().
  */
-import { box as detailBox, streetIndex, passageOpenings, passageCrossings, passageInside, parapet, stringCourse, shopfronts, entrance, garageDoors, hotelCanopy, hangingSign, CANOPY_COLOURS, PUB_SIGN_COLOURS, PUB_FASCIAS, chimney, roofPlant, churchTower, mosque, silo, naveRect, PARAPET, BATTLEMENTS, battlements, salientCorners, sentryBox, cornerTower, fortGate, castleCorners, mappedTower } from './buildingDetails.js';
+import { box as detailBox, streetIndex, passageOpenings, tubeOpenings, passageCrossings, passageInside, parapet, stringCourse, shopfronts, entrance, garageDoors, hotelCanopy, hangingSign, CANOPY_COLOURS, PUB_SIGN_COLOURS, PUB_FASCIAS, chimney, roofPlant, churchTower, mosque, silo, naveRect, PARAPET, BATTLEMENTS, battlements, salientCorners, sentryBox, cornerTower, fortGate, castleCorners, mappedTower } from './buildingDetails.js';
 import { roofParts } from './roofParts.js';
 import { skeletonRoof, gableEnds } from './roofSkeleton.js';
 import * as THREE from 'three';
@@ -714,7 +714,15 @@ export function planBuilding(tags = {}, { area, seed, lat, lon, rectFill, levels
   // dam's own material, stone or concrete, unless the map says what it is made of. As a town building it stood as
   // a white block against a masonry dam (Zapora Pilchowice's powerhouse, the lift towers on Hoover Dam's crest).
   if (partOfDam && !material) { wall = partOfDam === 'concrete' ? 'concrete' : 'stone'; band = null; office = false; }
-  const shopFloor = kind === 'block' && !office && !partOfDam && (hasShop || SHOP_CLASSES.has(cls)) && floors >= 1;
+  // window=no on a building or on one of its parts (OSM wiki, Key:window: "there are no windows on this building,
+  // building:part or door"): plain walls, no window sheet, no laid-over windows, no shop floor. A windowless wing
+  // mapped as a part of its own came out with the same rows of windows as the rest (thecoachtoma, 2026-12-09).
+  const windowless = isWindowless(tags);
+  if (windowless && !wall) {
+    wall = material === 'brick' ? 'brick' : ['stone', 'sandstone', 'limestone'].includes(material) ? 'stone' : material === 'concrete' ? 'concrete' : 'stucco';
+    band = null; office = false;
+  }
+  const shopFloor = kind === 'block' && !office && !partOfDam && !windowless && (hasShop || SHOP_CLASSES.has(cls)) && floors >= 1;
   // the family's texture for this building
   const wallFamily = wall;
   if (wall && WALL_VARIANTS[wall]) wall = pickShare(WALL_VARIANTS[wall], r('variant'));
@@ -792,7 +800,7 @@ export function planBuilding(tags = {}, { area, seed, lat, lon, rectFill, levels
     kind, cls, floors, floorH, eaveH, roof, pitch: worshipPitch ?? pitch, wall, wallFamily: worship || fort ? wall : wallFamily, band, office, shopFloor: shopFloor && !worship && !fort, heightSource, fort,
     entrance: style.entrance || 'steps', chimneyShare: style.chimney ?? 0.3, tanks: !!style.tanks,
     wallTint: shade(fortTint || worshipTint || wallTint), roofMat, roofTint: shade(roofTint),
-    windows: kind === 'house' && !fort,
+    windows: kind === 'house' && !fort && !windowless, windowless,
     look: kind === 'house' ? houseLook(style, r) : null,
   };
   // (a roof mapped as a part of a building, building:part=roof: a plain slab, no windows round its edge)
@@ -929,6 +937,9 @@ const HOTEL_FLOOR_M = 3.3;
 const HOTEL_MIN_FLOORS = 3;
 const HOTEL_ROOF_MAX_FLOORS = 6;
 
+/** window=no on a building or a building part: it has no windows (OSM wiki, Key:window). */
+export const isWindowless = (tags) => String(tags?.window ?? '').trim().toLowerCase() === 'no';
+
 /**
  * Hotels, motels, pubs, bars, restaurants, cafés and historic buildings
  * (buildingUses.js) set apart from the window-sheet blocks around them:
@@ -939,7 +950,8 @@ const HOTEL_ROOF_MAX_FLOORS = 6;
 function useLook(plan, tags, { style, r, rectFill, area, tagged, taggedRoof, shade, guessedHeight }) {
   const use = buildingUse(tags);
   const historic = isHistoricBuilding(tags);
-  if ((!use && !historic) || use === 'guest' || plan.office || plan.kind === 'industrial' || plan.kind === 'shed') return { ...plan, historic };
+  // (mapped with no windows: its plain walls stay, whatever it is used for)
+  if ((!use && !historic) || use === 'guest' || plan.office || plan.windowless || plan.kind === 'industrial' || plan.kind === 'shed') return { ...plan, historic };
   const warm = WARM_STYLES.has(style);
   const p = { ...plan, use, historic };
   // (a restaurant or hotel the size of a house is still no house)
@@ -1608,7 +1620,9 @@ function buildOpenRoof(m, ring, holes, base, z0, tags = {}) {
     const a = ring[i]; const b = ring[(i + 1) % ring.length];
     const L = fastHypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) continue;
     const [p, q] = ccw ? [a, b] : [b, a];
-    m.quad('metalWhite', [p[0], p[1], under], [q[0], q[1], under], [q[0], q[1], top], [p[0], p[1], top], [0, 0], [L / 3, 0], [L / 3, OPEN_ROOF_SLAB_M / 3], [0, OPEN_ROOF_SLAB_M / 3], postCol);
+    // (the edge and the posts in plain concrete: the corrugated sheet's 3 m tile over a 15 cm post showed as a wall
+    // texture in stretched bands, Chicago 2026-12-11)
+    m.quad('concrete', [p[0], p[1], under], [q[0], q[1], under], [q[0], q[1], top], [p[0], p[1], top], [0, 0], [L / 3, 0], [L / 3, OPEN_ROOF_SLAB_M / 3], [0, OPEN_ROOF_SLAB_M / 3], postCol);
     const ux = (b[0] - a[0]) / L; const uy = (b[1] - a[1]) / L;
     // (inward: the left of a counter-clockwise ring)
     const nx = (ccw ? -uy : uy) * 0.25; const ny = (ccw ? ux : -ux) * 0.25;
@@ -1616,7 +1630,7 @@ function buildOpenRoof(m, ring, holes, base, z0, tags = {}) {
     for (let k = 0; k < n; k++) {
       const t = k / n;
       const c = [a[0] + (b[0] - a[0]) * t + nx + ux * (k === 0 ? 0.25 : 0), a[1] + (b[1] - a[1]) * t + ny + uy * (k === 0 ? 0.25 : 0)];
-      detailBox(m, 'metalWhite', c, [ux, uy], OPEN_ROOF_POST_M, OPEN_ROOF_POST_M, z0, under, postCol, { uvM: 3 });
+      detailBox(m, 'concrete', c, [ux, uy], OPEN_ROOF_POST_M, OPEN_ROOF_POST_M, z0, under, postCol, { uvM: 3 });
       posts++;
     }
   }
@@ -1913,7 +1927,7 @@ export function ringOwned(spec, ring) {
   return px >= spec.core[0] && px < spec.core[2] && py >= spec.core[1] && py < spec.core[3];
 }
 const DWELLING_CLASSES = new Set(['house', 'residential', 'apartments', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'cabin', 'hotel', 'dormitory', 'farm', 'hut', 'static_caravan']);
-export function buildTexturedBuildings(features, project, { maxBuildings = 20000, tileM = BUILDING_TILE_M, squareSize = 1, groundAt = null, drape = null, raceways = [], gateRoads = [], dams: damPlan = null, part = 'all', context = null, tileKeyPrefix = '', texturePack = null, ownsSpec = null } = {}) {
+export function buildTexturedBuildings(features, project, { maxBuildings = 20000, tileM = BUILDING_TILE_M, squareSize = 1, groundAt = null, drape = null, raceways = [], gateRoads = [], dams: damPlan = null, part = 'all', context = null, tileKeyPrefix = '', texturePack = null, ownsSpec = null, tubes = null } = {}) {
   packSets = texturePack?.sets || null;
   // (a chunk: a mesh is built by the chunk whose core holds its ring's middle; the others count it and leave it)
   const mine = (ring) => { if (ringOwned(ownsSpec, ring)) return true; stats.otherChunk = (stats.otherChunk || 0) + 1; return false; };
@@ -2077,7 +2091,7 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
 
     // (the pack's window sheet, counted among the sets this level uses once a house has windows)
     const isChurch = (tags.amenity === 'place_of_worship' || WORSHIP_CLASSES.has(plan.cls)) && plan.cls !== 'mosque' && String(tags.religion || 'christian').toLowerCase() === 'christian' && !plan.fort;
-    const churchGlass = isChurch && !plan.band && !plan.office && !!packSets?.[WINDOW_SHEET_ID]?.cells?.styles?.includes('lancet');
+    const churchGlass = isChurch && !plan.band && !plan.office && !plan.windowless && !!packSets?.[WINDOW_SHEET_ID]?.cells?.styles?.includes('lancet');
     const windowSheet = packSets?.[WINDOW_SHEET_ID]?.cells && (plan.windows || churchGlass) ? { mat: packKey(WINDOW_SHEET_ID), cells: packSets[WINDOW_SHEET_ID].cells } : null;
     if (windowSheet) { stats.packSets = stats.packSets || {}; stats.packSets[WINDOW_SHEET_ID] = (stats.packSets[WINDOW_SHEET_ID] || 0) + 1; }
     // A part of a building mapped in parts (services/buildingParts.js) may start above the ground: its walls begin
@@ -2101,7 +2115,29 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
     };
     // passages through the building: the walls open over the road for the
     // ground floor's height
-    const zOpen = base + Math.max(3.2, plan.floorH);
+    const zOpen = base + Math.max(3.2, plan.floorH); const zOpenPassage = zOpen;
+    // A wall standing in a tunnel's tube (a building mapped over the tunnel) starts on the tube's roof there.
+    // one wall's runs: [[t0, t1, open, top]], the passages' openings and the tubes' together
+    const rb = tubes?.length ? [Math.min(...ring.map((q) => q[0])), Math.max(...ring.map((q) => q[0])), Math.min(...ring.map((q) => q[1])), Math.max(...ring.map((q) => q[1]))] : null;
+    const nearTubes = rb ? tubes.filter((t) => t.box[0] <= rb[1] && t.box[2] >= rb[0] && t.box[1] <= rb[3] && t.box[3] >= rb[2]) : [];
+    const wallRuns = (a, b, passagesHere) => {
+      const po = passagesHere ? passageOpenings(a, b, passages) : [];
+      const to = nearTubes.length ? tubeOpenings(a, b, nearTubes, z0, eave) : [];
+      if (!po.length && !to.length) return null;
+      if (to.length) stats.details.overTunnels = (stats.details.overTunnels || 0) + to.length;
+      const cuts = [...new Set([0, 1, ...po.flat(), ...to.flatMap((o) => [o[0], o[1]])])].sort((x, y) => x - y);
+      const runs = [];
+      for (let k = 0; k + 1 < cuts.length; k++) {
+        const t0 = cuts[k]; const t1 = cuts[k + 1]; if (t1 - t0 < 1e-3) continue;
+        const m = (t0 + t1) / 2;
+        const inP = po.some((o) => m >= o[0] && m <= o[1]); const tu = to.filter((o) => m >= o[0] && m <= o[1]);
+        const top = Math.max(inP ? zOpenPassage : -Infinity, ...tu.map((o) => o[2] + 0.05));
+        const last = runs[runs.length - 1];
+        const open = inP || tu.length > 0;
+        if (last && last[2] === open && last[3] === top) last[1] = t1; else runs.push([t0, t1, open, open ? top : zOpenPassage]);
+      }
+      return { runs, passages: po.length };
+    };
     // (a passage's road near this building: a whole lap's racing lines are many to test wall by wall)
     const ringBox = [Math.min(...ring.map((q) => q[0])), Math.max(...ring.map((q) => q[0])), Math.min(...ring.map((q) => q[1])), Math.max(...ring.map((q) => q[1]))];
     const passages = streets.passages.filter((p) => p.line.some((q) => q[0] > ringBox[0] - 300 && q[0] < ringBox[1] + 300 && q[1] > ringBox[2] - 300 && q[1] < ringBox[3] + 300));
@@ -2110,7 +2146,9 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
 
     // one wall piece p..q (fractions t0..t1 of edge i), open below zOpen if `open`
     // (inner: a courtyard's wall, its windows as the street's, no shopfront)
-    const wallPiece = (a, b, i, open, inner = false) => {
+    // (zOpenHere: the opening's top; over a tunnel's tube the tube's own, where that is higher)
+    const wallPiece = (a, b, i, open, inner = false, zOpenHere = zOpenPassage) => {
+      const zOpen = zOpenHere;
       if (!open) wallStrip(builder, plinthMat, a, b, z0, base, plinthTint);
       if (plan.band || plan.office) {
         const sheetMat = plan.office ? 'office' : 'facade';
@@ -2136,17 +2174,11 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i]; const b = ring[(i + 1) % ring.length];
       if (fastHypot(b[0] - a[0], b[1] - a[1]) < 0.05) continue;
-      const openings = crossings.length ? passageOpenings(a, b, passages) : [];
-      if (!openings.length) { wallPiece(a, b, i, false); continue; }
+      const w = wallRuns(a, b, crossings.length > 0);
+      if (!w) { wallPiece(a, b, i, false); continue; }
       const at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-      let t = 0;
-      for (const [o0, o1] of openings) {
-        if (o0 > t + 1e-3) wallPiece(at(t), at(o0), i, false);
-        wallPiece(at(o0), at(o1), i, true);
-        t = o1;
-      }
-      if (t < 1 - 1e-3) wallPiece(at(t), b, i, false);
-      stats.details.passages = (stats.details.passages || 0) + openings.length;
+      for (const [t0, t1, open, top] of w.runs) wallPiece(at(t0), at(t1), i, open, false, top);
+      stats.details.passages = (stats.details.passages || 0) + w.passages;
     }
     for (const c of crossings) passageInside(builder, c.p, c.q, c.half + 0.25, zMin, zOpen, 'concrete', [0.72, 0.71, 0.68]);
     // the courtyard's walls as the street's (their windows; a blank wall all
@@ -2157,16 +2189,10 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
         const a = hole[i]; const b = hole[(i + 1) % hole.length];
         if (fastHypot(b[0] - a[0], b[1] - a[1]) < 0.05) continue;
         const k = 1000 * (hi + 1) + i;
-        const openings = crossings.length ? passageOpenings(a, b, passages) : [];
-        if (!openings.length) { wallPiece(a, b, k, false, true); continue; }
+        const w = wallRuns(a, b, crossings.length > 0);
+        if (!w) { wallPiece(a, b, k, false, true); continue; }
         const at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-        let t = 0;
-        for (const [o0, o1] of openings) {
-          if (o0 > t + 1e-3) wallPiece(at(t), at(o0), k, false, true);
-          wallPiece(at(o0), at(o1), k, true, true);
-          t = o1;
-        }
-        if (t < 1 - 1e-3) wallPiece(at(t), b, k, false, true);
+        for (const [t0, t1, open, top] of w.runs) wallPiece(at(t0), at(t1), k, open, true, top);
       }
     });
 

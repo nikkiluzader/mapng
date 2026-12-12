@@ -413,6 +413,28 @@ export function buildCoverage(regionKey) {
       placed.push({ what: 'car parks as ground paint (asphalt and unpaved, each with an aisle and bays)', kind: 'scene', at: [Math.round(cx), Math.round(cy)], plot: [Math.round(cx), Math.round(cy)], rule: 'paintedLots' });
     } else console.warn('coverage: no plot left for the painted car parks');
   }
+  // A square mapped as a multipolygon and windowless buildings (added 2026-12-11, thecoachtoma: "multipolygons don't
+  // seem to be generating paved areas", highway=pedestrian + surface=paving_stones on the relation, never fetched nor
+  // read as a square; and window=no, a way to say a wall or a part has no windows). In the plot after the painted car
+  // parks: a paving-stone square as a relation, a lawn-sized hole and a small one left open in it; beside it a block
+  // of flats with window=no, the same block with windows, a house with window=no, and a building in two parts, one of
+  // them window=no.
+  {
+    const i = wanted.length + 5;
+    if (i < cols * rows) {
+      const x0 = PLOT_X0 + (i % cols) * PW; const y0 = PLOT_Y0 + Math.floor(i / cols) * PLOT;
+      const cx = x0 + PW / 2; const cy = y0 + PLOT / 2 + 4;
+      const box = (x, y, w, h) => [[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2], [x - w / 2, y - h / 2]];
+      relation(box(cx - 16, cy + 6, 24, 22), [box(cx - 20, cy + 8, 8, 8), box(cx - 9, cy + 2, 4, 4)], { highway: 'pedestrian', surface: 'paving_stones', name: 'cov square mapped as a multipolygon' });
+      area(cx + 4, cy + 10, 10, 12, { building: 'apartments', 'building:levels': '4', window: 'no', name: 'cov flats with window=no' });
+      area(cx + 16, cy + 10, 10, 12, { building: 'apartments', 'building:levels': '4', name: 'cov flats with windows' });
+      area(cx + 4, cy - 5, 9, 8, { building: 'house', window: 'no', name: 'cov house with window=no' });
+      area(cx + 17, cy - 5, 14, 8, { building: 'apartments', name: 'cov building, one part window=no' });
+      area(cx + 13.5, cy - 5, 7, 8, { 'building:part': 'yes', 'building:levels': '3', window: 'no' });
+      area(cx + 20.5, cy - 5, 7, 8, { 'building:part': 'yes', 'building:levels': '3' });
+      placed.push({ what: 'a square mapped as a multipolygon (two holes) and windowless buildings (window=no)', kind: 'scene', at: [Math.round(cx), Math.round(cy)], plot: [Math.round(cx), Math.round(cy)], rule: 'multipolygonSquare' });
+    } else console.warn('coverage: no plot left for the multipolygon square');
+  }
   return { region: regionKey, label: R.label, center: { lat: R.lat, lng: R.lng }, bounds, elements, placed };
 }
 

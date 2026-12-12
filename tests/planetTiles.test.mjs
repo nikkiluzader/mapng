@@ -15,7 +15,8 @@ test('the filter on reading keeps what the Overpass query asks for, and nothing 
   assert.equal(matchesOsmFilter({ type: 'way', tags: { railway: 'razed' } }), false);
   assert.equal(matchesOsmFilter({ type: 'way', tags: { railway: 'abandoned' } }), true);   // (built since 2026-11-15, with disused and preserved)
   assert.equal(matchesOsmFilter({ type: 'relation', tags: { type: 'route', route: 'bus' } }), false);
-  assert.equal(matchesOsmFilter({ type: 'relation', tags: { highway: 'pedestrian', type: 'multipolygon' } }), false);   // (the query asks for no relation by highway)
+  assert.equal(matchesOsmFilter({ type: 'relation', tags: { highway: 'pedestrian', type: 'multipolygon' } }), true);   // (a square mapped as a multipolygon, asked for since 2026-12-11)
+  assert.equal(matchesOsmFilter({ type: 'relation', tags: { highway: 'primary', type: 'route' } }), false);   // (no relation by highway but a multipolygon)
   assert.equal(matchesOsmFilter({ type: 'node', tags: { amenity: 'school' } }), false);
   assert.equal(matchesOsmFilter({ type: 'node', tags: { highway: 'crossing' } }), true);   // (fetched since 2026-11-24: crossings mapped as nodes)
   assert.equal(matchesOsmFilter({ type: 'node' }), false);

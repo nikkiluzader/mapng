@@ -315,7 +315,7 @@ export async function exportWater(ex) {
 export async function exportFurniture(ex) {
   const {
     beginStep, report, yield_, groundWithRings, exportTerrainData, groundCarriageways, squareSize,
-    includeNativeBarriers, biome, underDeck, bridgeDecks, buildingReport, decalRoads, sidewalks, sidewalkLook,
+    includeNativeBarriers, biome, underDeck, onRailBed, bridgeDecks, buildingReport, decalRoads, sidewalks, sidewalkLook,
     includeRoads, built, railways, sg, shaping, worldSize, base, zip, toZipBinary, zipCompressor, calming,
     curveWarnings, signalProps, includeBridges, streetProps, seaLevelOffset, keepOutOfBackground, includeTrees,
     includeRocks,
@@ -346,6 +346,13 @@ export async function exportFurniture(ex) {
   const barrierObjects = includeNativeBarriers
     ? buildNativeBarrierObjects(exportTerrainData, squareSize, biome, {
       skipAt: (x, y, z) => onDrawnRoad(x, y, 0.3) || underDeck(x, y, z - 1, z + 2),
+      // (a wall or fence piece that reaches across a drawn track: left out, as one on a drawn road is. A wall mapped
+      // along a street over the tracks follows the ground down into their cutting and stood across the rails; a fence
+      // beside the line, a few metres off, never reaches the bed and stays)
+      skipSpanAt: (ax, ay, bx, by) => {
+        for (let k = 0; k <= 6; k++) { const f = k / 6; if (onRailBed(ax + (bx - ax) * f, ay + (by - ay) * f, 0.2)) return true; }
+        return false;
+      },
       // guardrail / fence runs: not under a deck they run along (OSM's railing
       // of the bridge, which has its own parapets, stood on the road under it)
       skipLineAt: (x, y, z, yaw) => bridgeDecks.length > 0 && alongDeck(bridgeDecks, x, y, z, yaw),
@@ -369,7 +376,7 @@ export async function exportFurniture(ex) {
     const byModel = {};
     for (const o of barrierObjects) { const k = String(o.shapeName || o.shapeFile || '?').split('/').pop(); byModel[k] = (byModel[k] || 0) + 1; }
     const models = Object.entries(byModel).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${k}`).join(', ');
-    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Barriers: ${includeNativeBarriers ? `${barrierObjects.length} object(s)${models ? ` (${models})` : ''}${barrierObjects.gateStats?.length ? `; open gates and openings: ${barrierObjects.gateStats.map(([k, v]) => `${v} ${k}`).join(', ')}` : ''}` : 'none (the game\'s barrier models are switched off for this export)'}.`);
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Barriers: ${includeNativeBarriers ? `${barrierObjects.length} object(s)${models ? ` (${models})` : ''}${barrierObjects.gateStats?.length ? `; open gates and openings: ${barrierObjects.gateStats.map(([k, v]) => `${v} ${k}`).join(', ')}` : ''}; ${barrierObjects.acrossTrack || 0} piece(s) left out where they reached across a drawn railway track` : 'none (the game\'s barrier models are switched off for this export)'}.`);
   }
   // divided fast roads: the game's jersey barriers down a narrow median
   for (const [i, line] of (sidewalks.medianRuns?.jersey || []).entries()) {
@@ -435,14 +442,16 @@ export async function exportFurniture(ex) {
     const allSquares = (exportTerrainData.osmFeatures || []).filter(isPlaza);
     const unpavedSquares = allSquares.filter((f) => unpavedSurface(f.tags.surface));
     const squares = allSquares.filter((f) => !unpavedSurface(f.tags.surface))
-      .map((f) => ({ ring: f.geometry.map(toW), surface: plazaSurface(f.tags.surface) }));
+      // (a square mapped as a multipolygon: its inner rings stay unpaved, the lawn or the basin it was drawn round)
+      .map((f) => ({ ring: f.geometry.map(toW), holes: (f.holes || []).filter((h) => h?.length >= 4).map((h) => h.map(toW)), surface: plazaSurface(f.tags.surface) }));
     // car parks laid in stone or brick: paved as the squares are (isPavedLot; asphalt and concrete ones stay painted)
     const allParking = (exportTerrainData.osmFeatures || []).filter((f) => f.tags?.amenity === 'parking' && f.geometry?.length >= 4);
     const pavedLots = allParking.filter(isPavedLot);
-    for (const f of pavedLots) squares.push({ ring: f.geometry.map(toW), surface: plazaSurface(f.tags.surface), lot: true });
+    for (const f of pavedLots) squares.push({ ring: f.geometry.map(toW), holes: (f.holes || []).filter((h) => h?.length >= 4).map((h) => h.map(toW)), surface: plazaSurface(f.tags.surface), lot: true });
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Car parks laid in stone or brick: ${pavedLots.length} of ${allParking.length} mapped car park(s) paved in their surface like a square${pavedLots.length ? ` (${[...new Set(pavedLots.map((f) => f.tags.surface))].join(', ')})` : ''}; the rest (asphalt, concrete, gravel, untagged, decks and garages) left to the ground's paint or their building.`);
     const squareCount = squares.length - pavedLots.length;
-    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Pedestrian squares: ${squareCount} paved in their surface; ${unpavedSquares.length} mapped unpaved left as ground${unpavedSquares.length ? ` (${[...new Set(unpavedSquares.map((f) => f.tags.surface))].join(', ')})` : ''}.`);
+    const fromRelations = allSquares.filter((f) => String(f.id).startsWith('rel_')).length;
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Pedestrian squares: ${squareCount} paved in their surface (${fromRelations} of the mapped ones a multipolygon, ${squares.reduce((n, q) => n + (q.holes?.length || 0), 0)} hole(s) kept open); ${unpavedSquares.length} mapped unpaved left as ground${unpavedSquares.length ? ` (${[...new Set(unpavedSquares.map((f) => f.tags.surface))].join(', ')})` : ''}.`);
     // courtyards: flagstone, their footways laid as bordered brick paths
     // (in grass with dirt paths a courtyard read as a park in a box)
     const footways = (exportTerrainData.osmFeatures || [])

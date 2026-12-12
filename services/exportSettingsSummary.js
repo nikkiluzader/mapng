@@ -42,6 +42,8 @@ export function summarizeExportSettings(opts = {}, ctx = {}) {
     ...(opts.assumeParking === true ? [toggle('assumeParking', true)] : []),
     // (only when switched off: main roads and motorways held to their class grade on lidar)
     ...(opts.roadsFollowSurvey === false ? [toggle('followSurvey', false)] : []),
+    // (only when switched on: the ground levelled under footpaths and cycleways)
+    ...(opts.levelPaths === true ? [toggle('levelPaths', true)] : []),
     // (only when switched off: no map data in the level for bug reports)
     ...(opts.bundleOsm === false ? [toggle('bundleOsm', false)] : []),
     // (only when chosen: sidewalks as flat decals instead of raised meshes)

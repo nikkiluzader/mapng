@@ -197,4 +197,4 @@ export function fanInShift(linkNodes, end, roadNodes, offsetM, easeM = FAN_EASE_
 }
 
 /** The paint a merging link leaves alone on the road it joins: the lines between lanes, not the road's edges. */
-export const keptThroughMerge = (layerName) => typeof layerName === 'string' && (layerName.startsWith('line_sep_') || layerName === 'line_center');
+export const keptThroughMerge = (layerName) => typeof layerName === 'string' && (layerName.startsWith('line_sep_') || layerName.startsWith('line_center'));

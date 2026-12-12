@@ -8,7 +8,7 @@
  */
 import { tagObjectNodeTags } from './tagModels.js';
 
-export const OVERPASS_QUERY_VERSION = 13;   // 13: turning circles and loops (cul-de-sacs); 2: traffic_calming nodes; 3: food, drink and lodging nodes; 4: railways; 5: disused, preserved and abandoned lines; 6: bus stops, post boxes, picnic tables, flagpoles, recycling, information boards; 7: power towers mapped on their own; 8: shelters, toilets, statues, masts, towers, oil wells, bike stands, street cabinets, dumpsters; 9: wind turbines and railway platforms; 10: every mapped traffic sign (traffic_sign=*); 11: concrete blocks, utility poles and obelisks; 12: water towers, billboards, picnic sites, storage tanks
+export const OVERPASS_QUERY_VERSION = 14;   // 14: pedestrian areas mapped as multipolygons; 13: turning circles and loops (cul-de-sacs); 2: traffic_calming nodes; 3: food, drink and lodging nodes; 4: railways; 5: disused, preserved and abandoned lines; 6: bus stops, post boxes, picnic tables, flagpoles, recycling, information boards; 7: power towers mapped on their own; 8: shelters, toilets, statues, masts, towers, oil wells, bike stands, street cabinets, dumpsters; 9: wind turbines and railway platforms; 10: every mapped traffic sign (traffic_sign=*); 11: concrete blocks, utility poles and obelisks; 12: water towers, billboards, picnic sites, storage tanks
 
 // Public Overpass mirrors (volunteer-run; any of them may be down).
 export const OVERPASS_ENDPOINTS = [
@@ -95,6 +95,11 @@ export const OSM_FILTER = {
     'building', 'building:part', 'waterway', 'aeroway', 'man_made', 'military', 'historic', 'tourism', 'amenity',
     'landuse', 'natural', 'leisure', 'water', 'wetland', 'landcover',
   ],
+  // (an area mapped as a multipolygon relation under one of these keys: a pedestrian square with a hole round a
+  // fountain or a building, highway=pedestrian + type=multipolygon. No relation was asked for by highway, so such a
+  // square never arrived and stayed bare ground: thecoachtoma, 2026-12-07. Only multipolygons: a route relation
+  // tagged highway=* is not an area)
+  multipolygonKeys: ['highway', 'area:highway'],
   nodeTags: [
     ['natural', 'tree'], ['natural', 'tree_row'], ['natural', 'shrub'],
     ['amenity', 'fuel'], ['amenity', 'charging_station'], ['man_made', 'fuel_pump'],
@@ -129,7 +134,7 @@ export const matchesOsmFilter = (el) => {
   }
   if (el.type === 'relation') {
     for (const k in tags) if (RELATION_KEYS.has(k)) return true;
-    return false;
+    return tags.type === 'multipolygon' && OSM_FILTER.multipolygonKeys.some((k) => tags[k] != null);
   }
   if (el.type === 'node') {
     for (const k in tags) if (NODE_TAGS.has(`${k}=${tags[k]}`) || NODE_KEYS.has(k)) return true;
@@ -147,6 +152,7 @@ export const buildOverpassQuery = (bounds, boxes = null) => {
     ...OSM_FILTER.wayKeys.map((k) => `way["${k}"](${bbox});`),
     ...OSM_FILTER.wayTags.map(([k, v]) => `way["${k}"="${v}"](${bbox});`),
     ...OSM_FILTER.relationKeys.map((k) => `relation["${k}"](${bbox});`),
+    ...OSM_FILTER.multipolygonKeys.map((k) => `relation["type"="multipolygon"]["${k}"](${bbox});`),
     ...OSM_FILTER.nodeTags.map(([k, v]) => `node["${k}"="${v}"](${bbox});`),
     ...(OSM_FILTER.nodeKeys || []).map((k) => `node["${k}"](${bbox});`),
   ]);

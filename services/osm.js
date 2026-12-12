@@ -565,7 +565,12 @@ export const parseOverpassResponse = (data, bounds) => {
     // from it, the ways' own tags were lost with them, and Bologna's Torrente Aposa, in a culvert under the old
     // town, ran as an open stream across it. Its ways are built one by one, each with its own tags)
     if (tags.type && tags.type !== "multipolygon") continue;
-    const type = getFeatureType(tags);
+    // (a multipolygon's highway=* is an area: a pedestrian square with holes. Read as the closed way with area=yes it
+    // stands for (plazas.js isPlaza, the roads' own area tests), its holes kept. With no other tag it matched no kind
+    // and was dropped; with a surface it came through as land with no area=yes and was never paved)
+    const areaHighway = tags.type === "multipolygon" && !!tags.highway && !NOT_A_ROUTE.has(tags.highway);
+    const type = areaHighway ? "road" : getFeatureType(tags);
+    if (areaHighway && tags.area !== "yes") r.tags = { ...tags, area: "yes" };
     if (type && r.members) {
       const outerWays = r.members
         .filter((m) => m.type === "way" && (m.role === "outer" || !m.role))
@@ -579,7 +584,7 @@ export const parseOverpassResponse = (data, bounds) => {
       for (const outer of outerRings) {
         rawFeatures.push({
           id: `rel_${r.id}`, type, geometry: outer,
-          holes: innerRings.length > 0 ? innerRings : undefined, tags,
+          holes: innerRings.length > 0 ? innerRings : undefined, tags: r.tags || tags,
         });
       }
     }

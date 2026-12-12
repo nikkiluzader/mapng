@@ -1,6 +1,7 @@
 // Pedestrian streets, footpaths, service ways and sidewalk strips as decals.
 // Moved out of exportBeamNGLevel.js unchanged.
 import { geoToWorldPoint } from './terrainLookup.js';
+import { footTunnelOf } from './buildContent.js';
 import { part } from './tagModels.js';
 import { sidewalkSides, CURB_ONLY_M, sidewalkFootways, streetSides, CURB_HEIGHTS_M } from './beamngSidewalks.js';
 import { buildUrbanRoadClassifier, isOneWayRoad } from './roadWidth.js';
@@ -39,9 +40,20 @@ const EDGE_LINE_RENDER_PRIORITY = 2;
 // no raised one, its footway is drawn instead.
 export const FOOTPATH_WIDTH_M = { footway: 1.8, cycleway: 2.5, path: 1.5, bridleway: 2 };
 
-const FOOTPATH_DEFAULT_SURFACE = { footway: null, cycleway: null, path: 'dirt', bridleway: 'dirt' };
+// (a cycleway with no surface=*: asphalt everywhere, as cycle paths mostly are; it was concrete in the Americas, where
+// an untagged footway is)
+const FOOTPATH_DEFAULT_SURFACE = { footway: null, cycleway: 'asphalt', path: 'dirt', bridleway: 'dirt' };
 
 const FOOTPATH_SKIP = new Set(['traffic_island', 'access_aisle']);
+
+/** A footpath's full width (m): tagged, else its kind's. */
+export const footpathWidthM = (tags = {}) => { const w = Number.parseFloat(tags.width); return Number.isFinite(w) && w > 0 ? Math.min(8, Math.max(1, w)) : FOOTPATH_WIDTH_M[tags.highway]; };
+
+/** A footway, cycleway, path or bridleway drawn as a path (no area, with a line). */
+export const isFootpathWay = (feature) => feature?.type === 'road' && Object.hasOwn(FOOTPATH_WIDTH_M, feature.tags?.highway) && feature.tags?.area !== 'yes' && feature.geometry?.length >= 2;
+
+/** A footpath's or a cycleway's tunnel that the export may build as an underpass: services/buildContent.js footTunnelOf. */
+export const isFootTunnelWay = (feature) => footTunnelOf(feature);
 
 const FOOTPATH_ALONG_COS = 0.85;
 
@@ -90,7 +102,7 @@ const SIDEWALK_STRIP_RENDER_PRIORITY = 17;   // (under the footpaths and squares
 
 const SIDEWALK_STRIP_GAP_M = 0.15;           // from the lanes' edge: where the curb's face would stand
 
-export function buildPedestrianStreetDecals(terrainData, squareSize, carriageways = [], { raisedFootways = false, sidewalkStrips = false } = {}) {
+export function buildPedestrianStreetDecals(terrainData, squareSize, carriageways = [], { raisedFootways = false, sidewalkStrips = false, footTunnelOf = null, tunnelFloorAt = null } = {}) {
   const decals = [];
   const ways = [];
   const footpaths = [];
@@ -217,6 +229,7 @@ export function buildPedestrianStreetDecals(terrainData, squareSize, carriageway
     .filter((f) => f?.type === 'building' && f.geometry?.length > 2 && !isRaisedBuildingPart(f.tags))
     .map((f) => f.geometry.map((p) => geoToWorldPoint(p.lat, p.lng, terrainData, squareSize, 0)))));
   let fillStreets = 0; let fillBandCount = 0; let fillArea = 0; let fillSkipped = 0;
+  const footTunnels = { drawn: 0, left: 0 };
   for (const feature of terrainData.osmFeatures || []) {
     const tags = feature?.tags || {};
     const footpath = Object.hasOwn(FOOTPATH_WIDTH_M, tags.highway);
@@ -224,7 +237,11 @@ export function buildPedestrianStreetDecals(terrainData, squareSize, carriageway
     if (feature?.type !== 'road' || (tags.highway !== 'pedestrian' && !footpath && !service) || !(feature.geometry?.length >= 2)) continue;
     // squares (area=yes) are polygons, not streets; bridges and tunnels have
     // no deck or bore here
-    if (tags.area === 'yes' || isBridgeRoad(tags) || (tags.tunnel && tags.tunnel !== 'no')) continue;
+    // (... but a footpath's tunnel built as an underpass: the path runs through it on its floor. footTunnelOf(id):
+    // the tunnel built for this way, or null)
+    const underpass = footpath && tags.tunnel && tags.tunnel !== 'no' && footTunnelOf ? footTunnelOf(feature.id) : null;
+    if (footpath && tags.tunnel && tags.tunnel !== 'no' && isFootTunnelWay(feature)) { if (underpass) footTunnels.drawn++; else footTunnels.left++; }
+    if (tags.area === 'yes' || isBridgeRoad(tags) || (tags.tunnel && tags.tunnel !== 'no' && !underpass)) continue;
     if (footpath && (FOOTPATH_SKIP.has(String(tags.footway || '')) || tags.indoor === 'yes' || tags.level?.startsWith?.('-'))) continue;
     // (a crossing's landings are slabs joining the sidewalk to the curb; painted, not paved, on the road)
     if (footpath && tags.footway === 'crossing' && !raisedFootways) continue;
@@ -247,7 +264,10 @@ export function buildPedestrianStreetDecals(terrainData, squareSize, carriageway
     for (const piece of pieces) {
       const world = [];
       for (const pt of piece) {
-        const [x, y, z] = geoToWorldPoint(pt.lat, pt.lng, terrainData, squareSize, 0.1);
+        const [x, y, zGround] = geoToWorldPoint(pt.lat, pt.lng, terrainData, squareSize, 0.1);
+        // (in an underpass: on the tube's floor, under the ground that is its lid)
+        const zTube = underpass && tunnelFloorAt ? tunnelFloorAt(underpass, x, y) : null;
+        const z = Number.isFinite(zTube) ? zTube + 0.1 : zGround;
         if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) {
           world.push([Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000, Math.round(z * 1000) / 1000, fullWidth / 2]);
         }
@@ -341,7 +361,7 @@ export function buildPedestrianStreetDecals(terrainData, squareSize, carriageway
         });
         if (line) { line.name = sanitizeBeamNGObjectName(`dr_${street}_flush${joinedCount}_line`); decals.push({ decal: line, street }); }
       }
-      if (footpath) footpaths.push({ nodes, half: fullWidth / 2, sidewalk: raised, crossing: tags.footway === 'crossing', surface: tags.surface, ...(joinSide ? { flush: true } : {}) });
+      if (footpath) footpaths.push({ nodes, half: fullWidth / 2, sidewalk: raised, crossing: tags.footway === 'crossing', surface: tags.surface, ...(joinSide ? { flush: true } : {}), ...(underpass ? { underpass: true } : {}) });
       // (a service road or a cycleway with a sidewalk of its own tagged: built along it as along a street, by the
       // sidewalk builder; these roads are drawn here, not as streets, and it never saw them. Service streets and
       // cycleways with sidewalk=* came out bare: sidewalk test level and thecoachtoma, 2026-11-24)
@@ -371,6 +391,9 @@ export function buildPedestrianStreetDecals(terrainData, squareSize, carriageway
           distanceFade: layer.distanceFade,
         });
         if (!decal) return;
+        // (in an underpass the path lies on the tube's floor: without overObjects a DecalRoad is projected onto the
+        // terrain, the lid over it)
+        if (underpass) decal.overObjects = true;
         decal.name = sanitizeBeamNGObjectName(`dr_${street}_p${n}_b${k + 1}`);
         decals.push({ decal, street });
       });
@@ -460,5 +483,6 @@ export function buildPedestrianStreetDecals(terrainData, squareSize, carriageway
   }
   console.log(`[BeamNG Export Service] Pedestrian streets paved to their walls: ${fillStreets} piece(s) filled with ${fillBandCount} band(s), ${Math.round(fillArea)} m² of paving out to building walls within ${FILL_EXTRA_M} m of the tagged edge; ${fillSkipped} piece(s) with no wall that near (left at their tagged width).`);
   console.log(`[BeamNG Export Service] Sidewalks with no kerb: ${joinedCount} stretch(es), ${Math.round(joinedLength)} m of mapped sidewalk on the road's plane (a kerb line tagged kerb=flush/no between, or the way's own kerb=flush/no; the road's surface; within ${JOIN_GAP_M} m of its edge): drawn flush with a white line along the road's edge, no slab or curb.`);
+  console.log(`[BeamNG Export Service] Footpath tunnels: ${footTunnels.drawn} path(s) drawn through an underpass on its floor; ${footTunnels.left} mapped as a tunnel with no underpass built (no lid over the path in the elevation data, or tunnels switched off): left out, as a path's tunnel always was before.`);
   return { decals, ways, footpaths, sidewalkWays, services: { count: serviceCount, length: serviceLength, nav: serviceNavCount, inLotHiddenM }, sidewalkStrips: { count: stripCount, length: stripLength } };
 }

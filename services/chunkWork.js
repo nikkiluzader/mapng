@@ -12,7 +12,7 @@
 // private storage (services/chunkWorkOpfs.js). Its calls: write(name, data), read(name) -> Uint8Array | null,
 // remove(prefix), clear(), free() -> bytes free or null. Names are 'a/b' paths.
 
-const VERSION = 3;   // (2: the level's water plan keyed by outline, not by OSM id; 3: the plan keeps the lakes at the map's edge for the backdrop, and chunks take the level's look: a kept run of an older kind is not read)
+const VERSION = 4;   // (2: the level's water plan keyed by outline, not by OSM id; 3: the plan keeps the lakes at the map's edge for the backdrop, and chunks take the level's look; 4: the chunks are made in waves, not row by row: a kept run of an older kind is not read)
 
 // (typed arrays as their bytes, and back)
 const bytesOf = (a) => (a instanceof Uint8Array ? a : new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
@@ -62,7 +62,7 @@ export function levelFingerprint(td, options = {}, extra = {}) {
  * The store over a backend for one level (fingerprint). open() first: it clears what another level left and says
  * which chunks are already finished.
  */
-export function createChunkWork(backend, { fingerprint, log = () => {} } = {}) {
+export function createChunkWork(backend, { fingerprint, log = () => {}, guest = false } = {}) {
   if (!backend) throw new Error('no backend for the chunk store');
   const enc = new TextEncoder(); const dec = new TextDecoder();
   // (typed arrays inside a field, such as a chunk's solved roads' stations, kept as typed arrays: plain JSON makes a
@@ -93,9 +93,14 @@ export function createChunkWork(backend, { fingerprint, log = () => {} } = {}) {
     await writeJson(`${dir}/meta.json`, meta);
     return bytes;
   }
-  async function getRecord(dir, { blobsAsBytes = false } = {}) {
+  async function getRecord(dir, { blobsAsBytes = false, only = null } = {}) {
     const meta = await readJson(`${dir}/meta.json`);
     if (!meta) return null;
+    // (only: the fields asked for, the others' files left unread: a finished chunk's zip is hundreds of MB)
+    if (only) {
+      const keep = new Set(only); const pick = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => keep.has(k)));
+      meta.fields = pick(meta.fields); meta.arrays = pick(meta.arrays); meta.blobs = pick(meta.blobs); meta.texts = pick(meta.texts);
+    }
     const rec = { ...meta.fields };
     for (const [k, type] of Object.entries(meta.arrays || {})) { const b = await backend.read(`${dir}/${k}.bin`); if (!b) return null; rec[k] = arrayFrom(b, type); }
     for (const [k, type] of Object.entries(meta.blobs || {})) {
@@ -110,6 +115,9 @@ export function createChunkWork(backend, { fingerprint, log = () => {} } = {}) {
   // write rather than both writing the same chunks)
   const owner = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   async function ours() {
+    // (a guest: a helper process of the run that holds the store, exporting chunks for it. It writes only the
+    // chunks it is given, never the list of finished ones)
+    if (guest) return;
     const m = await readJson('level.json');
     if (m?.owner !== owner) { const e = new Error('another export of this level took over its chunk store; this one stops'); e.name = 'ChunkStoreTakenError'; throw e; }
   }
@@ -141,10 +149,17 @@ export function createChunkWork(backend, { fingerprint, log = () => {} } = {}) {
     async putResult(key, rec, finishedKeys) {
       await ours();
       const bytes = await putRecord(`out_${key}`, rec);
-      await writeJson('finished.json', [...finishedKeys]);
+      if (!guest && finishedKeys) await writeJson('finished.json', [...finishedKeys]);
       return bytes;
     },
+    /** The list of finished chunks written (a chunk a helper process kept: its record is there already). */
+    async markFinished(finishedKeys) { await ours(); return writeJson('finished.json', [...finishedKeys]); },
     getResult: (key) => getRecord(`out_${key}`, { blobsAsBytes: true }),
+    /** Some fields of a finished chunk (its heights, its solved roads), the rest left on disk. */
+    getResultFields: (key, only) => getRecord(`out_${key}`, { blobsAsBytes: true, only }),
+    /** A named record with typed arrays and blobs (the level's plans for helper processes). */
+    putPlan: async (name, rec) => { await ours(); return putRecord(`plan_${name}`, rec); },
+    getPlan: (name) => getRecord(`plan_${name}`, { blobsAsBytes: true }),
     /** Empties the store, unless another run has taken it over (then it is that run's). */
     async clear() { try { await ours(); } catch { log('chunk store: left as it is: another export of this level holds it'); return; } await backend.clear(); },
   };

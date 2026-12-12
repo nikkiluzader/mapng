@@ -8,6 +8,7 @@
 // Progress, the result and errors go to the parent over IPC (stdout when run
 // by hand).
 import { fsChunkBackend } from './chunkWorkFs.mjs';
+import { createChunkPool } from './chunkPool.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { installBrowserShims, installSourceRecorder } from './browserShims.mjs';
@@ -23,7 +24,9 @@ installBrowserShims({
 });
 const { exportBeamNGLevel } = await import('../../services/exportBeamNGLevel.js');
 
-startMemoryReports();
+// (a large map's chunks made several at a time: the helpers' memory counted with this process's)
+let chunkPool = null;
+startMemoryReports({ extra: () => chunkPool?.memory() || null });
 
 async function main() {
   const jobDir = process.argv[2];
@@ -66,6 +69,8 @@ async function main() {
     // (a square map over 2048 px is exported in chunks: each one's input and result kept in this folder, and the
     // map's own heights and textures let go once every chunk is cut: this process owns the map)
     ...(job.chunkWorkDir ? { chunkWork: fsChunkBackend(job.chunkWorkDir), releaseMap: true } : {}),
+    // (... and several at a time where the machine's memory and cores allow, each in a helper process: chunkPool.mjs)
+    ...(job.chunkWorkDir ? { chunkPool: (chunkPool = createChunkPool({ dir: job.chunkWorkDir, sources: job.sources || { dir: path.join(jobDir, 'export-sources'), mode: 'record' }, strict: process.env.MAPNG_STRICT_NO_DOWNLOAD === '1' })) } : {}),
     onProgress: (p) => send({ type: 'progress', ...p }),
     zipSink: {
       write(chunk) {
@@ -74,10 +79,12 @@ async function main() {
         size += chunk.byteLength;
       },
     },
-  }).catch((error) => {
+  }).catch(async (error) => {
     if (fd !== null) { fs.closeSync(fd); fs.rmSync(partial, { force: true }); }
+    await chunkPool?.stop();
     throw error;
   });
+  await chunkPool?.stop();
   fs.closeSync(fd);
   const out = path.join(job.outputDir, filename);
   fs.renameSync(partial, out);

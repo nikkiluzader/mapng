@@ -21,12 +21,15 @@ import {
   buildSidewalkMeshesParallel, lowerUnderWallDecks, CURB_ONLY_M, sidewalkFootways, streetSides, footwayReach,
 } from './beamngSidewalks.js';
 import { widenDecksForSidewalks, deckHeightAt, hitsDeck, deckEdges, PARAPET_W_M } from './beamngBridges.js';
-import { hitsTunnel } from './beamngTunnels.js';
+import { hitsTunnel, tunnelTubes, markGroundInTubes } from './beamngTunnels.js';
 import { buildCarriagewayIndex, isOnOtherCarriageway } from './roadMarkingCuts.js';
 import { RAIL_DEPTH_M, railHalfWidth } from './railways.js';
 import { pathCrossingPads } from './railTrack.js';
 import { composeTerrainParallel } from './composeWorker.js';
 import { gradePaved, VERGE_RAISE_MAX_M } from './pavedArea.js';
+import { levelGroundUnderPaths, PATH_MAX_CHANGE_M } from './pathGround.js';
+
+const PATH_ROAD_MARGIN_M = 0.5;   // (ground this near a road is the road's: never moved for a path)
 import { VERGE_M, VERGE_BLEND_M } from './pavedSidewalks.js';
 import { fastHypot } from './fastMath.js';
 import { BEAMNG_EXPORT_SERVICE_LOG, getTerrainHeightAtWorldXY, generatePersistentId } from './beamngExportBase.js';
@@ -232,7 +235,7 @@ export async function exportStructures(ex) {
   // (a railway's track bed: no road sign stands on it. A road curving beside a line put its chevrons on the track,
   // and a sign at a junction by a level crossing stood between the rails)
   const nearRail = railways?.lines?.length ? buildClearanceIndex(railways.lines) : null;
-  const onRailBed = (x, y) => !!nearRail && nearRail(x, y, 0.5);
+  const onRailBed = (x, y, margin = 0.5) => !!nearRail && nearRail(x, y, margin);
   const underDeck = (x, y, z, zTop, margin) => (bridgeDecks.length > 0 && hitsDeck(bridgeDecks, x, y, z, zTop, margin))
     || (tunnelList.length > 0 && hitsTunnel(tunnelList, x, y, z, zTop));
   // the spawn on a drawn road, not on the OSM line 3 m over the terrain (the
@@ -529,6 +532,53 @@ export async function exportStructures(ex) {
     }
     if (tcPx) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Cul-de-sacs: ${tcPx} grid point(s) graded under ${turningRings.length} bulb(s).`);
   }
+  // The ground under footpaths and cycleways levelled (an option, off unless switched on: services/pathGround.js).
+  // Before the sidewalks and the paving are built, so a paved footway's slab lies on the levelled ground and its
+  // own grading starts from it (done after, the ground graded under a slab was kept and a paved footway stayed
+  // as bumpy as the survey); before the lakes, the tunnel mouths and the seams. Roads and their margin, tunnels
+  // and rail beds are never moved.
+  let pathCore = null;
+  if (options.levelPaths === true) {
+    // (a path through an underpass is on the tube's floor, not on the ground: left as built)
+    const groundNow = (x, y) => getTerrainHeightAtWorldXY(x, y, exportTerrainData, squareSize);
+    const drawn = (decalRoads.footpaths || []).filter((w) => w?.nodes?.length >= 2 && !w.crossing);
+    const walks = drawn.filter((w) => !w.underpass);
+    if (!shapeExtras) {
+      console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Paths: ground levelling asked for, not done: the terrain shaping for sidewalks, lakes and car parks is switched off (${walks.length} path(s) left on the ground as surveyed).`);
+    } else if (!walks.length) {
+      console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Paths: ground levelling asked for; no footpath or cycleway drawn in this map, nothing to level.`);
+    } else {
+      const W = exportTerrainData.width; const minHeight = Number(exportTerrainData.minHeight) || 0;
+      const roadIdx = groundWithRings.length ? buildCarriagewayIndex(groundWithRings) : null;
+      const tube = decalRoads.tunnels?.tube; const holes = decalRoads.tunnels?.holes ? new Set(decalRoads.tunnels.holes) : null;
+      const why = { road: 0, tunnel: 0, rail: 0 };
+      const keep = (x, y, idx) => {
+        if (tube?.has(idx) || holes?.has(idx)) { why.tunnel++; return true; }
+        if (roadIdx && isOnOtherCarriageway(roadIdx, x, y, PATH_ROAD_MARGIN_M, () => false)) { why.road++; return true; }
+        if (onRailBed(x, y, 1)) { why.rail++; return true; }
+        return false;
+      };
+      const e = levelGroundUnderPaths(walks, {
+        heightMap: exportTerrainData.heightMap, width: W, height: exportTerrainData.height, worldSize: W * squareSize, minHeight,
+      }, { keep });
+      // (each path's own nodes move with their ground: the paving built next takes a footway's heights from them,
+      // and left at the surveyed heights its slab, and the ground graded to it, kept every bump near a street)
+      const before = walks.map((w) => w.nodes.map((nd) => groundNow(nd[0], nd[1])));
+      const hmPath = heightMapEditor(exportTerrainData);
+      for (let k = 0; k < e.idx.length; k++) hmPath.set(e.idx[k], e.z[k]);
+      let nodesMoved = 0;
+      walks.forEach((w, i) => w.nodes.forEach((nd, k) => { const d = groundNow(nd[0], nd[1]) - before[i][k]; if (Math.abs(d) > 1e-4) { nd[2] += d; nodesMoved++; } }));
+      pathCore = e.idx.filter((_, k) => e.core[k]);
+      const st = e.stats; const H = exportTerrainData.height;
+      console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Paths: ground levelled under ${st.paths} footpath(s) and cycleway(s) (${Math.round(st.length)} m; ${st.skipped} off the map or without a line, ${(decalRoads.footpaths || []).length - drawn.length} crossing(s) left to their road, ${drawn.length - walks.length} through an underpass left as built): `
+        + `${st.stations} station(s) on their lines, ${st.pinned} of them held at the surveyed height (ends, roads, tunnels, rails); ${st.touched} terrain point(s) within reach, ${st.kept} kept as they are `
+        + `(counted once per look: ${why.road} on a road or its ${PATH_ROAD_MARGIN_M} m margin, ${why.tunnel} a tunnel's, ${why.rail} on a rail bed), ${st.core} under a path made level across it, ${st.changed} moved, `
+        + `by ${st.changed ? (st.sumChange / st.changed * 100).toFixed(1) : '0'} cm on average, ${st.maxChange.toFixed(2)} m at most${st.maxAt >= 0 ? ` (at ${(((st.maxAt % W) - W / 2) * squareSize).toFixed(0)}, ${((H - 1 - ((st.maxAt / W) | 0) - H / 2) * squareSize).toFixed(0)})` : ''}; `
+        + `${st.capped} left as surveyed, ${PATH_MAX_CHANGE_M} m or more from their path's height (a path along a wall or an edge: no shelf cut), ${st.eased} moved less the nearer they came to that; ${nodesMoved} path node(s) moved with their ground.`);
+    }
+  } else if ((decalRoads.footpaths || []).length) {
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Paths: ${decalRoads.footpaths.length} footpath(s) and cycleway(s) lie on the ground as surveyed (the option to level the ground under paths is off).`);
+  }
   // (the lakes as the water step plans them, their beds dug after the sidewalks: no paving over them. The mapped-water
   // filter alone let a lake through (Zion), and paving over its dug bed floated metres up)
   const sidewalkLakeRings = includeRoads && includeSidewalks && includeWater ? (() => {
@@ -619,7 +669,19 @@ export async function exportStructures(ex) {
       // (the sea floor that the water step lowers further on: no ground for a pier to follow)
       seaAt: sidewalkSeaPlan?.pixels ? (x, y) => sidewalkSeaPlan.under(x, y) : null,
       // (the sea's pixels as a mask: no paving over them; the paved tiles take it to their workers)
-      seaMask: sidewalkSeaPlan?.pixels ? (() => { const mask = new Uint8Array(exportTerrainData.width * exportTerrainData.height); sidewalkSeaPlan.apply((idx) => { mask[idx] = 1; }); return { mask, width: exportTerrainData.width, height: exportTerrainData.height, worldSize: exportTerrainData.width * squareSize }; })() : null,
+      // (... and the terrain squares the tunnels open at their mouths and in their cuttings: a path mapped across a
+      // portal lay on the cutting's graded ground, a tilted slab hanging into the tube's mouth, Chicago 2026-12-11)
+      seaMask: sidewalkSeaPlan?.pixels || decalRoads.tunnels?.holes?.length || tunnelList.length ? (() => {
+        const W = exportTerrainData.width; const H = exportTerrainData.height; const mask = new Uint8Array(W * H);
+        if (sidewalkSeaPlan?.pixels) sidewalkSeaPlan.apply((idx) => { mask[idx] = 1; });
+        let opened = 0;
+        for (const idx of decalRoads.tunnels?.holes || []) { const c = idx % W; const r = H - 1 - Math.floor(idx / W); if (r >= 0 && r < H && !mask[r * W + c]) { mask[r * W + c] = 1; opened++; } }
+        // (... and ground that lies inside a tube, between its floor and its roof: the floor of a trench a tube was
+        // built through. Not the approach cuttings: a street's own sidewalks run down them)
+        const inside = markGroundInTubes(mask, W, H, W * squareSize, tunnelTubes(tunnelList), shapedAt);
+        console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Sidewalks: no paving on ${opened} terrain square(s) opened for tunnel mouths and cuttings, nor on ${inside} whose ground lies inside a tunnel's tube (with the sea's pixels: one mask).`);
+        return { mask, width: W, height: H, worldSize: W * squareSize };
+      })() : null,
       // (a road bridge's own deck: its road's line, at the deck's height)
       // (its layer: a path mapped on another layer, a low crossing under it, is not on it)
       bridgeRoads: bridgeDecks.flatMap((d, di) => d.parts.filter((part) => part.xy?.length > 1).map((part, i) => ({
@@ -652,6 +714,8 @@ export async function exportStructures(ex) {
   const sidewalkGroundIdx = (() => { const flags = new Uint8Array(exportTerrainData.width * exportTerrainData.height); return { add: (i) => { flags[i] = 1; }, has: (i) => flags[i] === 1 }; })();
   // (graded wherever there is paving: the paved model's tiles too; on street-side runs alone, an area whose sidewalks
   // are all mapped footways (Zion's canyon road) had its paving left ungraded, floating metres over the ground)
+  // (the ground made level under a path: the terrain seams' smoothing leaves it as built, as the paving's)
+  if (pathCore) for (let k = 0; k < pathCore.length; k++) sidewalkGroundIdx.add(pathCore[k]);
   if (sidewalks.paved?.tiles?.length > 0 && shapeExtras) {
     // the ground under the slabs (they hang at road height + the curb)
     const terrainGrid = {

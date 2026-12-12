@@ -316,7 +316,9 @@ export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], wa
     const wet = waterBoxes.filter((c) => overlaps(c.box, box) && !encloses(c));
     if (wet.length) waterCut++;
     const cuts = [...buildingBoxes.filter((c) => overlaps(c.box, box) && !encloses(c)), ...waterBoxes.filter((c) => overlaps(c.box, box) && !encloses(c)), ...roadQuads.filter((c) => overlaps(c.box, box)), ...(plaza.lot ? squareBoxes.filter((c) => overlaps(c.box, box)) : [])].map((c) => [close(open(c.r))]);
-    let shape = [[close(ring)]];
+    // (a multipolygon's inner rings: holes in the paving)
+    const holes = (plaza.holes || []).map(open).filter((h) => h.length >= 3 && Math.abs(area2(h)) > 0.5);
+    let shape = [[close(ring), ...holes.map(close)]];
     try {
       if (cuts.length) shape = polygonClipping.difference(shape, ...cuts);
     } catch (err) {
