@@ -265,7 +265,7 @@ is where each item's full text, numbers and file names now live.
   (thecoachtoma, web build 8f9fff9, 4096 at 0.5 m in 4 chunks, their own OSM file). Cause: chunked level zips dated
   every file 1980-01-01, so the game kept the compiled meshes of the earlier export of the same level name
   (docs/known-issues.md, "Two test levels with the same name"). Their level loads clean here. In dev.1 for every map
-  over 2048: needs a dev.2. To tell testers: delete `temp/levels/<level name>` in the BeamNG user folder once (or
+  over 2048; fixed in v0.3.11-dev.2 (tagged 2026-12-12 at 14a90764). To tell testers: delete `temp/levels/<level name>` in the BeamNG user folder once (or
   export under a new name) for levels made with dev.1.
 - **Paved service areas** (thecoachtoma 2026-12-12): `area=yes` + `highway=service` + `surface=asphalt` (a filling
   station's yard) is not painted asphalt. Not looked at yet.
