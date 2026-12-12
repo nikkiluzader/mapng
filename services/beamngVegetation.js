@@ -171,6 +171,20 @@ export const VEGETATION_CLEAR_TREE_M = 2;
 
 export const VEGETATION_CLEAR_LOW_M = 0.75;
 
+// A model's own low reach (how far its roots, trunk and low boughs stand out below 4.5 m, beamngTreeLibrary.js) keeps
+// clear of the edge too, with this much to spare: a jungle tree's roots reach 12 m, a 2 m margin left them and its
+// fallen boughs across the lane (reported 2026-12-12).
+export const VEGETATION_CLEAR_REACH_PAD_M = 0.5;
+
+// A mapped tree stands where it is mapped, its crown over the kerb as a street tree's is. Its trunk, roots and
+// boughs below 2 m (the model's trunk reach, beamngTreeLibrary.js) may reach this far over a road's driving surface;
+// past that it is drawn as another model of its kind that keeps within it (a jungle filler's roots reach 12 m).
+export const MAPPED_TREE_OVER_EDGE_M = 0.5;
+
+// A mapped tree whose point lies on a road's driving surface (a crown's centre traced from imagery, a road drawn
+// wider than the street) stands this far off that edge instead: no trunk grows in a lane.
+export const MAPPED_TREE_OFF_ROAD_M = 1;
+
 const CLEARANCE_CELL_M = 16;
 
 /**
@@ -198,7 +212,7 @@ export function buildClearanceIndex(strips) {
       }
     }
   }
-  return (x, y, margin) => {
+  const within = (x, y, margin) => {
     const r = Math.ceil((maxHalf + margin) / CLEARANCE_CELL_M);
     const cx = Math.floor(x / CLEARANCE_CELL_M);
     const cy = Math.floor(y / CLEARANCE_CELL_M);
@@ -217,6 +231,30 @@ export function buildClearanceIndex(strips) {
     }
     return false;
   };
+  // (the strip a point lies on or within margin of, the nearest by its distance past the edge: { px, py: the nearest
+  // point of its centre line, half, d: the distance to that point }, or null)
+  within.nearest = (x, y, margin = 0) => {
+    const r = Math.ceil((maxHalf + margin) / CLEARANCE_CELL_M);
+    const cx = Math.floor(x / CLEARANCE_CELL_M);
+    const cy = Math.floor(y / CLEARANCE_CELL_M);
+    let best = null;
+    for (let gx = cx - r; gx <= cx + r; gx++) {
+      for (let gy = cy - r; gy <= cy + r; gy++) {
+        for (const idx of grid.get(`${gx},${gy}`) || []) {
+          const s = segments[idx];
+          const dx = s.bx - s.ax;
+          const dy = s.by - s.ay;
+          const len = dx * dx + dy * dy;
+          const t = len > 0 ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (y - s.ay) * dy) / len)) : 0;
+          const px = s.ax + t * dx; const py = s.ay + t * dy;
+          const d = Math.hypot(px - x, py - y);
+          if (d < s.half + margin && (!best || d - s.half < best.d - best.half)) best = { px, py, half: s.half, d, nx: len > 0 ? -dy / Math.sqrt(len) : 1, ny: len > 0 ? dx / Math.sqrt(len) : 0 };
+        }
+      }
+    }
+    return best;
+  };
+  return within;
 }
 
 // Scattered trees per m² over open, tended or lived-in land (BeamNG's own

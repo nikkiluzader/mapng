@@ -504,3 +504,20 @@ builds it. A line that still says "mismatch" is a real one.
 
 The game's `FS:fileSize` overflows on files over 2 GB (a 3.4 GB level zip reads 1.8446744072801e+19). The copy is
 fine; compare sizes with `ls -l` on the mods folder for such a zip.
+
+
+## Trees or their boughs lying across a road in woods
+
+- **Seen:** a jungle road with a trunk at the verge and boughs or roots across the lane (2026-12-12, Araku).
+- **Cause:** the clearance was one figure for every tree (2 m from the edge). Some models sprawl far at ground level:
+  tro_tree_1_filler 12.2 m, tro_tree_2_filler 10.1 m below 4.5 m, the junipers 5-7 m.
+- **Fix:** every model's reach below 4.5 m and below 2 m is measured from its mesh (scripts/build-tree-library.py,
+  columns 4 and 5 of TREE_GROUPS) and kept off roads (beamngStageObjects.js exportVegetation). After a game update
+  re-run the generator. A model the library does not know keeps the plain margin: the export log counts them.
+
+## No grass to be seen on a very big level whose ground is models
+
+- **Seen:** "Grass clumps: ... held to 0.013/m² by the 1500000 instance cap" in the log; bare ground in game.
+- **Cause:** the cap spread evenly over 100+ km².
+- **Fix:** along the roads first when the cap leaves under half the asked density (grassClumps.js clumpPlacements,
+  roadDistanceGrid). Away from roads such a level still has no 3D grass: the cap is the Forest's load time.

@@ -11,7 +11,7 @@ import { placeTrafficCalming } from './trafficCalming.js';
 import { placeBollards } from './bollards.js';
 import { tunnelDryZones, tunnelsBelow, hasInlandBelowSea } from './beamngWaterClip.js';
 import { placeCurveWarnings } from './curveWarningSigns.js';
-import { treeItemHeight } from './beamngTrees.js';
+import { treeItemHeight, treeItemLowReach, treeItemTrunkReach, slimmerTreeItem } from './beamngTrees.js';
 import { openWaterAtEdge, landCoverAt, WC } from './worldCover.js';
 import { planQuayWalls, buildQuayWallMesh } from './quayWalls.js';
 import { placeBoats } from './boats.js';
@@ -63,7 +63,7 @@ import {
   gateWaysOf, buildCloudObjects, buildNativeBarrierObjects, buildBarrierFolderItems,
 } from './beamngBarriers.js';
 import {
-  UNDERWATER_ROAD_M, buildClearanceIndex, buildForestPlacements, MAPPED_TREE_PLACEMENTS, VEGETATION_CLEAR_LOW_M, VEGETATION_CLEAR_TREE_M,
+  UNDERWATER_ROAD_M, buildClearanceIndex, buildForestPlacements, MAPPED_TREE_PLACEMENTS, MAPPED_TREE_OVER_EDGE_M, MAPPED_TREE_OFF_ROAD_M, VEGETATION_CLEAR_LOW_M, VEGETATION_CLEAR_REACH_PAD_M, VEGETATION_CLEAR_TREE_M,
   serializeForestFiles, buildGroundCoverObjects, cloneManagedItemData,
 } from './beamngVegetation.js';
 import { generatePowerWireDAEs, generateSidewalkTileDAEs, settleSigns } from './beamngModelFiles.js';
@@ -71,7 +71,7 @@ import { buildingTileSize } from './beamngBuildingModels.js';
 import { findHighestTerrainPoint } from './beamngLidarDecks.js';
 import { loadMapngFlagAsset, loadMapngCubemapAsset } from './beamngLevelAssets.js';
 import { wingWallSameRoad } from './beamngDecalRoads.js';
-import { GRASS_CLUMP_CULL_M, GRASS_CLUMP_BUDGET, GRASS_CLUMP_MAX_INSTANCES, clumpDetailPx, densifyKind, clumpKindsFromGroundCover, generateClumpDAE, clumpPlacements, clumpItemData, clumpMaterialDefs } from './grassClumps.js';
+import { GRASS_CLUMP_CULL_M, GRASS_CLUMP_BUDGET, GRASS_CLUMP_MAX_INSTANCES, clumpDetailPx, densifyKind, clumpKindsFromGroundCover, generateClumpDAE, clumpPlacements, clumpItemData, clumpMaterialDefs, roadDistanceGrid } from './grassClumps.js';
 import { getBiomeRuntimeMaterialDefs } from './beamngRuntimeMaterialCatalog.js';
 
 export async function exportStreetProps(ex) {
@@ -964,32 +964,82 @@ export async function exportVegetation(ex) {
       streetFurnitureObjects.substations = { yards, pieces };
     }
   }
-  let vegetationCleared = 0; const mappedStanding = { road: 0, deck: 0 };
+  // (the roads' driving surfaces alone, for the mapped trees standing on one; built at the first mapped tree)
+  let onDriving = null;
+  let vegetationCleared = 0; const mappedStanding = { road: 0, deck: 0, slimmer: 0, sprawling: 0, moved: 0, movedMax: 0, noRoom: 0 };
+  // (how many the model's own reach kept back where the plain margin would have let them stand, by model; the widest)
+  const reachCleared = new Map(); let reachWidest = 0; let reachUnread = 0;
+  const swaps = [];   // mapped trees by a road drawn as a slimmer model of their kind: [placement, new type]
   for (const [type, list] of forestPlacements) {
     const margin = (treeItemHeight(type) ?? 10) < 4 ? VEGETATION_CLEAR_LOW_M : VEGETATION_CLEAR_TREE_M;
+    const lowReach = treeItemLowReach(type);
+    const trunkReach = treeItemTrunkReach(type);
+    if (lowReach == null && list.length) reachUnread++;
     // (a tree's own height under a deck: a 20 m tree under a 15 m deck grew
     // up through its road)
     const reach = Math.max(12, (treeItemHeight(type) ?? 10) + 1);
     const kept = [];
     for (let i = 0; i < list.length; i++) {
       if ((i & 4095) === 0) await tick();
-      const { pos: [x, y, z] } = list[i];
+      let { pos: [x, y, z] } = list[i];
+      // (a mapped tree's point on a road's driving surface: the tree stands MAPPED_TREE_OFF_ROAD_M off the nearer edge,
+      // straight out from the centre line; with another carriageway or no ground there, it is left out)
+      if (MAPPED_TREE_PLACEMENTS.has(list[i])) {
+        onDriving ||= buildClearanceIndex(groundWithRings.map((cw) => ({ points: cw.nodes, half: cw.half })));
+        const on = onDriving.nearest(x, y, 0);
+        if (on) {
+          let ux = x - on.px; let uy = y - on.py; const ul = Math.hypot(ux, uy);
+          if (ul > 1e-3) { ux /= ul; uy /= ul; } else { ux = on.nx; uy = on.ny; }
+          const mx = on.px + ux * (on.half + MAPPED_TREE_OFF_ROAD_M); const my = on.py + uy * (on.half + MAPPED_TREE_OFF_ROAD_M);
+          if (onDriving(mx, my, MAPPED_TREE_OFF_ROAD_M / 2) || bgAtWorld(mx, my)) { mappedStanding.noRoom++; continue; }
+          mappedStanding.moved++; mappedStanding.movedMax = Math.max(mappedStanding.movedMax, Math.hypot(mx - x, my - y));
+          x = roundTo(mx, 3); y = roundTo(my, 3); z = roundTo(getTerrainHeightAtWorldXY(x, y, exportTerrainData, squareSize), 3);
+          list[i].pos = [x, y, z];
+        }
+      }
+      // (the model's own low reach at this placement's scale: its roots and low boughs stay off the surface too)
+      const own = lowReach != null ? lowReach * (list[i].scale ?? 1) + VEGETATION_CLEAR_REACH_PAD_M : 0;
       // (a tree OSM maps by itself stands where it is mapped, on a sidewalk, by a kerb or under a deck: beamngVegetation.js
-      // MAPPED_TREE_PLACEMENTS; only where there is no ground, bgAtWorld, it goes)
+      // MAPPED_TREE_PLACEMENTS; only where there is no ground, bgAtWorld, it goes. A street tree's crown over the kerb is
+      // as it should be; one whose trunk, roots or boughs below 2 m reach more than MAPPED_TREE_OVER_EDGE_M over a
+      // driving surface is drawn as the model of its kind nearest in height that keeps within it, or the slimmest)
       if (MAPPED_TREE_PLACEMENTS.has(list[i])) {
         if (bgAtWorld(x, y)) continue;
         if (clearOf(x, y, margin)) mappedStanding.road++; else if (underDeck(x, y, z, z + reach)) mappedStanding.deck++;
+        if (trunkReach != null) {
+          const ownTrunk = trunkReach * (list[i].scale ?? 1);
+          const near = onDriving.nearest(x, y, ownTrunk);
+          const room = near ? near.d - near.half + MAPPED_TREE_OVER_EDGE_M : Infinity;
+          if (ownTrunk > room) {
+            const pick = slimmerTreeItem(type, list[i].scale ?? 1, room);
+            if (pick) { swaps.push([list[i], pick]); mappedStanding.slimmer++; if (!pick.fits) mappedStanding.sprawling++; continue; }
+            mappedStanding.sprawling++;
+          }
+        }
         kept.push(list[i]); continue;
       }
-      if (!clearOf(x, y, margin) && !underDeck(x, y, z, z + reach) && !bgAtWorld(x, y)) kept.push(list[i]);
+      if (underDeck(x, y, z, z + reach) || bgAtWorld(x, y)) continue;
+      if (clearOf(x, y, margin)) continue;
+      if (own > margin && clearOf(x, y, own)) { reachCleared.set(type, (reachCleared.get(type) || 0) + 1); reachWidest = Math.max(reachWidest, own); continue; }
+      kept.push(list[i]);
     }
     vegetationCleared += list.length - kept.length;
     if (kept.length) forestPlacements.set(type, kept);
     else forestPlacements.delete(type);
   }
+  // (the swapped mapped trees join their new model's list after the pass: none is looked at twice)
+  for (const [placement, pick] of swaps) {
+    placement.type = pick.type; placement.scale = roundTo(pick.scale, 6);
+    if (!forestPlacements.has(pick.type)) forestPlacements.set(pick.type, []);
+    forestPlacements.get(pick.type).push(placement);
+  }
+  vegetationCleared -= swaps.length;
+  const reachTotal = [...reachCleared.values()].reduce((n, c) => n + c, 0);
   if (vegetationCleared) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Vegetation: ${vegetationCleared} placement(s) kept off roads, sidewalks and bridges.`);
-  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Mapped trees left where they are mapped though an unmapped tree would go: ${mappedStanding.road} on or by a road, sidewalk or railway, ${mappedStanding.deck} under a bridge deck.`);
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Vegetation by roads: every model keeps its own low reach (roots, trunk and boughs below 4.5 m, measured from its mesh, at the placement's scale) plus ${VEGETATION_CLEAR_REACH_PAD_M} m off roads, sidewalks and railways, never less than ${VEGETATION_CLEAR_TREE_M} m (${VEGETATION_CLEAR_LOW_M} m for plants under 4 m): ${reachTotal} of the placements kept off stood clear of the plain margin but would have reached over the surface${reachTotal ? ` (widest clearance ${reachWidest.toFixed(1)} m; ${[...reachCleared.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([t, c]) => `${t}: ${c}`).join(', ')})` : ''}${reachUnread ? `; ${reachUnread} model(s) with no measured reach keep the plain margin` : ''}.`);
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Mapped trees left where they are mapped though an unmapped tree would go: ${mappedStanding.road} on or by a road, sidewalk or railway, ${mappedStanding.deck} under a bridge deck; ${mappedStanding.slimmer} drawn as a slimmer model of their kind (their own reached more than ${MAPPED_TREE_OVER_EDGE_M} m over a driving surface below 2 m: trunk, roots, boughs on the ground), ${mappedStanding.sprawling} of those and of the rest still reaching over it (no model of the kind keeps within it there). Mapped on a road's driving surface: ${mappedStanding.moved} moved ${MAPPED_TREE_OFF_ROAD_M} m off its nearer edge (up to ${mappedStanding.movedMax.toFixed(1)} m), ${mappedStanding.noRoom} left out (another carriageway or no ground there).`);
   forestPlacements.mappedStanding = mappedStanding;
+  forestPlacements.roadReach = { cleared: reachTotal, widest: reachWidest, unread: reachUnread };
   // Hydrants and bins (mapped + generated) as Forest items: instanced and
   // cheap, and their orientation does not matter.
   const propHalf = (ex.terrainData.width * squareSize) / 2;
@@ -1056,6 +1106,8 @@ export async function exportVegetation(ex) {
     const kinds = clumpKindsFromGroundCover(covers);
     const placed = clumpPlacements(exportTerrainData, squareSize, {
       layerMap: ex.terLayerMap, materialNames: ex.pbrResult?.materialNames, kinds, budget: clumpBudget, keepSquare: footprint?.keepSquare || ex.groundKeepSquare || null,
+      // (for a level the instance cap would leave bare: the grass along the roads first, grassClumps.js)
+      roadDist: roadDistanceGrid(groundWithRings.map((cw) => ({ points: cw.nodes, half: cw.half })), exportTerrainData.width, exportTerrainData.height, squareSize),
     });
     const used = placed.files.filter((f) => f.count > 0);
     const daes = [];
@@ -1069,7 +1121,7 @@ export async function exportVegetation(ex) {
     }
     grassClumps = { daes, materialDefs: clumpMaterialDefs(used.map((f) => f.kind), getBiomeRuntimeMaterialDefs(biome)) };
     const total = used.reduce((a, f) => a + f.count, 0); const bytes = used.reduce((a, f) => a + f.lines.length, 0);
-    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Grass clumps: ${total} Forest instance(s) of ${used.length} kind(s) from ${covers.length} ground cover(s) (${kinds.length} type(s) with a layer), on ${placed.squares} square(s) of their layers; ${clumpBudget}/m² asked${placed.capped ? `, held to ${placed.perM2.toFixed(3)}/m² by the ${GRASS_CLUMP_MAX_INSTANCES} instance cap (fewer, fuller clumps)` : ''}, ${(100 * placed.scale).toFixed(1)}% of a terrain level's ${placed.fullPerM2.toFixed(2)} clumps/m² there; no collision, each kind culled at its own size on screen (~${GRASS_CLUMP_CULL_M} m away); ${(bytes / 1e6).toFixed(1)} MB of placements; ${((performance.now() - c0) / 1000).toFixed(1)} s.`);
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Grass clumps: ${total} Forest instance(s) of ${used.length} kind(s) from ${covers.length} ground cover(s) (${kinds.length} type(s) with a layer), on ${placed.squares} square(s) of their layers; ${clumpBudget}/m² asked${placed.capped ? `, held to ${placed.perM2.toFixed(3)}/m² on average by the ${GRASS_CLUMP_MAX_INSTANCES} instance cap (fewer, fuller clumps)${placed.near ? `: along the roads first, ${placed.near.perM2.toFixed(3)}/m² within ${placed.near.bandM} m of a road's edge (${placed.near.squares} square(s)), ${placed.near.restPerM2.toFixed(4)}/m² on the rest` : ''}` : ''}, ${(100 * placed.scale).toFixed(1)}% of a terrain level's ${placed.fullPerM2.toFixed(2)} clumps/m² there${placed.near ? ' (by the roads)' : ''}; no collision, each kind culled at its own size on screen (~${GRASS_CLUMP_CULL_M} m away); ${(bytes / 1e6).toFixed(1)} MB of placements; ${((performance.now() - c0) / 1000).toFixed(1)} s.`);
     for (const f of placed.files) console.log(`${BEAMNG_EXPORT_SERVICE_LOG}   ${f.kind.name}: ${f.count} on ${f.kind.layer} (${f.kind.material}, ${f.kind.cards} card(s) ${f.kind.sizeMin}-${f.kind.sizeMax} m tall within ${f.kind.clumpRadius} m${f.triangles ? `, ${f.triangles} triangles, culled under ${clumpDetailPx(f.kind)} px` : ''})${f.count ? '' : ': none, its layer is not here'}.`);
   }
   vegLap('ground cover and item data done');

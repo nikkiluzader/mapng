@@ -98,13 +98,53 @@ export async function generateClumpDAE(kind, { detailPx = clumpDetailPx(kind), s
   return { data, triangles: pos.length / 9 };
 }
 
+// Where the instance cap holds a big level's grass far under the asked density, the grass goes along the roads first:
+// the widest of these bands (metres from a road's edge) that still gets GRASS_NEAR_MIN_SHARE of the asked density,
+// the narrowest failing that; what the cap leaves over is spread on the rest. A 16 km level's 1.5 million clumps
+// were one per 77 m² everywhere: no grass to be seen from the road (reported 2026-12-12).
+export const GRASS_NEAR_BANDS_M = [64, 32, 16];
+export const GRASS_NEAR_MIN_SHARE = 0.5;
+const ROAD_DIST_CELL_M = 8;
+
+/**
+ * Distance to the nearest road edge on a coarse grid over the level: { data: Uint8Array (m, 255: farther than maxM),
+ * cell: grid squares a coarse cell, w, h }. strips: [{ points: [[x, y], ...], half }] in level coordinates.
+ */
+export function roadDistanceGrid(strips, W, H, sq, maxM = GRASS_NEAR_BANDS_M[0]) {
+  const cell = Math.max(1, Math.round(ROAD_DIST_CELL_M / sq)); const cm = cell * sq;
+  const w = Math.ceil(W / cell); const h = Math.ceil(H / cell);
+  const data = new Uint8Array(w * h).fill(255);
+  const x0 = -W / 2 * sq; const y0 = -H / 2 * sq;
+  for (const { points, half } of strips || []) {
+    const reach = half + maxM + cm;
+    for (let k = 0; k + 1 < points.length; k++) {
+      const [ax, ay] = points[k]; const [bx, by] = points[k + 1];
+      const dx = bx - ax; const dy = by - ay; const len = dx * dx + dy * dy;
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - reach - x0) / cm)); const i1 = Math.min(w - 1, Math.floor((Math.max(ax, bx) + reach - x0) / cm));
+      const j0 = Math.max(0, Math.floor((Math.min(ay, by) - reach - y0) / cm)); const j1 = Math.min(h - 1, Math.floor((Math.max(ay, by) + reach - y0) / cm));
+      for (let j = j0; j <= j1; j++) {
+        const y = y0 + (j + 0.5) * cm;
+        for (let i = i0; i <= i1; i++) {
+          const x = x0 + (i + 0.5) * cm;
+          const t = len > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len)) : 0;
+          const d = Math.max(0, Math.hypot(ax + t * dx - x, ay + t * dy - y) - half);
+          if (d <= maxM && d < data[j * w + i]) data[j * w + i] = Math.round(d);
+        }
+      }
+    }
+  }
+  return { data, cell, w, h };
+}
+
 /**
  * Forest placements of the kinds on their layers, in level coordinates as the ground models (z: the grid height over
  * minHeight). budget: clump instances per m² of covered ground on average, held to maxInstances in all; the kinds
- * keep the terrain level's proportions (their weights). Returns { files: [{ kind, lines, count }], squares, scale,
- * perM2 (the budget used), capped, fullPerM2 }.
+ * keep the terrain level's proportions (their weights). With roadDist (roadDistanceGrid) and the cap biting, the
+ * squares within a band of a road are planted first (GRASS_NEAR_BANDS_M), the rest with what is left. Returns
+ * { files: [{ kind, lines, count }], squares, scale (the roadside's where there is one: the clump models are made
+ * for it), perM2 (the level's average), capped, fullPerM2, near: null | { bandM, squares, perM2, restPerM2 } }.
  */
-export function clumpPlacements({ width: W, height: H, heightMap, minHeight }, sq, { layerMap, materialNames, kinds, budget = GRASS_CLUMP_BUDGET, maxInstances = GRASS_CLUMP_MAX_INSTANCES, keepSquare = null, seed = 13 }) {
+export function clumpPlacements({ width: W, height: H, heightMap, minHeight }, sq, { layerMap, materialNames, kinds, budget = GRASS_CLUMP_BUDGET, maxInstances = GRASS_CLUMP_MAX_INSTANCES, keepSquare = null, seed = 13, roadDist = null }) {
   const ok = (v) => (Number.isFinite(v) && v > -10000 ? v : minHeight);
   const hAt = (i, j) => ok(heightMap[(H - 1 - Math.min(H - 1, Math.max(0, j))) * W + Math.min(W - 1, Math.max(0, i))]) - minHeight;
   const byLayer = new Map();   // layer index -> [kind index]
@@ -112,24 +152,45 @@ export function clumpPlacements({ width: W, height: H, heightMap, minHeight }, s
     const ks = kinds.map((k, ki) => (String(k.layer).toLowerCase() === String(n).toLowerCase() ? ki : -1)).filter((ki) => ki >= 0);
     if (ks.length) byLayer.set(li, ks);
   });
-  // (first pass: how much the terrain level would plant here, to scale it to the budget)
-  let squares = 0; let full = 0;
+  const bands = roadDist ? GRASS_NEAR_BANDS_M : [];
+  const distAt = roadDist ? (i, j) => roadDist.data[Math.floor(j / roadDist.cell) * roadDist.w + Math.floor(i / roadDist.cell)] : null;
+  // (first pass: how much the terrain level would plant here, to scale it to the budget; by road band too)
+  let squares = 0; let full = 0; const bandSquares = bands.map(() => 0); const bandFull = bands.map(() => 0);
   for (let j = 0; j < H - 1; j++) for (let i = 0; i < W - 1; i++) {
     const ks = layerMap && byLayer.get(layerMap[j * W + i]); if (!ks) continue;
     if (keepSquare && !keepSquare(i, j)) continue;
-    squares++; for (const ki of ks) full += kinds[ki].weight;
+    let wsum = 0; for (const ki of ks) wsum += kinds[ki].weight;
+    squares++; full += wsum;
+    if (distAt) { const d = distAt(i, j); for (let b = 0; b < bands.length; b++) if (d <= bands[b]) { bandSquares[b]++; bandFull[b] += wsum; } }
   }
-  const area = squares * sq * sq;
+  const m2 = sq * sq; const area = squares * m2;
   // (the budget, held to maxInstances over the whole level: a big map gets fewer, fuller clumps a square metre)
   const perM2 = area > 0 ? Math.min(budget, maxInstances / area) : 0;
-  const scale = full > 0 ? Math.min(1, (perM2 * area) / (full * sq * sq)) : 0;
+  let scale = full > 0 ? Math.min(1, (perM2 * area) / (full * m2)) : 0;
+  // (the cap biting: the roadside first)
+  let near = null; let restScale = scale; let bandM = -1;
+  if (distAt && perM2 < budget * GRASS_NEAR_MIN_SHARE) {
+    let b = bands.findIndex((_, k) => bandSquares[k] > 0 && maxInstances / (bandSquares[k] * m2) >= budget * GRASS_NEAR_MIN_SHARE);
+    if (b < 0) b = bands.length - 1;
+    if (bandSquares[b] > 0 && bandSquares[b] < squares) {
+      const nearArea = bandSquares[b] * m2; const restArea = area - nearArea;
+      const nearPer = Math.min(budget, maxInstances / nearArea);
+      const restPer = Math.max(0, (maxInstances - nearPer * nearArea) / restArea);
+      scale = bandFull[b] > 0 ? Math.min(1, (nearPer * nearArea) / (bandFull[b] * m2)) : 0;
+      restScale = full - bandFull[b] > 0 ? Math.min(1, (restPer * restArea) / ((full - bandFull[b]) * m2)) : 0;
+      bandM = bands[b];
+      near = { bandM, squares: bandSquares[b], perM2: nearPer, restPerM2: restPer };
+    }
+  }
   const rnd = mulberry32(seed);
   const out = kinds.map(() => []);
-  for (let j = 0; j < H - 1 && scale > 0; j++) for (let i = 0; i < W - 1; i++) {
+  for (let j = 0; j < H - 1 && (scale > 0 || restScale > 0); j++) for (let i = 0; i < W - 1; i++) {
     const ks = layerMap && byLayer.get(layerMap[j * W + i]); if (!ks) continue;
     if (keepSquare && !keepSquare(i, j)) continue;
+    const sc = near && distAt(i, j) > bandM ? restScale : scale;
+    if (!(sc > 0)) continue;
     for (const ki of ks) {
-      const rate = kinds[ki].weight * scale * sq * sq;
+      const rate = kinds[ki].weight * sc * m2;
       let n = Math.floor(rate); if (rnd() < rate - n) n++;
       for (let c = 0; c < n; c++) {
         const fx = rnd(); const fy = rnd();
@@ -142,7 +203,7 @@ export function clumpPlacements({ width: W, height: H, heightMap, minHeight }, s
   }
   return {
     files: kinds.map((kind, ki) => ({ kind, lines: out[ki].join('\n') + (out[ki].length ? '\n' : ''), count: out[ki].length })),
-    squares, scale, perM2, capped: perM2 < budget, fullPerM2: area > 0 ? full * sq * sq / area : 0,
+    squares, scale, perM2, capped: perM2 < budget, fullPerM2: area > 0 ? full * m2 / area : 0, near,
   };
 }
 

@@ -157,3 +157,29 @@ test('mountain trees: untagged trees high up are conifers; tags still win; the t
   // the Colorado Rockies, 39.6°N at 2,900 m: western pines
   assert.equal(chooseTreeGroup({ kind: 'tree', lat: 39.6, lon: -105.9, seed: 's2', elevation: 2900 }), 'pine_west');
 });
+
+test('every library model carries its measured low reach and trunk reach, the trunk reach never the larger', async () => {
+  const { treeItemLowReach, treeItemTrunkReach } = await import('../services/beamngTrees.js');
+  for (const members of Object.values(TREE_GROUPS)) for (const [type] of members) {
+    const low = treeItemLowReach(type); const trunk = treeItemTrunkReach(type);
+    assert.ok(low != null && trunk != null, `${type} has both reaches`);
+    assert.ok(trunk <= low + 1e-9, `${type}: below 2 m is part of below 4.5 m`);
+  }
+  // (a biome's own item names the same shape: the library's measures)
+  assert.equal(treeItemLowReach('tro_tree_1_huge'), treeItemLowReach('mapng_tree_tro_tree_1_huge'));
+  // (the jungle filler whose roots lay across the reported road reaches far past the old 2 m margin)
+  assert.ok(treeItemLowReach('mapng_tree_tro_tree_1_filler') > 8);
+});
+
+test('a mapped tree by a road: the model of its kind that keeps its trunk within the room, nearest in height', async () => {
+  const { slimmerTreeItem, treeItemTrunkReach, treeItemHeight } = await import('../services/beamngTrees.js');
+  const pick = slimmerTreeItem('mapng_tree_tro_tree_1_filler', 1, 2.5);
+  assert.ok(pick && pick.fits, 'a model of the kind fits 2.5 m');
+  assert.ok(pick.reach <= 2.5 && Math.abs(pick.reach - treeItemTrunkReach(pick.type) * pick.scale) < 1e-9);
+  assert.ok(pick.scale >= 0.5 && pick.scale <= 1.6);
+  // (no room at all: the slimmest of the kind, reaching less than the tree's own, marked as not fitting)
+  const tight = slimmerTreeItem('mapng_tree_tro_tree_1_filler', 1, 0);
+  assert.ok(tight && !tight.fits && tight.reach < treeItemTrunkReach('mapng_tree_tro_tree_1_filler'));
+  assert.equal(slimmerTreeItem('no_such_model', 1, 5), null);
+  assert.ok(treeItemHeight(pick.type) > 0);
+});

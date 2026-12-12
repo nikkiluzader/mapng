@@ -375,4 +375,35 @@ export const treeItemCrown = (type) => libraryRow(type)?.[2] ?? null;
 /** Height of a library item (m), or null. */
 export const treeItemHeight = (type) => libraryRow(type)?.[1] ?? null;
 
+/** How far a library item's mesh stands out from its own axis below 4.5 m (m at scale 1, measured: roots, a leaning
+ *  trunk, low boughs, a bush's whole body), or null. */
+export const treeItemLowReach = (type) => libraryRow(type)?.[3] ?? null;
+
+/** The same below 2 m (m at scale 1): the trunk, its roots, a bough on the ground: what a car would hit. Or null. */
+export const treeItemTrunkReach = (type) => libraryRow(type)?.[4] ?? null;
+
+/**
+ * For a tree that must stand where it is (a mapped one by a road) and whose model reaches over the driving surface
+ * below 2 m: another model of its own group(s) whose trunk-level reach keeps within `room` (m) at the scale that
+ * keeps the tree's height (held to 0.5-1.6 as a mapped size is), the nearest in height: { type, scale, reach,
+ * fits: true }. With none that fits, the one reaching least, if less than the tree's own (fits: false). Null for a
+ * type the library does not know or a kind with nothing slimmer.
+ */
+export function slimmerTreeItem(type, scale = 1, room = 0) {
+  const own = libraryRow(type); if (!own || own[4] == null) return null;
+  const h = own[1] * scale; const ownReach = own[4] * scale;
+  let best = null; let slim = null; const seen = new Set();
+  for (const members of Object.values(TREE_GROUPS)) {
+    if (!members.includes(own)) continue;
+    for (const row of members) {
+      if (row === own || row[4] == null || seen.has(row[0])) continue;
+      seen.add(row[0]);
+      const sc = Math.max(0.5, Math.min(1.6, h / row[1])); const reach = row[4] * sc; const off = Math.abs(row[1] * sc - h);
+      if (reach <= room) { if (!best || off < best.off) best = { type: row[0], scale: sc, reach, off, fits: true }; }
+      else if (reach < ownReach && (!slim || reach < slim.reach)) slim = { type: row[0], scale: sc, reach, off, fits: false };
+    }
+  }
+  return best || slim;
+}
+
 export const isTreeLibraryItem = (type) => Object.prototype.hasOwnProperty.call(TREE_ITEMS, type);

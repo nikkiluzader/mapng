@@ -264,7 +264,22 @@ is where each item's full text, numbers and file names now live.
 - **Done on dev:** multipolygon squares paved, window=no, cycle paths on asphalt, centre lines as mapped (overtaking
   and change tags), footpath underpasses, the option to level the ground under paths (all thecoachtoma, 2026-12-05 to
   12-09; refs/output/releases.md 0.3.11).
-- **"MapNG" band across the big map** (glitter_shitter, 0.3.10, a shaped level; picture
+- **Second pass 2026-12-12 (messages of that morning), done on dev:**
+  - *Trees in the road* (glitter_shitter's "tree deadzone", thecoachtoma and fringey on street trees): the jungle
+    models sprawl 4-12 m at ground level and every tree kept only 2 m off the edge. Now each model keeps its own
+    measured reach below 4.5 m (+0.5 m) off roads, sidewalks and railways; mapped trees and rows stay, but one
+    mapped on a driving surface moves 1 m off its edge, and one whose trunk-level reach (below 2 m) lies over the
+    lane is drawn as a slimmer model of its kind. scripts/build-tree-library.py measures both reaches. Diagram
+    scratch/treereach/before_after.png (area jungle_road). **Owed: the game** (it was closed) and a scene in the
+    test levels. No setting was added: say so if a user-set distance is still wanted.
+  - *No grass on the 16 k level* (glitter_shitter, report "Bandiguda" in #general, ground as models): the 1.5 million
+    clump cap gave 0.013 clumps/m², 0.2 % of a terrain level. Now, where the cap leaves under half the asked
+    density, the grass goes along the roads first (the widest of 64/32/16 m that gets half of it). Araku 20 km as
+    models: 0.255/m² within 16 m of a road against 0.004 everywhere. **Owed: the game.** This is very likely also
+    thecoachtoma's "ground cover broke on a big export" if theirs was a shaped or model-ground level; a terrain
+    level's ground cover is untouched by this and their report is still wanted.
+- **"MapNG" band across the big map** (glitter_shitter, 0.3.10, a shaped level; their report of 2026-12-12 is a
+  16384 ground-as-models export of the same region; picture
   scratch/reports/discord1212/glitter_bigmap_band.png): not reproduced. A shaped single export and a shaped level in
   pieces both show the ground picture in the big map here. The flag model's texture has that word on it; a guess,
   unproven: the ground models' picture failed to load on their machine and the game drew another texture over the

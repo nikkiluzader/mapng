@@ -100,3 +100,34 @@ test('the clump model, its Forest item and its material: one quad a card in a fu
   assert.equal(m.persistentId, undefined);
   assert.equal(m.Stages[0].baseColorMap, 'a.png');
 });
+
+test('a level the instance cap would leave bare gets its grass along the roads first', async () => {
+  const { clumpPlacements, roadDistanceGrid, GRASS_NEAR_BANDS_M } = await import('../services/grassClumps.js');
+  const W = 512; const H = 512; const sq = 1;
+  const terrain = { width: W, height: H, heightMap: new Float32Array(W * H), minHeight: 0 };
+  const layerMap = new Uint8Array(W * H);   // (all of it the grass layer)
+  const kinds = [{ name: 'k', layer: 'Grass', weight: 4 }];
+  // (one road across the middle, 8 m wide)
+  const roadDist = roadDistanceGrid([{ points: [[-256, 0], [256, 0]], half: 4 }], W, H, sq);
+  assert.equal(roadDist.data[Math.floor(256 / roadDist.cell) * roadDist.w + 10], 0, 'on the road: 0 m');
+  assert.equal(roadDist.data[5 * roadDist.w + 10], 255, 'far from it: past the widest band');
+  const count = (r, test_) => r.files[0].lines.split('\n').filter(Boolean).map((l) => JSON.parse(l).pos).filter(test_).length;
+  // (the cap far under the asked density: 0.5/m² asked, 0.02/m² affordable on average)
+  const capped = clumpPlacements(terrain, sq, { layerMap, materialNames: ['Grass'], kinds, budget: 0.5, maxInstances: 5000, roadDist });
+  assert.ok(capped.near, 'planted by the roads first');
+  assert.ok(GRASS_NEAR_BANDS_M.includes(capped.near.bandM));
+  const total = capped.files[0].count;
+  assert.ok(Math.abs(total - 5000) < 400, `the cap holds (${total})`);
+  const band = capped.near.bandM + 4 + roadDist.cell;
+  const nearCount = count(capped, (p) => Math.abs(p[1]) <= band);
+  assert.ok(nearCount > 0.9 * total, `nearly all of it within the band (${nearCount} of ${total})`);
+  assert.ok(capped.near.perM2 > 5 * capped.perM2, 'the roadside far denser than the level average');
+  // (the same level without the road grid: spread evenly, as before)
+  const even = clumpPlacements(terrain, sq, { layerMap, materialNames: ['Grass'], kinds, budget: 0.5, maxInstances: 5000 });
+  assert.equal(even.near, null);
+  assert.ok(count(even, (p) => Math.abs(p[1]) <= band) < 0.5 * even.files[0].count);
+  // (a cap that does not bite: the road grid changes nothing)
+  const a = clumpPlacements(terrain, sq, { layerMap, materialNames: ['Grass'], kinds, budget: 0.5, maxInstances: 1e9, roadDist });
+  const b = clumpPlacements(terrain, sq, { layerMap, materialNames: ['Grass'], kinds, budget: 0.5, maxInstances: 1e9 });
+  assert.equal(a.near, null); assert.equal(a.files[0].lines, b.files[0].lines);
+});
