@@ -35,16 +35,16 @@ is where each item's full text, numbers and file names now live.
 
 ## Branch state
 
-- **2026-12-12, on dev, not tagged:** the tunnel, underpass, paths, centre-line and chunk follow-ups of 2026-12-11/12
+- **2026-12-12, on dev:** the tunnel, underpass, paths, centre-line and chunk follow-ups of 2026-12-11/12
   (refs/output/releases.md 0.3.11; draft page public/updates/0.3.11/, noindex). Tests 1800 pass, build clean.
-  **Before the v0.3.11-dev.1 tag (the user asked for it 2026-12-11, once the work is done):** the sweep matrix
-  (stopped at 22 of 147 cells, all ok, when C: ran low: scratch/sweep/matrix_dev1.log), the Chicago 4096 run with the
-  paths option after its fix, the side-by-side chunk check at 8192 (helpers are off unless MAPNG_CHUNKS_AT_ONCE is
-  set until then). Held back by RAM and C: space that night (see the chunk section's "Owed").
+  **Sweep matrix 2026-12-12:** 146 of 147 cells as before; deckpark_g@t30/ready spikes 20 -> 23: 12 ground points
+  inside the east portal's headwall, left at the lid's height now that no paving is graded inside a tunnel's mouth
+  (tunnel models byte for byte the same, compared against 83463b1b in a worktree); baseline saved for that area
+  (also tunnelsLeft 0 -> 8 there: the footpath tunnel pieces left out are counted).
 - **C: space 2026-12-12:** fell to 8 GB free while the game loaded the 16384 test level (41 GB committed and growing, the page
-  file grew) beside the nightly planet job. The game's cache of old test levels (temp/levels, 37 GB, of which about
+  file grew) beside the nightly planet job. The machine restarted during the night (the nightly job was cut off; its nightly.lock is still in ~/osm-planet/live, the user's to clear); 77 GB free after. The game's cache of old test levels (temp/levels, 37 GB, of which about
   30 GB are ab_* chunk test levels no longer installed) is worth deleting; the user's to do or allow.
-- Mods folder: my ab_app16kb.zip (3.4 GB) is still there, in use by the game; remove it once the game is closed.
+- Mods folder: no test levels of mine (ab_app16kb.zip removed 2026-12-12).
 
 - **main = dev** at 01ba2a9 (2026-12-04): **v0.3.10 published** as Latest (refs/output/releases.md). Since dev.10:
   the website's Generate out of memory said plainly (reports MR-APA89Q, MR-ZSGHPD), version, update page, sitemap.
@@ -239,18 +239,23 @@ is where each item's full text, numbers and file names now live.
     seams under path-touched ground are no bigger than 400 m inside the chunks (median 1-2 cm, p95 0.15-0.47 m with
     the option, 0.20-0.56 m without). Found there and fixed: ground 1.5 m or more off the path's height is left
     alone (a wall's foot had come up 1.5 m and the paving's grading finished a 4 m shelf); diagram
-    scratch/pathground/wall_before_after.png. Owed: the same Chicago run again with the fix (held back by RAM,
-    see below).
+    scratch/pathground/wall_before_after.png. The same Chicago run with the fix (2026-12-12 morning): points moved
+    by more than 1.5 m against the option off 2006 -> 405 (of 16.7 million; 100 spots, the biggest 70 points), where a
+    later step answers differently to the levelled ground (the cut by the Subdivision tunnel at (-685, 522), steps,
+    paving at wall ends). Open, small: trace two or three of them.
   - **8192 one chunk at a time, 2026-12-12:** 15 min 07 s, peak 6.5 GB, zip 1264 MB (scratch/chunk1ter/chi8k_seq.log).
-  - **Owed, held back on 2026-12-12 by RAM** (the nightly planet job's osmium extract held 38.7 GB of WSL's 47 GB
-    from 01:27; C: fell to 35 GB free from the page file and WSL's swap):
-    - chunks side by side on the desktop (POOL=1 at 8192 against the run above: same level, helpers' RSS), then the
-      desktop app end to end and packaged;
-    - a 16384 level loaded in game: tried with scratch/chunk1ter/ab_app16kb.zip (3.4 GB, 11,334 model files); the
-      game's committed memory grew past 41 GB over 50 minutes without the level coming up, the page file grew with it
-      and C: fell to 8 GB free; the load was not finished. A 16384 Chicago level as built (11,334 model files in one
-      level) is not loadable on this machine: the open point is the level's model count and size, not the export.
-      Don't repeat the load without a plan for that (fewer, merged model files per chunk; the game's own limits).
+  - **8192 with chunks side by side, 2026-12-12** (POOL=1, 4 asked for, 3-4 helpers at a time; chi8k_pool.log): the
+    level is the same as the one-at-a-time one: terrain heights and layer map identical at every point, the same
+    23,755 files by name, the same 388,901 objects by class. Export 541 s against 828 s (the one-at-a-time run had
+    the nightly job beside it), main process peak 5.6 GB.
+  - **Owed:**
+    - the helpers in the desktop app end to end and packaged (stage.mjs carries chunkJob.mjs; not run). Until then
+      they are off unless MAPNG_CHUNKS_AT_ONCE is set (desktop/runner/chunkPool.mjs);
+    - a 16384 level in game: tried 2026-12-12 with a 3.4 GB zip of 11,334 model files; the game's committed memory
+      grew past 41 GB over 50 minutes without the level coming up, C: fell to 8 GB free and the machine restarted. As
+      built, such a level is not loadable here: the open point is the level's model count and size, not the export.
+      Don't repeat the load without a plan for that (fewer, merged model files; steps of 4096, 8192 with the user at
+      the machine).
   Step 0 done (Chicago 4096 A/B: per-chunk fixed cost ~5 s; the overview must be coarse). Done means a 16384 export on the
   desktop within a few GB, sweep matrix clean, seams clean in game, terrain paintable in the World Editor.
 
