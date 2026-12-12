@@ -85,7 +85,8 @@ export const buildsOwnSidewalk = (tags = {}) => ['sidewalk', 'sidewalk:both', 's
  *                where overtaking=yes; one-way main roads get a yellow
  *                median-side edge (US divided-highway convention).
  *   'white'    — the rest of the world: one white centre line, dashed, solid
- *                where overtaking=no; white edges everywhere.
+ *                where overtaking=no; a double solid one where both
+ *                directions have two lanes or more; white edges everywhere.
  * Lane separators are white dashed in both. Two-way roads get the centre line
  * at the forward/backward lane boundary, only when at least
  * CENTRE_LINE_MIN_WIDTH_M wide. Major roads get edge lines unless they are
@@ -270,8 +271,12 @@ export function buildLineMarkingLayers(highway, tags = {}, styleHalfWidth = 3.5,
     fwdMay ??= byChange.fwd; backMay ??= byChange.back;
     // (one direction said, the other not: the other keeps the region's habit, but a line forbidden from one side in
     // a region of dashed lines is still a mixed line, and in the Americas the unsaid side stays solid)
-    const tagged = fwdMay !== null || backMay !== null;
-    const habit = style === 'americas' ? false : true;   // (untagged: a double yellow in the Americas, dashed white elsewhere)
+    // (untagged: a double yellow in the Americas; elsewhere dashed white on a road of one lane each way, but solid
+    // where both directions have two lanes or more: nobody overtakes across the middle of such a road, and with a
+    // dashed centre it read as one more lane line, the directions not told apart (thecoachtoma 2026-12-12: "6 lane
+    // streets without middle line"))
+    const multiLane = Math.min(nF, lanes - nF) >= 2;
+    const habit = style === 'americas' ? false : !multiLane;
     fwdMay ??= habit; backMay ??= habit;
     const solid = style === 'americas' ? GLOBAL_DECAL_MATERIALS.lineYellowSingle : GLOBAL_DECAL_MATERIALS.lineWhite;
     const dashed = style === 'americas' ? GLOBAL_DECAL_MATERIALS.lineYellowDashed : GLOBAL_DECAL_MATERIALS.lineWhiteDashed;
@@ -280,7 +285,7 @@ export function buildLineMarkingLayers(highway, tags = {}, styleHalfWidth = 3.5,
       layers.push({ name: 'line_center', material: dashed, width: 0.15, offset: centerOffset, ...centreBase });
     } else if (!fwdMay && !backMay) {
       if (style === 'americas') layers.push({ name: 'line_center', material: GLOBAL_DECAL_MATERIALS.lineYellowDouble, width: 0.4, offset: centerOffset, ...centreBase });
-      else if (tagged && Math.min(nF, lanes - nF) >= 2) {
+      else if (multiLane) {
         // (a double solid white: two lines, the game has no white pair in one material)
         layers.push({ name: 'line_center', material: solid, width: MIXED_LINE_W_M, offset: centerOffset - MIXED_LINE_GAP_M, ...centreBase });
         layers.push({ name: 'line_center_b', material: solid, width: MIXED_LINE_W_M, offset: centerOffset + MIXED_LINE_GAP_M, ...centreBase });

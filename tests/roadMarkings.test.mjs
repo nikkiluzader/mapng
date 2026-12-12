@@ -170,3 +170,15 @@ test('lane-change tags of the lane next to the centre set the centre line where 
   // left-hand traffic: the lane next to the centre is the last of its list
   assert.deepEqual(centre({ 'change:lanes:forward': 'yes|not_right', 'change:lanes:backward': 'yes|no', lanes: '4' }, { style: 'white', leftHand: true }).map((l) => l.material), ['m_line_white', 'm_line_white']);
 });
+
+test('nothing tagged: a two-way road of two lanes or more each way has a double solid centre line, not one more dashed lane line', () => {
+  const centre = (tags, half = 9) => buildLineMarkingLayers('primary', tags, half, { style: 'white' }).filter((l) => l.name.startsWith('line_center'));
+  const six = centre({ lanes: '6' });
+  assert.equal(six.length, 2); assert.ok(six.every((l) => l.material === 'm_line_white'));
+  assert.equal(centre({ lanes: '4' }).length, 2);
+  // (one lane each way, and two against one: the region's dashed line as before)
+  assert.deepEqual(centre({ lanes: '2' }, 4).map((l) => l.material), ['m_line_white_discontinue']);
+  assert.deepEqual(centre({ lanes: '3', 'lanes:forward': '2', 'lanes:backward': '1' }, 6).map((l) => l.material), ['m_line_white_discontinue']);
+  // (said otherwise in the data: as tagged)
+  assert.deepEqual(centre({ lanes: '4', overtaking: 'yes' }).map((l) => l.material), ['m_line_white_discontinue']);
+});

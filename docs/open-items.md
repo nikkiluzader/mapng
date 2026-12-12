@@ -270,24 +270,29 @@ is where each item's full text, numbers and file names now live.
     measured reach below 4.5 m (+0.5 m) off roads, sidewalks and railways; mapped trees and rows stay, but one
     mapped on a driving surface moves 1 m off its edge, and one whose trunk-level reach (below 2 m) lies over the
     lane is drawn as a slimmer model of its kind. scripts/build-tree-library.py measures both reaches. Diagram
-    scratch/treereach/before_after.png (area jungle_road). **Owed: the game** (it was closed) and a scene in the
-    test levels. No setting was added: say so if a user-set distance is still wanted.
+    scratch/treereach/before_after.png (area jungle_road). Seen in game 2026-12-12 (level of the jungle_road area, ground as models): the road clear from
+    the driver's seat, mapped trees at the kerb, 0 of 2,320 lane rays at 1.2 m blocked. Owed: a scene in the test
+    levels. No setting was added: say so if a user-set distance is still wanted.
   - *No grass on the 16 k level* (glitter_shitter, report "Bandiguda" in #general, ground as models): the 1.5 million
     clump cap gave 0.013 clumps/m², 0.2 % of a terrain level. Now, where the cap leaves under half the asked
     density, the grass goes along the roads first (the widest of 64/32/16 m that gets half of it). Araku 20 km as
-    models: 0.255/m² within 16 m of a road against 0.004 everywhere. **Owed: the game.** This is very likely also
+    models: 0.255/m² within 16 m of a road against 0.004 everywhere. Grass clumps seen on the verges in game (a 1 km level, where the cap does not bite;
+    the capped case is checked by the test and the export log only). This is very likely also
     thecoachtoma's "ground cover broke on a big export" if theirs was a shaped or model-ground level; a terrain
     level's ground cover is untouched by this and their report is still wanted.
-- **"MapNG" band across the big map** (glitter_shitter, 0.3.10, a shaped level; their report of 2026-12-12 is a
-  16384 ground-as-models export of the same region; picture
-  scratch/reports/discord1212/glitter_bigmap_band.png): not reproduced. A shaped single export and a shaped level in
-  pieces both show the ground picture in the big map here. The flag model's texture has that word on it; a guess,
-  unproven: the ground models' picture failed to load on their machine and the game drew another texture over the
-  ground. Needs their export report or the level.
+- **"MapNG" band across the big map** (glitter_shitter, game 0.40.4, MapNG 0.3.10, ground as models): the band is
+  the MapNG flag's own texture (public/mapng_flag_static.zip mapng_flag_d.png: pale, with a strip of "MapNG" twice
+  between lines) drawn over the ground in their big map. Not reproduced on game 0.40.6 with a ground-as-models level
+  (2026-12-12): the big map shows the level as it is. Why their game binds the flag's picture to the ground there is
+  not known; to ask them: update the game, and say whether it still shows.
+  - **6-lane streets "without middle line"** (thecoachtoma 2026-12-12): done on dev. An untagged two-way road with two
+    lanes or more each way had a dashed centre line like its lane lines; now a double solid one (outside the Americas,
+    which had their double yellow). Kaunas M. K. Čiurlionio g. seen in game.
 - **Ground cover / world texture breaks on larger sizes** (thecoachtoma 2026-12-10; a smaller export is fine): the
   user asked for a report; none yet. Likely the chunked path (maps over 2048); to look at with the report.
-- **Car parks of asphalt or concrete as mesh** (thecoachtoma 2026-12-10): against the decision of 2026-12-03 (car
-  parks are terrain paint). The user's to decide.
+- **Car parks of asphalt or concrete as mesh** (thecoachtoma 2026-12-10): the user answered in the channel
+  2026-12-12: mesh only for paving stones, by choice; paint on the terrain otherwise (lighter, follows the ground).
+  Asked the testers for their thoughts; nothing to build unless that changes (decisions.md).
 - **16k export stuck at 75 %** (phenombird): the chunked export is the answer (0.3.11); to confirm with a test build.
 - fidwix's "bug?": OSM data and a car mod by others' answers; koenqr: nothing to do.
 
