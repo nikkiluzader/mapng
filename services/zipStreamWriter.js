@@ -51,13 +51,29 @@ function fields(size) {
   return w;
 }
 
-const DOS_TIME = 0; const DOS_DATE = (1 << 5) | 1;   // 1980-01-01: a fixed time keeps exports byte-identical
+// An entry's time, as ZIP stores it (local clock, 2 s steps). Every entry of one level carries the export's own time:
+// the game compiles each mesh to temp/levels/<level>/.../<mesh>.cdae and reuses that copy while it is newer than the
+// .dae in the zip. Stamped 1980-01-01 (as this writer did until 2026-12-12), a level exported again under the same
+// name kept showing the earlier export's buildings, sidewalks and squares over the new roads and terrain
+// (thecoachtoma's "jumbled mess", a 4-chunk level). date: a Date whose UTC fields are the time to write
+// (beamngLevelZip.js zipEntryDate gives the local clock that way), or null for 1980-01-01 (byte-identical output,
+// for tests).
+function dosStamp(date) {
+  if (!date) return { time: 0, date: (1 << 5) | 1 };
+  const y = Math.max(1980, Math.min(2107, date.getUTCFullYear()));
+  return {
+    time: (date.getUTCHours() << 11) | (date.getUTCMinutes() << 5) | (date.getUTCSeconds() >> 1),
+    date: ((y - 1980) << 9) | ((date.getUTCMonth() + 1) << 5) | date.getUTCDate(),
+  };
+}
 
 /**
  * A writer: { add(name, data), has(name), finish() -> { files, bytes, zip64 } }. data: a string (UTF-8) or bytes.
+ * date: the time every entry is stamped with (dosStamp above); a level's writer always passes one.
  * Names are added once each (a second add of the same name is refused).
  */
-export function createZipStreamWriter(sink, { compress = true } = {}) {
+export function createZipStreamWriter(sink, { compress = true, date = null } = {}) {
+  const { time: DOS_TIME, date: DOS_DATE } = dosStamp(date);
   const enc = new TextEncoder();
   const entries = [];
   const names = new Set();

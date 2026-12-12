@@ -4,6 +4,7 @@ import JSZip from 'jszip';
 import { hasShape, footprintTest } from './batchShape.js';
 import { padTerrainToSquare } from './padToSquare.js';
 import { createZipStreamWriter, memorySink } from './zipStreamWriter.js';
+import { zipEntryDate } from './beamngLevelZip.js';
 import { getTerrainHeightWorld } from './terrainLookup.js';
 import { viewDistanceMeters, fogDensityFor } from './viewDistance.js';
 import { planLevelTunnels, tunnelsCutBy, tunnelSystems, verdictWindows, PLAN_JOIN_M } from './levelTunnelPlan.js';
@@ -123,7 +124,7 @@ async function exportChunkedFromOverview(overview, center, options) {
   // for the browser's download. JSZip, which cannot write ZIP64 and held every piece until the end, made a 442-piece
   // level that MapNG's own level list could not read)
   const memory = options.zipSink ? null : memorySink();
-  const writer = createZipStreamWriter(options.zipSink || memory);
+  const writer = createZipStreamWriter(options.zipSink || memory, { date: zipEntryDate() });
   const { chunks, report } = await exportChunkedLevel({
     sink: { put: (p, d) => writer.add(p, d), has: (p) => writer.has(p) },
     signal: options.signal || null,
@@ -336,7 +337,7 @@ async function exportSquareFromMap(terrainData, center, options, N) {
   const nodeBudget = chooseRoadNodeSpacing(td.osmFeatures || [], { apply: false });
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square chunks: road nodes every ${nodeBudget.spacing.toFixed(2)} m in every chunk: ${nodeBudget.lengthKm.toFixed(0)} km of roads in the whole level, ~${nodeBudget.estimatedNodes} DecalRoad nodes at 2 m${nodeBudget.spacing > 2 ? ', past what BeamNG draws at load' : ', within what BeamNG draws at load'}.`);
   const memory = options.zipSink ? null : memorySink();
-  const writer = createZipStreamWriter(options.zipSink || memory);
+  const writer = createZipStreamWriter(options.zipSink || memory, { date: zipEntryDate() });
   let chunksFinished = 0;
   const { chunks, report, reportJson, structureChecks, ingameProbes } = await exportSquareInChunks({
     JSZip, td, center, levelName, work, releaseMap: options.releaseMap === true,

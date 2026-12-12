@@ -39,3 +39,27 @@ test('the memory sink makes a Blob of what was written', async () => {
   const z = await JSZip.loadAsync(await m.blob().arrayBuffer());
   assert.equal(await z.file('a.txt').async('string'), 'hello');
 });
+
+test('a level\'s zip stamps every entry with the export\'s time, not 1980 (the game reuses older compiled meshes otherwise)', async () => {
+  const { createZipStreamWriter, memorySink } = await import('../services/zipStreamWriter.js');
+  const read = async (opts) => {
+    const mem = memorySink(); const w = createZipStreamWriter(mem, opts);
+    await w.add('levels/x/a.dae', 'mesh'); await w.add('levels/x/b.json', '{}'); await w.finish();
+    const bytes = new Uint8Array(await mem.blob().arrayBuffer()); const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const stamps = [];
+    for (let o = 0; o + 4 <= bytes.length; o++) {
+      if (dv.getUint32(o, true) === 0x04034b50) stamps.push([dv.getUint16(o + 10, true), dv.getUint16(o + 12, true)]);
+      if (dv.getUint32(o, true) === 0x02014b50) stamps.push([dv.getUint16(o + 12, true), dv.getUint16(o + 14, true)]);
+    }
+    return stamps;
+  };
+  const when = new Date(Date.UTC(2026, 11, 12, 17, 51, 6));
+  const stamped = await read({ date: when });
+  assert.equal(stamped.length, 4, 'two local headers and two central ones');
+  for (const [time, date] of stamped) {
+    assert.equal(date, ((2026 - 1980) << 9) | (12 << 5) | 12);
+    assert.equal(time, (17 << 11) | (51 << 5) | 3);
+  }
+  // (no date asked: the fixed 1980-01-01 the byte-identical tests rely on)
+  for (const [time, date] of await read({})) { assert.equal(time, 0); assert.equal(date, (1 << 5) | 1); }
+});

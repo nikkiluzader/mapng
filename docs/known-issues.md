@@ -335,6 +335,16 @@ compiled meshes are newer than the second zip's: the second level loads the firs
 **Fix:** before loading a second level of the same name, delete that level's folder under `temp/levels/` (a literal
 path), or give each export its own level name.
 
+**The same from a chunked level, every time (2026-12-12, thecoachtoma's "jumbled mess", a 4-chunk level of Kaunas):**
+buildings, sidewalks and squares stood in the wrong places while roads, terrain and paint were right. The level's own
+files were correct (plots scratch/reports/toma1212/: models, roads and layer map line up; the level loaded clean on a
+machine that had never loaded that name). `services/zipStreamWriter.js`, which writes every chunked level's zip,
+stamped each entry 1980-01-01, so any compiled mesh the game already held for the same path was "newer" for good:
+a level exported again under the same name kept the earlier export's meshes. Since 0.3.11-dev.1 every map over 2048
+goes through that writer. **Fix:** the writer stamps the export's own time (zipEntryDate, the local clock), as the
+one-grid export always did. A level exported with dev.1 still needs its `temp/levels/<level>` folder deleted once, or
+a new name.
+
 ## Desktop test build: two draft releases for one tag, signing fails
 
 **Seen:** 2026-12-02, v0.3.10-dev.5. The Windows and Linux build jobs each ran electron-builder's publish at the same
