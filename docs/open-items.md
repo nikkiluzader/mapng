@@ -275,9 +275,9 @@ is where each item's full text, numbers and file names now live.
   and 615 m² of sidewalk-mesh area measured over asphalt in that level, before and after alike (not traced).
 - **Fixed on dev 2026-12-12: "the tree got pushed out of its square"** (thecoachtoma, same place). The mapped tree
   was judged against the road's widest width and moved 1.8 m as if on the asphalt; trees and furniture are now judged
-  by the drawn width at each point (0 moved in that area). Trees added to the test scene (plot 3,7). Toma also asks
-  that node trees are never moved at all: the user's call, the rule from dev.2 (a tree mapped on the asphalt itself
-  goes to the edge) still stands.
+  by the drawn width at each point (0 moved in that area). Trees added to the test scene (plot 3,7). Toma also asked
+  that node trees are never moved at all: decided by the user the same day, the dev.2 move rule is removed
+  (refs/output/decisions.md).
 - **Paved service areas** (thecoachtoma 2026-12-12): `area=yes` + `highway=service` + `surface=asphalt` (a filling
   station's yard) is not painted asphalt. Not looked at yet.
 - **Done on dev:** multipolygon squares paved, window=no, cycle paths on asphalt, centre lines as mapped (overtaking

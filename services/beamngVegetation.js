@@ -176,14 +176,11 @@ export const VEGETATION_CLEAR_LOW_M = 0.75;
 // fallen boughs across the lane (reported 2026-12-12).
 export const VEGETATION_CLEAR_REACH_PAD_M = 0.5;
 
-// A mapped tree stands where it is mapped, its crown over the kerb as a street tree's is. Its trunk, roots and
+// A mapped tree stands exactly where it is mapped, on a road's asphalt too (never moved or left out for a road:
+// the user's decision, 2026-12-12), its crown over the kerb as a street tree's is. Its trunk, roots and
 // boughs below 2 m (the model's trunk reach, beamngTreeLibrary.js) may reach this far over a road's driving surface;
 // past that it is drawn as another model of its kind that keeps within it (a jungle filler's roots reach 12 m).
 export const MAPPED_TREE_OVER_EDGE_M = 0.5;
-
-// A mapped tree whose point lies on a road's driving surface (a crown's centre traced from imagery, a road drawn
-// wider than the street) stands this far off that edge instead: no trunk grows in a lane.
-export const MAPPED_TREE_OFF_ROAD_M = 1;
 
 const CLEARANCE_CELL_M = 16;
 

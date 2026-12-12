@@ -63,7 +63,7 @@ import {
   gateWaysOf, buildCloudObjects, buildNativeBarrierObjects, buildBarrierFolderItems,
 } from './beamngBarriers.js';
 import {
-  UNDERWATER_ROAD_M, buildClearanceIndex, buildForestPlacements, MAPPED_TREE_PLACEMENTS, MAPPED_TREE_OVER_EDGE_M, MAPPED_TREE_OFF_ROAD_M, VEGETATION_CLEAR_LOW_M, VEGETATION_CLEAR_REACH_PAD_M, VEGETATION_CLEAR_TREE_M,
+  UNDERWATER_ROAD_M, buildClearanceIndex, buildForestPlacements, MAPPED_TREE_PLACEMENTS, MAPPED_TREE_OVER_EDGE_M, VEGETATION_CLEAR_LOW_M, VEGETATION_CLEAR_REACH_PAD_M, VEGETATION_CLEAR_TREE_M,
   serializeForestFiles, buildGroundCoverObjects, cloneManagedItemData,
 } from './beamngVegetation.js';
 import { generatePowerWireDAEs, generateSidewalkTileDAEs, settleSigns } from './beamngModelFiles.js';
@@ -966,7 +966,7 @@ export async function exportVegetation(ex) {
   }
   // (the roads' driving surfaces alone, for the mapped trees standing on one; built at the first mapped tree)
   let onDriving = null;
-  let vegetationCleared = 0; const mappedStanding = { road: 0, deck: 0, slimmer: 0, sprawling: 0, moved: 0, movedMax: 0, noRoom: 0 };
+  let vegetationCleared = 0; const mappedStanding = { road: 0, deck: 0, slimmer: 0, sprawling: 0, onAsphalt: 0 };
   // (how many the model's own reach kept back where the plain margin would have let them stand, by model; the widest)
   const reachCleared = new Map(); let reachWidest = 0; let reachUnread = 0;
   const swaps = [];   // mapped trees by a road drawn as a slimmer model of their kind: [placement, new type]
@@ -981,21 +981,12 @@ export async function exportVegetation(ex) {
     const kept = [];
     for (let i = 0; i < list.length; i++) {
       if ((i & 4095) === 0) await tick();
-      let { pos: [x, y, z] } = list[i];
-      // (a mapped tree's point on a road's driving surface: the tree stands MAPPED_TREE_OFF_ROAD_M off the nearer edge,
-      // straight out from the centre line; with another carriageway or no ground there, it is left out)
+      const { pos: [x, y, z] } = list[i];
+      // (a mapped tree's point on a road's driving surface: it stays there too. Every natural=tree node is built at
+      // its exact place, none moved or left out for a road: the user's decision, 2026-12-12; counted for the log)
       if (MAPPED_TREE_PLACEMENTS.has(list[i])) {
         onDriving ||= buildClearanceIndex(groundWithRings.map((cw) => ({ points: cw.nodes, half: cw.half, halfAt: cw.halfAt })));
-        const on = onDriving.nearest(x, y, 0);
-        if (on) {
-          let ux = x - on.px; let uy = y - on.py; const ul = Math.hypot(ux, uy);
-          if (ul > 1e-3) { ux /= ul; uy /= ul; } else { ux = on.nx; uy = on.ny; }
-          const mx = on.px + ux * (on.half + MAPPED_TREE_OFF_ROAD_M); const my = on.py + uy * (on.half + MAPPED_TREE_OFF_ROAD_M);
-          if (onDriving(mx, my, MAPPED_TREE_OFF_ROAD_M / 2) || bgAtWorld(mx, my)) { mappedStanding.noRoom++; continue; }
-          mappedStanding.moved++; mappedStanding.movedMax = Math.max(mappedStanding.movedMax, Math.hypot(mx - x, my - y));
-          x = roundTo(mx, 3); y = roundTo(my, 3); z = roundTo(getTerrainHeightAtWorldXY(x, y, exportTerrainData, squareSize), 3);
-          list[i].pos = [x, y, z];
-        }
+        if (onDriving(x, y, 0)) mappedStanding.onAsphalt++;
       }
       // (the model's own low reach at this placement's scale: its roots and low boughs stay off the surface too)
       const own = lowReach != null ? lowReach * (list[i].scale ?? 1) + VEGETATION_CLEAR_REACH_PAD_M : 0;
@@ -1037,7 +1028,7 @@ export async function exportVegetation(ex) {
   const reachTotal = [...reachCleared.values()].reduce((n, c) => n + c, 0);
   if (vegetationCleared) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Vegetation: ${vegetationCleared} placement(s) kept off roads, sidewalks and bridges.`);
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Vegetation by roads: every model keeps its own low reach (roots, trunk and boughs below 4.5 m, measured from its mesh, at the placement's scale) plus ${VEGETATION_CLEAR_REACH_PAD_M} m off roads, sidewalks and railways, never less than ${VEGETATION_CLEAR_TREE_M} m (${VEGETATION_CLEAR_LOW_M} m for plants under 4 m): ${reachTotal} of the placements kept off stood clear of the plain margin but would have reached over the surface${reachTotal ? ` (widest clearance ${reachWidest.toFixed(1)} m; ${[...reachCleared.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([t, c]) => `${t}: ${c}`).join(', ')})` : ''}${reachUnread ? `; ${reachUnread} model(s) with no measured reach keep the plain margin` : ''}.`);
-  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Mapped trees left where they are mapped though an unmapped tree would go: ${mappedStanding.road} on or by a road, sidewalk or railway, ${mappedStanding.deck} under a bridge deck; ${mappedStanding.slimmer} drawn as a slimmer model of their kind (their own reached more than ${MAPPED_TREE_OVER_EDGE_M} m over a driving surface below 2 m: trunk, roots, boughs on the ground), ${mappedStanding.sprawling} of those and of the rest still reaching over it (no model of the kind keeps within it there). Mapped on a road's driving surface: ${mappedStanding.moved} moved ${MAPPED_TREE_OFF_ROAD_M} m off its nearer edge (up to ${mappedStanding.movedMax.toFixed(1)} m), ${mappedStanding.noRoom} left out (another carriageway or no ground there).`);
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Mapped trees left where they are mapped though an unmapped tree would go: ${mappedStanding.road} on or by a road, sidewalk or railway, ${mappedStanding.deck} under a bridge deck; ${mappedStanding.slimmer} drawn as a slimmer model of their kind (their own reached more than ${MAPPED_TREE_OVER_EDGE_M} m over a driving surface below 2 m: trunk, roots, boughs on the ground), ${mappedStanding.sprawling} of those and of the rest still reaching over it (no model of the kind keeps within it there). Mapped on a road's driving surface: ${mappedStanding.onAsphalt}, built there all the same (no mapped tree is moved or left out for a road).`);
   forestPlacements.mappedStanding = mappedStanding;
   forestPlacements.roadReach = { cleared: reachTotal, widest: reachWidest, unread: reachUnread };
   // Hydrants and bins (mapped + generated) as Forest items: instanced and

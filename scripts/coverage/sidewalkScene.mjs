@@ -668,7 +668,7 @@ export function sidewalks(regionKey, makeBuilder) {
     o.lab('six lanes to two at x = 0: the paving follows the asphalt edge down the taper, both sides', 10, 8, [35, 0]);
     o.lab('the wide end: paving up to the asphalt', -50, 12, [30, 0]);
     // (a tree mapped in its bed beside the narrow stretch, inside the wide stretch's width: it stays where it is mapped)
-    o.nd(40, 7.5, { natural: 'tree' }); o.nd(55, -7.5, { natural: 'tree' }); o.lab('mapped trees beside the narrow stretch stay where they are mapped', 47, 0, [30, 0]);
+    o.nd(40, 7.5, { natural: 'tree' }); o.nd(55, -7.5, { natural: 'tree' }); o.nd(65, 1.5, { natural: 'tree' }); o.lab('a tree mapped on the asphalt is built there all the same', 65, 1.5, [25, 0]); o.lab('mapped trees beside the narrow stretch stay where they are mapped', 47, 0, [30, 0]);
     o.drv('the taper from the wide end', -60, -3, 0);
   });
   plot(0, 6, 'sea-front square', (o) => {
