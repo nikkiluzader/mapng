@@ -208,6 +208,25 @@ test('two carriageways that part and meet again inside a tunnel: the main path d
   assert.deepEqual(xy[xy.length - 1], [2.5, 70]);
 });
 
+test('a side tunnel of a lower class is a branch, however long; a carriageway ends where it rejoins the main one', () => {
+  // two carriageways part at x=-60 and meet at x=60; there a service tunnel leaves, longer than the main tunnel's
+  // last part (the structures test level's forked tunnel)
+  const sec = { highway: 'secondary' };
+  const half = (dy) => [[-60, 0], [-40, dy], [0, dy], [40, dy], [60, 0]];
+  const parts = [
+    { xy: [[-150, 0], [-60, 0]], osm: sec }, { xy: half(-4.5), osm: sec }, { xy: half(4.5).reverse(), osm: sec },
+    { xy: [[60, 0], [150, 0]], osm: sec },
+    { xy: [[60, 0], [90, -30], [130, -60], [170, -70]], osm: { highway: 'unclassified' } },
+  ];
+  const { trees } = chainTunnelParts(parts);
+  assert.equal(trees.length, 1);
+  const { main, branches, leftover } = trees[0];
+  assert.deepEqual([main.xy[0], main.xy[main.xy.length - 1]].sort((a, b) => a[0] - b[0]), [[-150, 0], [150, 0]], 'the main tunnel runs portal to portal on the street');
+  assert.equal(main.idx.includes(4), false);
+  assert.deepEqual(branches.map((b) => b.idx).sort(), [[2], [4]].sort(), 'the other carriageway and the side tunnel: a branch each');
+  assert.equal(leftover.length, 0);
+});
+
 test('a branch off a branch inside a tunnel: the main tunnel and its branch built, only the sub-branch left over', () => {
   const main = [{ xy: [[0, -200], [0, 100]] }, { xy: [[0, 100], [0, 200]] }];
   const ramp = [{ xy: [[0, 100], [20, 150]] }, { xy: [[20, 150], [30, 220]] }];

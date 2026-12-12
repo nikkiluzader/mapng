@@ -573,7 +573,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
     const ids = (osm) => [...new Set((osm || []).map((o) => o?.id).filter((id) => id != null))];
     return {
       tunnelsOnly: {
-        built: tunnels.tunnels.map((t) => ({ ids: ids(t.osm), kind: t.kind, length: t.length, line: (t.line || []).filter((q) => Number.isFinite(q.z)).map((q) => ({ ...levelLatLng(terrainData.bounds, q.x, q.y, ws), z: q.z + base })) })),
+        built: tunnels.tunnels.map((t) => ({ ids: ids(t.osm), kind: t.kind, low: !!t.low, length: t.length, line: (t.line || []).filter((q) => Number.isFinite(q.z)).map((q) => ({ ...levelLatLng(terrainData.bounds, q.x, q.y, ws), z: q.z + base })) })),
         left: tunnels.skipped.map((k) => ({ ids: ids(k.osm), reason: k.reason, length: k.length })),
       },
     };

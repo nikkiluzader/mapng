@@ -78,6 +78,11 @@ test('the level’s verdict: every piece of a tunnel left on the ground, or buil
   assert.equal(plan.verdictForWays(['99']), null);
   // the built one's height is the solve's own line, not the straight grade (1030 at the middle)
   const mid = at(0, 400); assert.ok(Math.abs(plan.zAt(mid.lat, mid.lng) - 1018) < 0.05);
+  // ... and by way: the solve's height for that tunnel's ways only, null for another tunnel's or off its line
+  assert.ok(Math.abs(plan.solvedZForWays(['23_seg_4'], mid.lat, mid.lng) - 1018) < 0.05);
+  assert.equal(plan.solvedZForWays(['21'], mid.lat, mid.lng), null);
+  const off = at(0, 430); assert.equal(plan.solvedZForWays(['23'], off.lat, off.lng), null);
+  assert.equal(plan.verdictForWays(['23']).low, false);
   const q = at(-750, 400); assert.ok(Math.abs(plan.zAt(q.lat, q.lng) - 1009) < 0.05);
   // a tunnel without a solved line keeps the straight grade
   const other = at(0, 0); assert.ok(Math.abs(plan.zAt(other.lat, other.lng) - 1030) < 0.05);

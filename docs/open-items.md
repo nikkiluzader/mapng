@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-12-08 (dev ahead of main; **0.3.10 is Latest**, published 2026-12-04 01:42 UTC)
+Last reviewed: 2026-12-11 (dev ahead of main; **0.3.10 is Latest**, published 2026-12-04 01:42 UTC)
 
 The short "now" board: current work, what waits on someone, and checks owed on shipped work. The other tracking
 files: `refs/output/backlog.md` holds everything wanted later, by area; `refs/output/releases.md` what shipped;
@@ -132,8 +132,7 @@ is where each item's full text, numbers and file names now live.
       zip 3.7 GB, 56,298 files; memory 10.4 GB at the median, 11.7 GB at the peak (4096: about 5 GB), so something
       grows with the map: to trace. 8406 km of roads: nodes every 6 m to stay within what the game draws. Not loaded
       in game.
-    - Not run yet: parallel waves on the desktop. Owed: a test-level scene for the tunnel fork
-      (the unit test has the case).
+    - Not run yet: parallel waves on the desktop.
   - water: lakes now planned once from the whole map (services/levelWater.js, 2026-12-07): which outlines are water,
     their levels and beds; chunks take their part (Lake Michigan 2.4 m as one grid; Chicago 4096 |dh| p99 0.16 m,
     scratch/chunk1ter/terdiff_chi4k_water.png). River surfaces stay per chunk: planned on Generate's ground they came
@@ -194,10 +193,24 @@ is where each item's full text, numbers and file names now live.
   - **Memory at 16384:** the map's texture canvases, blob URLs and land cover are let go once the chunks are cut
     (squareChunks.js releaseMap): 6.0 GB at the second chunk's start, was 7.4-8.3. A full 16384 run with it is owed
     (the earlier one peaked at 11.7 GB); about 3 GB from Generate's own peak is not accounted for.
-  - **Owed:** driver's-seat shots of the dry strips beside tunnels and of the Adams / station area (ab_app4kk is
-    installed); the structures test level's new forked-tunnel scene in game (it builds: one bore, one branch left
-    "a ramp leaves the tube in a bore of its own"); parallel waves on the desktop; a sweep matrix; a 16384 level
-    loaded in game.
+  - **Checked in game 2026-12-11** (Chicago 4096 in four chunks, driver's seat along the rail lines and from
+    outside; shots scratch/chunkab/drive, drive2): no water stands in the tubes or the open trench; the streets over
+    the station tracks lie on the ground. Carroll Avenue's tunnel across the seam now matches the one-grid export
+    (docs/known-issues.md). Sweep matrix on ca47ffcb and again with the tunnel change: 147 of 147 cells, no metric
+    changed (scratch/sweep/matrix_ca47ffcb.json, matrix_tunnelfork.json).
+  - **Tunnel defects seen there, the same in the one-grid export (not chunk ones):**
+    - Carroll Avenue: a wall across the track inside the rail tube at x = -34.5 and at x = 47.4 (y 942), where the
+      rail box lies inside the road tunnel's box (`scratch/chunkab/wallat.py`; shots drive2 carl_9, carl_13).
+    - Chicago Subdivision tunnel by (-754, 536..648): tilted slabs across the track at the north portal, a collision
+      wall across the tube at y 557-561, slivers of ground through the tube wall (shots drive/trench_*).
+    - a roofed building by (-48, 345): its white columns carry a wall texture in stretched bands.
+    - North Garvey Court: one chunk's part "not under ground in the elevation data", left on the ground there
+      against the level's verdict (logged as a mismatch).
+  - **Forked-tunnel test scene, in game 2026-12-11:** the main tunnel is open portal to portal both ways, the other
+    carriageway a branch in the tube (scratch/coverage/fork). The service drive is still left on the ground ("a ramp
+    leaves the tube in a bore of its own"); its bay in the tube ends at a wall. Open: build such a side tunnel as a
+    bore of its own. The official test-level set has not been re-uploaded (ask first).
+  - **Owed:** parallel waves on the desktop; a full 16384 run for the memory peak; a 16384 level loaded in game.
   Step 0 done (Chicago 4096 A/B: per-chunk fixed cost ~5 s; the overview must be coarse). Done means a 16384 export on the
   desktop within a few GB, sweep matrix clean, seams clean in game, terrain paintable in the World Editor.
 

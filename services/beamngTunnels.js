@@ -243,12 +243,19 @@ export function chainTunnelParts(parts) {
  * off branches] }, or null.
  */
 function splitBranches(parts, group, ends, key) {
+  const CLASS_RANK = { motorway: 7, trunk: 6, primary: 5, secondary: 4, tertiary: 3, unclassified: 2, residential: 2, living_street: 2 };
+  // (a link ranks with its road; a class not in the table, a railway's included, ranks lowest: all alike)
+  const classRank = (i) => CLASS_RANK[String(parts[i].osm?.highway ?? '').replace(/_link$/, '')] ?? 1;
+  const topRank = Math.max(...group.map(classRank));
   // (a ramp counts for half its length: the carriageway is the main tunnel)
   const len = (i) => {
     const xy = parts[i].xy;
     let L = 0;
     for (let k = 1; k < xy.length; k++) L += fastHypot(xy[k][0] - xy[k - 1][0], xy[k][1] - xy[k - 1][1]);
-    return String(parts[i].osm?.highway ?? '').endsWith('_link') ? L / 2 : L;
+    // (... and so does a road of a lower class than the tunnel's highest: a service tunnel that leaves the tube is
+    // a branch however long it is. Longer than the main tunnel's last part, it was taken as the main tunnel and the
+    // real one's far end left on the ground over the hill: the structures test level's forked tunnel, 2026-12-11)
+    return String(parts[i].osm?.highway ?? '').endsWith('_link') || classRank(i) < topRank ? L / 2 : L;
   };
   const inGroup = new Set(group);
   const nextAt = (k, used) => (ends.get(k) || []).filter(({ i }) => inGroup.has(i) && !used.has(i));
@@ -311,6 +318,9 @@ function splitBranches(parts, group, ends, key) {
       used.add(o.i);
       let at = far(o.i, o.at);
       for (;;) {
+        // (back on the main tunnel: the chain has rejoined it and ends there. A carriageway that met the main one
+        // again at a junction where a side tunnel leaves ran on down the side tunnel as one branch)
+        if (mainKeys.has(at)) break;
         const nx = nextAt(at, used).filter((n) => !turnsBack(steps[steps.length - 1], n));
         if (!nx.length) break;
         // (a fork further on: the chain runs on along the part most in line with it; what else leaves the fork is
@@ -456,6 +466,13 @@ function stations(xy, step = STEP_M) {
  */
 export function solveTunnel(path, opts) {
   if (path.gallery) return solveGallery(path, opts);
+  // (a chunk of a chunked level, on a tunnel the level solved whole: the kind the whole tunnel has there, tried
+  // first. A chunk sees a part of it and its tests come out otherwise: a bore with a 60 m open cutting where the
+  // whole tunnel is one low box, Chicago's Carroll Avenue. opts.levelMode: false a bore, 'low', true cut and cover)
+  if (opts.levelMode !== undefined && opts.levelMode !== null) {
+    const forced = opts.levelMode === 'low' ? solveTunnelAs(...overTheStep(path, opts), 'low') : solveTunnelAs(path, opts, opts.levelMode);
+    if (forced.ok) return forced;
+  }
   // A bore's road is the straight grade between its portals. It is dug deeper for cover only a little
   // (DIG_FOR_COVER_M): a road sagging 3.5 m under what the survey shows as ground was the D 902 along Lac du
   // Chevril, whose avalanche galleries' roofs are that ground (lidar-road 7 to 9 m for 150 m of a way tagged

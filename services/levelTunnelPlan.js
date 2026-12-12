@@ -190,7 +190,7 @@ export function planLevelTunnels(features, { center, groundAt, inLevel = () => t
    */
   const setVerdicts = ({ built = [], left = [], only = tunnels } = {}) => {
     const seen = new Map();
-    for (const b of built) for (const id of b.ids || []) { const k = wayId(id); const e = seen.get(k) || { built: 0, left: 0 }; e.built++; e.kind = b.kind; (e.lines ||= new Set()).add(b.line); seen.set(k, e); }
+    for (const b of built) for (const id of b.ids || []) { const k = wayId(id); const e = seen.get(k) || { built: 0, left: 0 }; e.built++; e.kind = b.kind; e.low = !!b.low; (e.lines ||= new Set()).add(b.line); seen.set(k, e); }
     for (const l of left) for (const id of l.ids || []) { const k = wayId(id); const e = seen.get(k) || { built: 0, left: 0 }; e.left++; e.reason = l.reason; seen.set(k, e); }
     let n = 0;
     for (const t of only) {
@@ -204,7 +204,7 @@ export function planLevelTunnels(features, { center, groundAt, inLevel = () => t
       if (!nb && !nl) continue;
       if (nb) {
         const e = es.find((q) => q.built);
-        t.verdict = { built: true, kind: e.kind };
+        t.verdict = { built: true, kind: e.kind, low: !!e.low };
         // (the solve's lines in the plan's metres: one planned tunnel can be several solved ones end to end)
         const lines = [...new Set(es.flatMap((q) => [...(q.lines || [])]))].filter(Boolean)
           .map((l) => l.map((q) => ({ ...xy(q), z: q.z })).filter((q) => Number.isFinite(q.z))).filter((l) => l.length > 1);
@@ -220,5 +220,14 @@ export function planLevelTunnels(features, { center, groundAt, inLevel = () => t
     for (const id of ids || []) { const t = byWay.get(wayId(id)); if (t?.verdict) return { ...t.verdict, length: t.length }; }
     return null;
   };
-  return { tunnels, zAt, setVerdicts, verdictForWays };
+  /**
+   * The height of the level's own solve of the tunnel these ways belong to, at a point on it: z | null. By way, not
+   * by place alone: a road tunnel and a railway's can lie 1.5 m apart for a kilometre (Chicago, Carroll Avenue).
+   */
+  const solvedZForWays = (ids, lat, lng) => {
+    const p = xy({ lat, lng });
+    for (const id of ids || []) { const t = byWay.get(wayId(id)); if (t?.solved) { const z = solvedZ(t.solved, p); if (z !== null) return z; } }
+    return null;
+  };
+  return { tunnels, zAt, setVerdicts, verdictForWays, solvedZForWays };
 }

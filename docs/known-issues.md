@@ -370,6 +370,12 @@ fork, back up the other.
 right-angle turn counts as 15 m less length (`services/beamngTunnels.js`). A branch runs on through a fork along
 the part most in line. Diagram: `scratch/riverhole/chain_before_after.png`.
 
+**Seen again, 2026-12-11** (the structures test level's forked tunnel): a side tunnel longer than the main tunnel's
+last part was taken as the main tunnel, and the street's own far end was left on the ground over the hill. Now a
+part of a lower road class than the group's highest counts for half its length (as a `_link` does), and a branch
+ends where it rejoins the main tunnel instead of running on down the next side tunnel. Diagram and shots:
+`scratch/coverage/fork/plan_before_after.png`, `a.jpg`, `b.jpg`, `c.jpg`, `o.jpg`.
+
 ## Two exports of the same place paint about 0.1 % of the terrain differently
 
 **Seen:** 2026-12-07, any two runs (one grid too): Grass and gravel swapped with the default material in a speckle.
@@ -398,3 +404,12 @@ the map round it with 350 m to spare (the road generator stops after the tunnels
 A cheaper solve on the level's map without the approach roads agreed with the one-grid export on only 43 of 68
 tunnels, so the real steps are used. Check: `scratch/chunkab/tunnelcmp.py <one-grid report> <chunked zip>` lists
 the ways whose verdict differs.
+
+**Seen again, 2026-12-11** (Chicago, Carroll Avenue, a road tunnel and a rail tunnel side by side across a seam):
+both chunks built it, but one as a low box and the other as a bore with a 60 m open cutting (a portal in the middle
+of the tunnel), and the second chunk followed the first one's heights 4.1 m down, its roof 0.3 m over the rails.
+The verdict passed only built / left and the heights of the cut ends. Now the level's solve also passes its kind
+(bore, low box, cut and cover: `solveTunnel` `levelMode`, tried first) and its height at every station, by the
+tunnel's own ways (`solvedZForWays`), which comes before a finished neighbour's heights. Check:
+`scratch/chunkab/tunbox.py <zip> x0 x1 y0 y1` lists the tunnel models in a box; the chunked level's now match the
+one-grid export's. Shots: `scratch/chunkab/drive2/a.jpg`, `b.jpg`, `o.jpg` (before: `scratch/chunkab/drive/`).

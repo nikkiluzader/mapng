@@ -285,7 +285,23 @@ export function* solveExportTunnels(drivableRoads, terrainData, squareSize, brid
       return Number.isFinite(z) ? z - terrainData.minHeight : null;
     };
     const freeZ = levelTunnels ? [planZ(bore[0]), planZ(bore[bore.length - 1])] : null;
-    const t = solveTunnel({ xy: bore, half, gallery, ...(railGrade > 0 ? { grade: railGrade } : {}), ...(maxheights.length ? { maxheight: Math.min(...maxheights) } : {}) }, { groundAt, approaches, isFreeEnd, squareSize, streetsOver, overStreets, raw: !shape && !terrainData?.coarseElevation, knownZ, freeZ });
+    // (... and all along it: the height of the level's own solve of this tunnel, by its ways. It comes before a
+    // finished neighbour's: the first chunk's part of a tunnel is no better than any other's, and the next chunk
+    // followed it 4 m down, its roof 0.3 m over the railway beside it, Chicago's Carroll Avenue 2026-12-11. The kind
+    // is the level's too: solveTunnel's levelMode)
+    const wayIds = [...new Set(osm.map((o) => o.id).filter((id) => id != null))];
+    const levelHeld = new Set();
+    const levelZ = levelVerdict?.built && levelTunnels?.solvedZForWays ? (x, y) => {
+      const ws = terrainData.width * squareSize; const ll = levelLatLng(terrainData.bounds, x, y, ws);
+      const z = levelTunnels.solvedZForWays(wayIds, ll.lat, ll.lng);
+      if (!Number.isFinite(z)) return null;
+      levelHeld.add(`${Math.round(x * 10)},${Math.round(y * 10)}`);
+      return z - terrainData.minHeight;
+    } : null;
+    const heldZ = levelZ ? (x, y) => levelZ(x, y) ?? (knownZ ? knownZ(x, y) : null) : knownZ;
+    const levelMode = levelVerdict?.built ? (levelVerdict.kind === 'cutcover' ? true : levelVerdict.low ? 'low' : false) : undefined;
+    const t = solveTunnel({ xy: bore, half, gallery, ...(railGrade > 0 ? { grade: railGrade } : {}), ...(maxheights.length ? { maxheight: Math.min(...maxheights) } : {}) }, { groundAt, approaches, isFreeEnd, squareSize, streetsOver, overStreets, raw: !shape && !terrainData?.coarseElevation, knownZ: heldZ, freeZ, levelMode });
+    if (levelZ) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: tunnel ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'}: ${levelHeld.size} station(s) at the height of the level's own solve of the whole tunnel (asked for as ${levelMode === true ? 'cut and cover' : levelMode === 'low' ? 'a low box' : 'a bore'}; came out ${t.ok ? (t.kind === 'cutcover' ? 'cut and cover' : t.low ? 'a low box' : 'a bore') : `unbuilt: ${t.reason}`}).`);
     if (freeZ && (freeZ[0] !== null || freeZ[1] !== null)) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: tunnel ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'}: ${freeZ.filter((v) => v !== null).length} end(s) cut by this chunk's grid take the level's own line for the tunnel (${freeZ.map((v) => (v === null ? 'its own end' : `${(v + terrainData.minHeight).toFixed(1)} m`)).join(', ')}).`);
     if (knownZ) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: tunnel ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'}: ${t.ok ? (t.seam ? `${t.seam.held} station(s) where the finished neighbours have the say at their heights, its own line moved by up to ${t.seam.shift.toFixed(2)} m to meet them` : 'no station in the seam\'s band on a road the neighbours handed on') : `left on the ground (${t.reason})`}${seamSeen.size ? `; the neighbours have this road as: ${[...seamSeen.keys()].map((k) => { const [from, kind] = k.split(':'); return `chunk ${from} ${kind === 'open' ? 'in the open' : `a ${kind} tunnel`}`; }).join(', ')}` : ''}.`);
     if (levelVerdict?.built) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: tunnel ${osm.map((o) => o.name || o.id).filter(Boolean).slice(0, 2).join(' / ') || '(unnamed)'}: the level's verdict for the whole tunnel is built (${levelVerdict.kind}); ${t.ok ? `built here too (${t.kind})` : `this chunk's part cannot be built (${t.reason}): left on the ground here, a mismatch with the level`}.`);
