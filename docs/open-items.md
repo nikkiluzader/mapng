@@ -268,19 +268,31 @@ is where each item's full text, numbers and file names now live.
   end to end with each choice; one grid at 8192 and up ("Never") is untried since chunking landed. The Automatic
   threshold rests on one measurement.
 
-## Discord, checked 2026-12-13 (messages since the dev.4 post; none looked into yet)
+## Discord, checked 2026-12-13 (messages since the dev.4 post)
 
 - **Marking "knots" at lane islands** (thecoachtoma 2026-12-13, web build 8d4d0ee, Kaunas Pramonės pr., level
   pramon_s_pr, 512 px at 0.7 m, centre 54.919947, 23.982725, their own OSM file with extra ways and placement tags):
-  edge lines loop and double up round a small island between roadways, with a patch of bare ground and stepped
-  terrain inside; two in one small export. Attached to the message: the level zip, the report, kaunas.osm (240 MB),
-  two shots. Done means: reproduced from their level (areaFromReport), cause drawn, a scene in the test levels.
+  an edge line makes a U round a 4 m patch of bare ground at a gap in the median; two in one small export.
+  **Not found yet.** Test area `toma_pramones` (from their zip, flat ground) exports the same road pieces as theirs,
+  and in both no line decal turns more than 26 degrees, so the U in the screenshots is not in the level's
+  DecalRoads as I read them (their zip was written 37 s before the message: the shots may be of an earlier export).
+  Next: load their zip in the game and find the spot (the game was closed), or ask Toma where it is. Plots and
+  tools: scratch/reports/toma1213/ (marks.py top view of roads and lines, signs.png); their zip in the session
+  scratchpad only.
 - **Road mode: "No way along the roads to there"** (glitter_shitter 2026-12-13, desktop 0.3.11-dev.4, Araku Valley
-  road, India, about 18.27, 83.03, a 16.5 km road selection): after removing kept points, no new point can be kept
-  on that road or anywhere past it. Not reproduced.
-- **Same map, in game** (glitter_shitter): stepped terrain patches on a junction and a sawtooth cut bank beside a
-  road ("a second smoothing pass after the roads are built", asked twice); a tree whose collision reaches well past
-  its trunk ("invisible border/hitbox").
+  road, India): not reproduced (scratch/verify-pw/e2e_road_araku.mjs routes along that road before and after).
+  On dev b1d27785: a box read again routes over its own roads, a wider read when no way is found, and a message of
+  its own for a click over 250 m from a drivable road (docs/known-issues.md). Done means: glitter confirms on the
+  next test build, or sends the log lines "[Road mode] no way: ...".
+- **Steep sawtooth banks beside roads on coarse mountain terrain** (glitter_shitter, same map, "a second smoothing
+  pass after the roads are built", asked twice). Looked at on test area `araku_ghat` (30 m elevation, 1 m grid;
+  scratch/reports/glitter1213/ter_all.png, ter_z1.jpg, mesh_z1.png): the road bench meets the hillside over a fixed
+  6 m (services/roadSmoother.js FEATHER_M), so a 10 m cut stands at 60 degrees or more and shows as teeth on a 1 m
+  grid; the ground models hold the grid within 5 cm, they are not the cause. Proposed, not built: the blend width
+  growing with the cut's height so a bank is never steeper than about 45 degrees (cap about 24 m), on coarse
+  elevation only. Waits on the user's yes (it changes every hilly map; roadprobe and a sweep first). Also seen: a
+  pit at the inside of a tight bend (mesh_z1.png, about -252, -26 in that area), not traced.
+- **A tree whose collision reaches past its trunk** (glitter_shitter, same map): not looked at; needs the game.
 - **Sidewalk slab** (the user 2026-12-12, two shots in #general, "this whole slab of sidewalk"): not looked at; the
   user has not asked for it here.
 
