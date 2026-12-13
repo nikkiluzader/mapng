@@ -276,7 +276,10 @@ is where each item's full text, numbers and file names now live.
   **Not found yet.** Test area `toma_pramones` (from their zip, flat ground) exports the same road pieces as theirs,
   and in both no line decal turns more than 26 degrees, so the U in the screenshots is not in the level's
   DecalRoads as I read them (their zip was written 37 s before the message: the shots may be of an earlier export).
-  Next: load their zip in the game and find the spot (the game was closed), or ask Toma where it is. Plots and
+  Loaded their zip in the game 2026-12-13: the two median gaps and the junctions seen from above show no line
+  bending round a patch (scratch/reports/toma1213/game_gap_-18_-3.jpg); the nearest thing is the median at about
+  -30, 34 (game_median_-30_34.jpg: lines meeting in a V at its nose, a square notch at its other end where a wide
+  piece meets a narrow one). Next: ask Toma for the spot (or the camera position) and the export it was taken in. Plots and
   tools: scratch/reports/toma1213/ (marks.py top view of roads and lines, signs.png); their zip in the session
   scratchpad only.
 - **Road mode: "No way along the roads to there"** (glitter_shitter 2026-12-13, desktop 0.3.11-dev.4, Araku Valley
