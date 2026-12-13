@@ -13,7 +13,9 @@
     </div>
 
     <!-- Stage tiles -->
-    <div class="grid gap-2" :style="{ gridTemplateColumns: `repeat(${visibleSteps.length}, minmax(0, 1fr))` }">
+    <!-- (never fewer than six columns: a run of three stages, a level built in chunks, keeps the tiles' size and
+         places from the left; in three wide columns they stood far apart and read as a broken row) -->
+    <div class="grid gap-2" :style="{ gridTemplateColumns: `repeat(${Math.max(6, visibleSteps.length)}, minmax(0, 1fr))` }">
       <div
         v-for="(step, i) in visibleSteps"
         :key="step.key"

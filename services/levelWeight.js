@@ -31,15 +31,17 @@ const RANK = { light: 0, heavy: 1, veryHeavy: 2, extreme: 3 };
  * @param {number} p.buildings       building footprints in the area (OSM + Overture)
  * @param {boolean} p.safeCaps       content caps on (Build everything off)
  * @param {boolean} p.includeBuildings
+ * @param {boolean} p.inChunks        a map over one chunk's size is built in chunks (services/chunkLayout.js buildInChunks)
  * @returns {{ rating: 'light'|'heavy'|'veryHeavy'|'extreme', farthestKm: number, sizeKm: number, builtBuildings: number,
  *            notes: { key: string, rating: string, params: object }[] }}
  */
-export function estimateLevelWeight({ terrainPx, metersPerPixel = 1, buildings = 0, safeCaps = true, includeBuildings = true }) {
+export function estimateLevelWeight({ terrainPx, metersPerPixel = 1, buildings = 0, safeCaps = true, includeBuildings = true, inChunks = true }) {
   const sizeKm = (Math.max(0, Number(terrainPx) || 0) * (Number(metersPerPixel) || 1)) / 1000;
   // (a square level: its corners are half a diagonal from the centre)
   const farthestKm = (sizeKm / 2) * Math.SQRT2;
   // (in chunks: each chunk builds up to the cap, so the most the level can hold is the cap times its chunks)
-  const chunks = chunksOf(Number(terrainPx) || 0);
+  // (inChunks false: Setup > Build big maps in chunks has this map built as one grid, with one map's caps)
+  const chunks = inChunks ? chunksOf(Number(terrainPx) || 0) : 1;
   const builtBuildings = includeBuildings ? (safeCaps ? Math.min(buildings, CAPPED_BUILDINGS * chunks) : buildings) : 0;
   const notes = [];
   const add = (key, rating, params = {}) => notes.push({ key, rating, params });

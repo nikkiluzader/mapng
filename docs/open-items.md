@@ -259,6 +259,15 @@ is where each item's full text, numbers and file names now live.
   Step 0 done (Chicago 4096 A/B: per-chunk fixed cost ~5 s; the overview must be coarse). Done means a 16384 export on the
   desktop within a few GB, sweep matrix clean, seams clean in game, terrain paintable in the World Editor.
 
+## From the user, 2026-12-12 (on dev, not in a test build yet: dev.3 is before them)
+
+- **Downloads and storage froze the desktop window**: fixed (docs/known-issues.md); not run on Windows.
+- **Export card on chunked levels**: three stages; seen in a real 4096 browser export (scratch/verify-pw/chunks-web-25.png).
+- **Build big maps in chunks: Automatic / Always / Never** (refs/output/decisions.md). Checked: unit tests, the Setup
+  row in the browser, one-grid and chunked 4096 exports through the runner script. Not checked: a desktop app export
+  end to end with each choice; one grid at 8192 and up ("Never") is untried since chunking landed. The Automatic
+  threshold rests on one measurement.
+
 ## Discord, last 100 messages checked 2026-12-12
 
 - **v0.3.11-dev.3 tagged 2026-12-12 at 3253a97b** (the user's go-ahead): the paving, tree-bed and mapped-tree fixes below. No sweep matrix run on the dev.2 or dev.3 changes yet: owed before main.

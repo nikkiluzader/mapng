@@ -52,6 +52,23 @@ export function chunkLayout(footprint, W, H, { size = CHUNK_PX, overlap = OVERLA
 // chunk), the short side grows inward by the difference. Work against one grid: x1.00 up to the core size (one
 // chunk, the map itself), x1.13 at 4096, ~x1.23 at 8192 and 16384 (scratch/chunk1ter/layouts.png).
 export const SQUARE_CORE_PX = 2048;
+
+// Setup > Build big maps in chunks (the user, 2026-12-12: chunks for every map over 2048 put each 4096 export on the
+// new path; a choice instead). 'auto': one grid where it is known to fit (up to AUTO_ONE_GRID_DESKTOP_PX in the
+// desktop app; the browser has far less memory, so only up to one chunk's core there), chunks above. 'always': chunks
+// for every square map over one core. 'never': one grid whatever the size.
+export const CHUNK_MODES = ['auto', 'always', 'never'];
+export const AUTO_ONE_GRID_DESKTOP_PX = 4096;
+export const chunkMode = (v) => (CHUNK_MODES.includes(v) ? v : 'auto');
+/** Whether a square map of px pixels is built in chunks under this mode (exportBeamNGLevel's squareChunks option). */
+export function buildInChunks(px, mode = 'auto', { desktop = false } = {}) {
+  const n = Number(px) || 0;
+  if (n <= SQUARE_CORE_PX) return false;
+  const m = chunkMode(mode);
+  if (m === 'always') return true;
+  if (m === 'never') return false;
+  return n > (desktop ? AUTO_ONE_GRID_DESKTOP_PX : SQUARE_CORE_PX);
+}
 export const SQUARE_MARGIN_PX = 128;
 
 /**

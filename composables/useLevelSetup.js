@@ -2,6 +2,7 @@ import { ref, watch } from 'vue';
 import { viewDistanceChoice } from '../services/viewDistance.js';
 import { textureQuality } from '../services/buildingTexturePackStore.js';
 import { backdropImageryId } from '../services/backdropImagery.js';
+import { chunkMode } from '../services/chunkLayout.js';
 import { readGameTextureBlend, writeGameTextureBlend, readGameTextureGround, writeGameTextureGround } from '../services/gameTextureBlend.js';
 
 // The level's setup (the wizard's Setup step, step 0): the choices made once for the whole map, shared by the
@@ -27,6 +28,8 @@ const FIELDS = [
   ['safeCaps', 'mapng_beamNGSafeCaps', (r) => r !== 'false', String],
   ['bundleOsm', 'mapng_beamNGBundleOsm', (r) => r !== 'false', String],
   ['groundModels', 'mapng_beamNGGroundModels', (r) => r === 'true', String],
+  // (big square maps in chunks: auto, always or never; services/chunkLayout.js buildInChunks)
+  ['chunkMode', 'mapng_beamNGChunkMode', (r) => chunkMode(r), (v) => chunkMode(v)],
   // (off unless switched on: since 0.3.1 a town street with no parking tags is built at its driving width)
   ['assumeParking', 'mapng_beamNGAssumeParking', (r) => r === 'true', String],
   ['followSurvey', 'mapng_beamNGFollowSurvey', (r) => r !== 'false', String],

@@ -16,5 +16,5 @@ export const SETUP_STORAGE_KEYS = [
   'mapng_beamNGRoadSurface', 'mapng_beamNGDecalSidewalks', 'mapng_beamNGCurbHeight', 'mapng_beamNGAssumeParking', 'mapng_beamNGFollowSurvey', 'mapng_beamNGLevelPaths', 'mapng_beamNGLidarDecks',
   'mapng_measureRoadWidths', 'mapng_osmLinesAsDrawn', 'mapng_pavedAreasRounded',
   // surroundings and limits
-  'mapng_beamNGBackdropSource', 'mapng_beamNGBackdropImagery', 'mapng_beamNGSafeCaps', 'mapng_beamNGBundleOsm', 'mapng_beamNGGroundModels',
+  'mapng_beamNGBackdropSource', 'mapng_beamNGBackdropImagery', 'mapng_beamNGSafeCaps', 'mapng_beamNGBundleOsm', 'mapng_beamNGGroundModels', 'mapng_beamNGChunkMode',
 ];

@@ -642,12 +642,13 @@ import { ref, shallowRef, computed, watch, nextTick, onUnmounted, toRaw } from '
 import { useMainStore } from '../../stores/mainStore';
 import { useI18n } from 'vue-i18n';
 import {
-  Download, ChevronDown, Loader2, Mountain, Box, Trees, Layers, Route, FileCode, FileJson, PackageOpen, Paintbrush, CheckCircle2, FolderOpen, AlertCircle, FileText, Flame, AlertTriangle, LifeBuoy, BarChart3, Compass, Building2, Package, ShieldCheck
+  Download, ChevronDown, Loader2, Mountain, Box, Trees, Layers, Route, FileCode, FileJson, PackageOpen, Paintbrush, CheckCircle2, FolderOpen, AlertCircle, FileText, Flame, AlertTriangle, LifeBuoy, BarChart3, Compass, LayoutGrid, Building2, Package, ShieldCheck
 } from 'lucide-vue-next';
 import { zipIndexOfBlob, levelZipProblems } from '../../services/zipIndex.js';
 import { VIEW_DISTANCES_M, AUTO_VIEW_DISTANCE, viewDistanceChoice, autoViewDistance } from '../../services/viewDistance.js';
 import { textureQuality, texturePackOf } from '../../services/buildingTexturePackStore.js';
 import StageLoader from '../ui/StageLoader.vue';
+import { buildInChunks, chunkMode } from '../../services/chunkLayout.js';
 import { rasterizeMask, backgroundFraction } from '../../services/backgroundMask.js';
 import { summarizeExportSettings, translateExportSettings } from '../../services/exportSettingsSummary.js';
 import TexturePaintModal from '../modals/TexturePaintModal.vue';
@@ -799,13 +800,13 @@ const beamNGProgressDone = ref([]);
 const beamNGPhase = ref(null);
 const beamNGPhaseFraction = ref(0);
 const beamNGPhaseWeights = ref({});
-const EXPORT_STEP_ICONS = { prepare: Compass, roads: Route, terrain: Mountain, buildings: Building2, nature: Trees, package: Package };
+const EXPORT_STEP_ICONS = { prepare: Compass, chunks: LayoutGrid, roads: Route, terrain: Mountain, buildings: Building2, nature: Trees, package: Package };
 const exportSteps = computed(() => EXPORT_STEP_GROUPS.map((g) => ({
   key: g.key,
   label: t(`progressStages.export.${g.key}`),
   icon: EXPORT_STEP_ICONS[g.key],
-  // (before the first report every stage counts, so all six show)
-  members: g.members.map((m) => [m, beamNGPhase.value ? Number(beamNGPhaseWeights.value[m]) || 0 : 1]),
+  // (before the first report every stage counts, so all six show; the chunks' stage only once a chunked run reports it)
+  members: g.members.map((m) => [m, beamNGPhase.value ? Number(beamNGPhaseWeights.value[m]) || 0 : (g.key === 'chunks' ? 0 : 1)]),
 })));
 // The export's weights while it waits for its downloads (the exporter's own come with its first report): the
 // downloads' expected seconds in front of the exporter's estimate for this map.
@@ -997,6 +998,8 @@ const beamNGLevelPaths = setup.levelPaths;
 const beamNGBundleOsm = setup.bundleOsm;
 // (experimental, off unless switched on: the ground as models, no TerrainBlock: exportBeamNGLevel.js groundAsModels)
 const beamNGGroundModels = setup.groundModels;
+// (whether this map is built in chunks: the Setup choice, the map's size and where the app runs)
+const mapInChunks = computed(() => buildInChunks(Math.max(Number(props.terrainData?.width) || 0, Number(props.terrainData?.height) || 0), advancedMode.value ? setup.chunkMode.value : 'auto', { desktop: !!desktopApp }));
 // (Fine-tuning: sidewalks as flat decals instead of raised meshes; exportBeamNGLevel.js sidewalkStyle)
 const beamNGDecalSidewalks = setup.decalSidewalks;
 // (Fine-tuning: road surfaces as MapNG's decal roads, or experimental Hero Roads; exportBeamNGLevel.js roadSurface)
@@ -1041,6 +1044,7 @@ const levelWeight = computed(() => estimateLevelWeight({
   buildings: buildingFootprints.value,
   safeCaps: !advancedMode.value || beamNGSafeCaps.value,
   includeBuildings: hasOsmData.value && built('buildings'),
+  inChunks: mapInChunks.value,
 }));
 // (the memory the desktop export will need at its peak, against this computer's: services/memoryEstimate.js;
 // the computer's total comes with the desktop app's usage reports, each second)
@@ -2465,6 +2469,8 @@ const handleBeamNGLevelExport = async ({ keepCheck = false } = {}) => {
       levelPaths: advanced && beamNGLevelPaths.value,
       bundleOsm: advanced ? beamNGBundleOsm.value : true,
       groundAsModels: advanced && beamNGGroundModels.value,
+      // (a square map over 2048: in chunks or as one grid, Setup > Build big maps in chunks)
+      squareChunks: mapInChunks.value, chunkMode: advanced ? chunkMode(setup.chunkMode.value) : 'auto',
       sidewalkStyle: advanced && beamNGDecalSidewalks.value ? 'decal' : 'mesh',
       roadSurface: advanced && ['hero', 'mesh'].includes(beamNGRoadSurface.value) ? beamNGRoadSurface.value : 'decal',
       curbHeight: advanced ? beamNGCurbHeight.value : 'standard',
@@ -2513,6 +2519,8 @@ const handleBeamNGLevelExport = async ({ keepCheck = false } = {}) => {
       levelPaths: advanced && beamNGLevelPaths.value,
       bundleOsm: advanced ? beamNGBundleOsm.value : true,
       groundAsModels: advanced && beamNGGroundModels.value,
+      // (a square map over 2048: in chunks or as one grid, Setup > Build big maps in chunks)
+      squareChunks: mapInChunks.value, chunkMode: advanced ? chunkMode(setup.chunkMode.value) : 'auto',
       sidewalkStyle: advanced && beamNGDecalSidewalks.value ? 'decal' : 'mesh',
       roadSurface: advanced && ['hero', 'mesh'].includes(beamNGRoadSurface.value) ? beamNGRoadSurface.value : 'decal',
       curbHeight: advanced ? beamNGCurbHeight.value : 'standard',

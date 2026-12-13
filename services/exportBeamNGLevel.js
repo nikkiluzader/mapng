@@ -41,11 +41,16 @@ import { exportSceneTree } from './beamngStageScene.js';
  * The six stages the export card shows (components/ui/StageLoader.vue), each
  * the export phases (beginStep) it covers, in the order they run.
  */
-// a level built in pieces: the pieces (each generated and exported) and then the merge and its zip
-const CHUNKED_PHASE_WEIGHTS = { prepare: 90, zip: 10 };
+// a level built in pieces: what is decided once for the whole map (water, long tunnels, surveyed decks, the inputs
+// saved to disk), the pieces themselves (each cut or generated, then exported), and then the merge and its zip. The
+// card shows them as three stages (Preparing, Building the chunks, Packing the level). Reported as 'prepare' and
+// 'zip' alone, the card had two tiles and read "Preparing" through nine tenths of the run (user, 2026-12-12).
+const CHUNKED_PHASE_WEIGHTS = { prepare: 4, chunks: 86, zip: 10 };
 export const EXPORT_STEP_GROUPS = [
   // (downloads: the export's data step still running when the export starts, the app's own phase: ExportPanel.vue)
   { key: 'prepare', members: ['downloads', 'prepare', 'detail', 'lidar'] },
+  // (a level built in chunks only: no weight, so not shown, in a one-grid export)
+  { key: 'chunks', members: ['chunks'] },
   { key: 'roads', members: ['roads', 'sidewalks', 'props'] },
   { key: 'terrain', members: ['texture', 'materials', 'ter', 'heightmap', 'thumbnail', 'ground', 'backdrop'] },
   { key: 'buildings', members: ['buildings', 'water', 'furniture'] },
@@ -82,7 +87,7 @@ export async function exportBeamNGLevel(terrainData, center, options = {}) {
       if (shaped || options.groundAsModels) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square map of ${N} px: exported as one grid (${shaped ? 'a shaped level' : 'ground as models'} has no TerrainBlock for the chunks to share).`);
       else return await exportSquareFromMap(terrainData, center, { ...options, structureSolver }, N);
     } else if (N > SQUARE_CORE_PX && options.squareChunks === false && !Array.isArray(options.chunkCore)) {
-      console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square map of ${N} px: exported as one grid (asked for: squareChunks off).`);
+      console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Square map of ${N} px: exported as one grid, not in chunks (Setup > Build big maps in chunks: ${options.chunkMode === 'never' ? 'Never' : options.chunkMode === 'auto' ? 'Automatic, a map of this size fits in one piece here' : 'asked for by the caller'}).`);
     }
     return await runBeamNGLevelExport(terrainData, center, { ...options, structureSolver, ...(shaped ? { groundAsModels: true } : {}) }, jobLog);
   } finally {
@@ -142,7 +147,7 @@ async function exportChunkedFromOverview(overview, center, options) {
       if (p?.step === 'done') return;
       if (p?.chunk) {
         const f = (p.chunk - 1 + (p.step === 'generate' ? 0 : 0.5)) / p.of;
-        onProgress?.({ step: `Chunk ${p.chunk} of ${p.of}: ${p.step === 'generate' ? 'generating from the cache' : 'exporting'}…`, pct: Math.round(f * 90), phase: 'prepare', phaseFraction: f, phaseWeights: CHUNKED_PHASE_WEIGHTS });
+        onProgress?.({ step: `Chunk ${p.chunk} of ${p.of}: ${p.step === 'generate' ? 'generating from the cache' : 'exporting'}…`, pct: Math.round(f * 90), phase: 'chunks', phaseFraction: f, phaseWeights: CHUNKED_PHASE_WEIGHTS });
       } else onProgress?.({ step: 'Merging the chunks into one level…', pct: 92, phase: 'zip', phaseFraction: 0, phaseWeights: CHUNKED_PHASE_WEIGHTS });
     },
     log: (m) => console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunked: ${m}`),
@@ -264,7 +269,7 @@ async function exportSquareFromMap(terrainData, center, options, N) {
   const whyLine = options.chunkPool && n > 1
     ? `Large map (${N} px): built in ${n} chunks, several at a time where memory allows, then joined into one terrain`
     : `Large map (${N} px): built in ${n} chunks one after another to keep memory low, then joined into one terrain`;
-  onProgress?.({ step: whyLine, pct: 0, phase: 'prepare', phaseFraction: 0, phaseWeights: CHUNKED_PHASE_WEIGHTS, completed: { step: whyLine, durationMs: 0 } });
+  onProgress?.({ step: whyLine, pct: 0, phase: 'prepare', phaseFraction: 0, phaseWeights: CHUNKED_PHASE_WEIGHTS, completed: { step: whyLine, durationMs: null } });
   // the chunks kept on disk (services/chunkWork.js): the desktop runner's folder (options.chunkWork, a backend), or
   // the browser's private storage. Without one, every chunk is cut from the map as it is exported
   let work = null;
@@ -354,11 +359,11 @@ async function exportSquareFromMap(terrainData, center, options, N) {
     // (the lines the window shows: translated there by services/statusLines.js, statusLines.chunkCutting /
     // chunkExporting / chunkDone / chunksPlanWater / chunksMerging)
     onProgress: (p) => {
-      const prog = (step, f, extra = {}) => onProgress?.({ step, pct: Math.round(f * 90), phase: 'prepare', phaseFraction: f, phaseWeights: CHUNKED_PHASE_WEIGHTS, ...extra });
+      const prog = (step, f, extra = {}, phase = 'chunks') => onProgress?.({ step, pct: Math.round(f * 90), phase, phaseFraction: f, phaseWeights: CHUNKED_PHASE_WEIGHTS, ...extra });
       // (the bar follows how many chunks are finished: they are made in waves, not in the order of their numbers)
-      if (p?.step === 'plan') prog('Planning the level’s water once for the whole map…', 0);
+      if (p?.step === 'plan') prog('Planning the level’s water once for the whole map…', 0.5, {}, 'prepare');
       // (the inputs cut and kept on disk before the first chunk: a short stretch at the front of the bar)
-      else if (p?.step === 'save') prog(`Saving the map’s data to disk for chunk ${p.chunk} of ${p.of}…`, 0);
+      else if (p?.step === 'save') prog(`Saving the map’s data to disk for chunk ${p.chunk} of ${p.of}…`, 0.6 + 0.4 * ((p.chunk - 1) / p.of), {}, 'prepare');
       // (several at a time in helper processes: the chunks being made now)
       else if (p?.step === 'pool') { if (p.chunks.length) prog(p.chunks.length > 1 ? `Chunks ${p.chunks.join(', ')} of ${p.of}: exporting ${p.chunks.length} at a time…` : `Chunk ${p.chunks[0]} of ${p.of}: exporting…`, chunksFinished / p.of); }
       else if (p?.chunk && p.step === 'reused') prog(`Chunk ${p.chunk} of ${p.of}: taken from the last try…`, chunksFinished / p.of);
