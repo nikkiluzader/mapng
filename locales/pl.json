@@ -2330,6 +2330,7 @@
       "keepNone": "Nic (czyszczone przy zamknięciu)",
       "keepMore": "Żeby ten sam obszar nie był pobierany ponownie. Zapisane dane poziomu do Modyfikacji i Aktualizacji są przechowywane osobno.",
       "sizes": "Pobrane {d} · części eksportu {e} · ostatnie tereny {t} · zapisane dane poziomów {l}",
+      "counting": "Liczenie folderów…",
       "clear": "Wyczyść pobrane",
       "cleared": "Wyczyszczono.",
       "busy": "Nie w trakcie zadania.",

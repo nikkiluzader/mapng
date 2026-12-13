@@ -15,9 +15,12 @@
           <option v-for="g in info?.gbChoices || [8]" :key="g" :value="g">{{ g ? t('setup.storage.keepGB', { n: g }) : t('setup.storage.keepNone') }}</option>
         </select>
       </SettingRow>
-      <p v-if="info" class="text-caption leading-snug text-gray-500 dark:text-gray-400" data-testid="storage-sizes">
+      <!-- (the sizes come after the settings: the app counts its folders in the background, the last count shown
+           meanwhile; counted inside the first call, the window froze while 400,000 cache files were sized) -->
+      <p v-if="info?.bytes" class="text-caption leading-snug text-gray-500 dark:text-gray-400" :class="counting ? 'opacity-60' : ''" data-testid="storage-sizes">
         {{ t('setup.storage.sizes', { d: size(info.bytes.downloads), e: size(info.bytes.exportPieces), t: size(info.bytes.terrains), l: size(info.bytes.levels) }) }}
       </p>
+      <p v-else-if="info" class="text-caption leading-snug text-gray-500 dark:text-gray-400" data-testid="storage-counting">{{ t('setup.storage.counting') }}</p>
     </template>
     <p v-else class="text-caption leading-snug text-gray-500 dark:text-gray-400" data-testid="storage-sizes">
       {{ t('setup.storage.web', { d: size(webBytes), max: size(MAX_BYTES) }) }}
@@ -56,19 +59,28 @@ const size = (b) => {
 };
 const speedLabel = (k) => (k >= 1024 ? `${num(k / 1024, { maximumFractionDigits: 1 })} MB/s` : `${k} KB/s`);
 
-const refresh = async () => {
+const counting = ref(false);
+// (the folders' sizes: asked for apart from the settings, so the rows are there at once. fresh: the folders changed
+// (a job ended, the caches were emptied or trimmed), count again; else the app's last count is good)
+const sizes = async (fresh) => {
+  if (!desktopApp?.storageSizes) return;
+  counting.value = true;
+  try { const bytes = await desktopApp.storageSizes({ fresh }); if (info.value) info.value = { ...info.value, bytes }; }
+  catch (err) { console.warn('[Storage] sizes unavailable:', err?.message || err); } finally { counting.value = false; }
+};
+const refresh = async (fresh = false) => {
   try {
-    if (desktopApp?.storage) info.value = await desktopApp.storage();
+    if (desktopApp?.storage) { info.value = await desktopApp.storage(); sizes(fresh); }
     else webBytes.value = await dataCacheBytes();
   } catch (err) { console.warn('[Storage] sizes unavailable:', err?.message || err); }
 };
-const set = async (patch) => { try { info.value = await desktopApp.setStorage(patch); } catch (err) { console.warn('[Storage] not saved:', err?.message || err); } };
+const set = async (patch) => { try { info.value = await desktopApp.setStorage(patch); sizes(false); } catch (err) { console.warn('[Storage] not saved:', err?.message || err); } };
 const clear = async () => {
   clearing.value = true; note.value = '';
   try {
     if (desktopApp?.clearCache) {
       const r = await desktopApp.clearCache();
-      info.value = r;
+      info.value = r; sizes(false);
       note.value = r?.busy ? t('setup.storage.busy') : t('setup.storage.cleared');
     } else {
       await clearDataCache();
@@ -77,9 +89,9 @@ const clear = async () => {
     }
   } catch (err) { console.warn('[Storage] not cleared:', err?.message || err); } finally { clearing.value = false; }
 };
-onMounted(refresh);
+onMounted(() => refresh());
 // (Generate and the export add to the caches: the sizes follow a new terrain and the end of a job)
 const store = useMainStore();
-watch(() => [store.terrainData, store.exportStepOpen], () => refresh());
+watch(() => [store.terrainData, store.exportStepOpen], () => refresh(true));
 defineExpose({ refresh });
 </script>

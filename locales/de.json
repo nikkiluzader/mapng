@@ -2330,6 +2330,7 @@
       "keepNone": "Nichts (beim Schließen geleert)",
       "keepMore": "Damit derselbe Bereich nicht erneut heruntergeladen wird. Die gespeicherten Daten eines Levels für Ändern und Aktualisieren bleiben davon getrennt.",
       "sizes": "Downloads {d} · Export-Teile {e} · letzte Gelände {t} · gespeicherte Level-Daten {l}",
+      "counting": "Ordner werden gezählt…",
       "clear": "Downloads löschen",
       "cleared": "Gelöscht.",
       "busy": "Nicht während ein Auftrag läuft.",

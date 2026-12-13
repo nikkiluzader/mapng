@@ -2330,6 +2330,7 @@
       "keepNone": "Rien (vidé à la fermeture)",
       "keepMore": "Pour que la même zone ne soit pas téléchargée à nouveau. Les données enregistrées d'un niveau pour Modifier et Mettre à jour sont gardées à part.",
       "sizes": "Téléchargements {d} · éléments d'export {e} · terrains récents {t} · données des niveaux {l}",
+      "counting": "Calcul de la taille des dossiers…",
       "clear": "Vider les téléchargements",
       "cleared": "Vidé.",
       "busy": "Pas pendant qu'une tâche tourne.",

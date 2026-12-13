@@ -547,3 +547,19 @@ drawn by the half at each node where the road tapers or gains a lane (`halfAt`).
 The same cause moved a mapped tree out of its bed (same report, later the same day): the vegetation's road strips
 (`buildClearanceIndex`) took the widest half too, so a tree in a bed beside the narrow stretch counted as standing on
 the asphalt and went 1.8 m aside. The index takes `halfAt` now; the furniture and vegetation callers pass it.
+
+## The desktop window freezes when Setup > Downloads and storage opens
+
+**Seen:** a delay of seconds on opening the section (clicks to close it queue behind it), again after changing either
+setting there (user, 2026-12-12).
+
+**Cause:** `desktop/main.js` `storageInfo()` sized four folders with `readdirSync` / `statSync` inside the IPC
+handler, on the main process: 405,000 files in the user's data folder (354,000 of them the download cache), 4 s with
+the disk cache warm, longer cold. The whole window stops while the main process is busy.
+
+**Fix:** the settings come back at once; the sizes are a second call (`desktop:storageSizes`), counted through
+`fs.promises` in the background, one count at a time, the last count kept until a job, a trim or a clear changes the
+folders. Test: `scratch/verify-pw/e2e_desktop_storage_speed.mjs` (120,000 seeded files). **Rule:** nothing in an IPC
+handler walks a data folder synchronously. Still sync: `trimDownloadCache` / `trimStepCache` (app start, a job's end,
+a cache-size change).
+

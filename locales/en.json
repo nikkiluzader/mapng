@@ -2330,6 +2330,7 @@
       "keepNone": "Nothing (emptied on close)",
       "keepMore": "Kept so the same area doesn't download again. A level's saved data for Modify and Update is kept apart.",
       "sizes": "Downloads {d} · export pieces {e} · recent terrains {t} · levels' saved data {l}",
+      "counting": "Counting the folders…",
       "clear": "Clear downloads",
       "cleared": "Cleared.",
       "busy": "Not while a job runs.",

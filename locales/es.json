@@ -2330,6 +2330,7 @@
       "keepNone": "Nada (se vacía al cerrar)",
       "keepMore": "Así la misma zona no se descarga de nuevo. Los datos guardados de un nivel para Modificar y Actualizar se guardan aparte.",
       "sizes": "Descargas {d} · piezas de exportación {e} · terrenos recientes {t} · datos guardados de niveles {l}",
+      "counting": "Contando las carpetas…",
       "clear": "Borrar descargas",
       "cleared": "Borrado.",
       "busy": "No mientras se ejecuta un trabajo.",

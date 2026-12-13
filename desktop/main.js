@@ -451,25 +451,49 @@ function trimCaches() {
   trimDownloadCache(gb * 1024 ** 3);
   trimStepCache(Math.min(STEP_CACHE_BYTES, gb * 1024 ** 3));
 }
-/** Bytes under a folder (0 when it is not there). */
-function folderBytes(dir) {
+/**
+ * Bytes under a folder (0 when it is not there), counted without holding the main process: the folders are read and
+ * the files sized through fs.promises, a handful at a time. The first version walked them with readdirSync and
+ * statSync inside the IPC handler: with 400,000 files in the user's caches the whole window froze for many seconds
+ * each time Setup > Downloads and storage was opened (2026-12-12).
+ */
+async function folderBytes(dir) {
   let total = 0;
-  const walk = (d) => {
+  const dirs = [dir];
+  const AT_ONCE = 32;
+  while (dirs.length) {
+    const d = dirs.pop();
     let list = [];
-    try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
-    for (const e of list) {
-      const at = path.join(d, e.name);
-      if (e.isDirectory()) walk(at);
-      else { try { total += fs.statSync(at).size; } catch { /* gone */ } }
+    try { list = await fs.promises.readdir(d, { withFileTypes: true }); } catch { continue; }
+    const files = [];
+    for (const e of list) { if (e.isDirectory()) dirs.push(path.join(d, e.name)); else files.push(path.join(d, e.name)); }
+    for (let k = 0; k < files.length; k += AT_ONCE) {
+      const sizes = await Promise.all(files.slice(k, k + AT_ONCE).map((f) => fs.promises.stat(f).then((st) => st.size, () => 0)));
+      for (const b of sizes) total += b;
     }
-  };
-  walk(dir);
+  }
   return total;
 }
+// The settings of Setup > Downloads and storage, at once; the folders' sizes come apart (storageSizes): counted in the
+// background, one count at a time, the last result kept until something changes the folders (a job, a trim, a clear).
 const storageInfo = () => ({
   cacheGB: cacheGB(), downloadKBps: downloadKBps(), kbpsChoices: DOWNLOAD_KBPS_CHOICES, gbChoices: CACHE_GB_CHOICES,
-  bytes: { downloads: folderBytes(SOURCE_CACHE()), exportPieces: folderBytes(STEP_CACHE()), terrains: folderBytes(SESSIONS()), levels: folderBytes(PROJECTS()) },
+  bytes: sizesKnown,
 });
+let sizesKnown = null; let sizesStale = true; let sizesCounting = null;
+const storageSizesChanged = () => { sizesStale = true; };
+function storageSizes() {
+  if (!sizesStale && sizesKnown) return Promise.resolve(sizesKnown);
+  if (!sizesCounting) {
+    sizesStale = false;
+    sizesCounting = (async () => {
+      const [downloads, exportPieces, terrains, levels] = [await folderBytes(SOURCE_CACHE()), await folderBytes(STEP_CACHE()), await folderBytes(SESSIONS()), await folderBytes(PROJECTS())];
+      sizesKnown = { downloads, exportPieces, terrains, levels };
+      return sizesKnown;
+    })().finally(() => { sizesCounting = null; });
+  }
+  return sizesCounting;
+}
 function trimDownloadCache(cap = DOWNLOAD_CACHE_BYTES) {
   let names = [];
   try { names = fs.readdirSync(SOURCE_CACHE()).filter((n) => n.endsWith('.json')); } catch { return; }
@@ -1570,17 +1594,18 @@ app.whenReady().then(() => {
   // Setup > Downloads and storage: the sizes and choices; a change of either; the caches emptied (not while a job runs:
   // Generate and the export read them). A level's saved data are hard links, untouched by both.
   ipcMain.handle('desktop:storage', () => storageInfo());
+  ipcMain.handle('desktop:storageSizes', (_event, { fresh } = {}) => { if (fresh) storageSizesChanged(); return storageSizes(); });
   ipcMain.handle('desktop:setStorage', (_event, patch = {}) => {
     const next = {};
     if (CACHE_GB_CHOICES.includes(patch.cacheGB)) next.cacheGB = patch.cacheGB;
     if (DOWNLOAD_KBPS_CHOICES.includes(patch.downloadKBps)) next.downloadKBps = patch.downloadKBps;
     if (Object.keys(next).length) writeSettings(next);
-    if ('cacheGB' in next && !(running.size > 0 || rebuilds.size > 0)) trimCaches();
+    if ('cacheGB' in next && !(running.size > 0 || rebuilds.size > 0)) { trimCaches(); storageSizesChanged(); }
     return storageInfo();
   });
   ipcMain.handle('desktop:clearCache', () => {
     if (running.size > 0 || rebuilds.size > 0) return { ...storageInfo(), busy: true };
-    trimDownloadCache(0); trimStepCache(0);
+    trimDownloadCache(0); trimStepCache(0); storageSizesChanged();
     return storageInfo();
   });
   ipcMain.handle('desktop:welcomeDone', (_event, { updates } = {}) => {

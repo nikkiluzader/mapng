@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('mapngDesktop', {
   setOwnServer: (origin) => ipcRenderer.invoke('desktop:setOwnServer', origin),
   // Setup > Downloads and storage: { cacheGB, downloadKBps, bytes: { downloads, exportPieces, terrains, levels } }
   storage: () => ipcRenderer.invoke('desktop:storage'),
+  // (the folders' sizes, counted in the background; fresh: count again, the folders changed)
+  storageSizes: (opts) => ipcRenderer.invoke('desktop:storageSizes', opts),
   setStorage: (patch) => ipcRenderer.invoke('desktop:setStorage', patch),
   clearCache: () => ipcRenderer.invoke('desktop:clearCache'),
   chooseModsFolder: () => ipcRenderer.invoke('desktop:chooseModsFolder'),

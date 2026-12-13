@@ -2330,6 +2330,7 @@
       "keepNone": "Niente (svuotato alla chiusura)",
       "keepMore": "Così la stessa area non viene riscaricata. I dati salvati di un livello per Modifica e Aggiorna sono tenuti a parte.",
       "sizes": "Download {d} · parti di esportazione {e} · terreni recenti {t} · dati salvati dei livelli {l}",
+      "counting": "Conteggio delle cartelle…",
       "clear": "Cancella i download",
       "cleared": "Cancellato.",
       "busy": "Non mentre è in corso un lavoro.",
