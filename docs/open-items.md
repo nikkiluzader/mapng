@@ -261,6 +261,7 @@ is where each item's full text, numbers and file names now live.
 
 ## Discord, last 100 messages checked 2026-12-12
 
+- **v0.3.11-dev.3 tagged 2026-12-12 at 3253a97b** (the user's go-ahead): the paving, tree-bed and mapped-tree fixes below. No sweep matrix run on the dev.2 or dev.3 changes yet: owed before main.
 - **URGENT, fixed on dev 2026-12-12: "jumbled mess", buildings and pedestrian areas in the wrong places**
   (thecoachtoma, web build 8f9fff9, 4096 at 0.5 m in 4 chunks, their own OSM file). Cause: chunked level zips dated
   every file 1980-01-01, so the game kept the compiled meshes of the earlier export of the same level name
