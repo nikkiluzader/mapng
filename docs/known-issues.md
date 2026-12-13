@@ -563,3 +563,17 @@ folders. Test: `scratch/verify-pw/e2e_desktop_storage_speed.mjs` (120,000 seeded
 handler walks a data folder synchronously. Still sync: `trimDownloadCache` / `trimStepCache` (app start, a job's end,
 a cache-size change).
 
+## Road mode: "No way along the roads to there" on a road that routed before
+
+- **Seen:** glitter_shitter, Discord 2026-12-13, desktop 0.3.11-dev.4, a mountain road in India: after waypoints
+  were removed, no new point could be kept on the road. Not reproduced here (scratch/verify-pw/e2e_road_araku.mjs
+  routes along that road before and after the change), so the two causes below are found by reading, not proven.
+- **Cause 1:** a road leaving a read's box is cut at the edge into pieces numbered per read (`<way>_seg_0`, `_seg_1`,
+  services/osm.js clipFeaturesToBounds), so one id names different pieces in different reads. A box read again was
+  answered from one list merged by id, which kept one piece per id: winding roads lost stretches once a second box
+  was read. Now a box read again is answered from that read's own roads (services/roadPick.js roadsOfEarlierRead).
+- **Cause 2:** the roads were read with 700 m of room round the two points; a mountain road swings farther out. When
+  no way is found the roads are read once more with 3 km of room.
+- **Also:** a click more than 250 m from any drivable road said "No way along the roads"; it now says there is no
+  drivable road near (error_noRoadNear). The log line "[Road mode] no way: ..." gives both distances.
+

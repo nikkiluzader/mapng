@@ -6,7 +6,7 @@ import { useMainStore } from '../stores/mainStore';
 import { fetchRoadFeatures } from '../services/osm.js';
 import { heavyJobRunning } from '../services/heavyJob.js';
 import { metresPerDegree } from '../services/mapFrame.js';
-import { boxAround, PICK_RADIUS_M, PICK_CLASSES, drivableRoads, nearestRoad, followRoad, cumulative, stretchBetween, distanceAlong, distanceToLine, routeAlongRoads, metresBetween, ROUTE_MAX_M } from '../services/roadPick.js';
+import { boxAround, PICK_RADIUS_M, PICK_CLASSES, drivableRoads, nearestRoad, followRoad, cumulative, stretchBetween, distanceAlong, distanceToLine, routeAlongRoads, metresBetween, ROUTE_MAX_M, ROUTE_SNAP_M, roadsOfEarlierRead } from '../services/roadPick.js';
 import { WEB_MAX_SIDE } from '../services/tileLayout.js';
 import { corridorGrid, corridorPieces } from '../services/roadCorridor.js';
 
@@ -17,7 +17,7 @@ const DEFAULT_STRETCH_M = 1000;   // the stretch at first: this far either way f
 // clicks do not pile up every road it has seen)
 const known = ref([]);
 const KNOWN_MAX = 40000;
-const readBoxes = [];   // the boxes read this session (their roads are in `known`)
+const readBoxes = [];   // the boxes read this session, each { ...box, roads }: its own roads as they were read
 const busy = ref(false);
 const error = ref('');
 // The corridor's grid, worked out once for the road as it is: the panel, the Generate summary and the map each ask
@@ -61,19 +61,22 @@ export function useRoadMode(mpp) {
   // An area already read is not read again: a box inside one read earlier is answered from the roads kept (every
   // way that touches the earlier box is whole in it, so everything inside the smaller box is there). Dropping a
   // handle a second time in the same neighbourhood then costs no read at all.
-  const inside = (a, b) => a.north <= b.north && a.south >= b.south && a.east <= b.east && a.west >= b.west;
-  const touches = (r, box) => { for (const q of r.pts) if (q.lat <= box.north && q.lat >= box.south && q.lng <= box.east && q.lng >= box.west) return true; return false; };
   async function read(box) {
     const t0 = performance.now();
-    if (readBoxes.some((b) => inside(box, b))) {
-      const roads = known.value.filter((r) => touches(r, box));
-      console.log(`[Road mode] roads here already read: ${roads.length} road(s) from this session's ${known.value.length}, no new read (${Math.round(performance.now() - t0)} ms).`);
+    // (from the roads of the box read then, not from `known`: a road leaving a box is cut at its edge into pieces
+    // numbered per read (<way>_seg_0, _seg_1...), so the same id is another piece of the way in another box, and
+    // `known` keeps one copy per id. Routes over `known` lost pieces of winding roads once a second box was read:
+    // glitter_shitter, Discord 2026-12-13, "No way along the roads to there" on a road that had worked.)
+    const roads0 = roadsOfEarlierRead(readBoxes, box);
+    if (roads0) {
+      const roads = roads0;
+      console.log(`[Road mode] roads here already read: ${roads.length} road(s), all of an earlier read round this box, no new read (${Math.round(performance.now() - t0)} ms).`);
       return { box, roads };
     }
     const features = await fetchRoadFeatures(box, { classes: PICK_CLASSES });
     const roads = drivableRoads(features);
     if (known.value.length + roads.length > KNOWN_MAX) { known.value = []; readBoxes.length = 0; }
-    merge(roads); readBoxes.push(box); if (readBoxes.length > 40) readBoxes.shift();
+    merge(roads); readBoxes.push({ ...box, roads }); if (readBoxes.length > 40) readBoxes.shift();
     console.log(`[Road mode] read the roads of ${(metresBetween({ lat: box.north, lng: box.west }, { lat: box.north, lng: box.east }) / 1000).toFixed(1)} x ${(metresBetween({ lat: box.north, lng: box.west }, { lat: box.south, lng: box.west }) / 1000).toFixed(1)} km: ${roads.length} road(s) in ${Math.round(performance.now() - t0)} ms.`);
     return { box, roads };
   }
@@ -110,6 +113,33 @@ export function useRoadMode(mpp) {
    */
   const SLIDE_M = 40;
   const ROUTE_PAD_M = 700;
+  // (a mountain road swings farther out than that between two points on it: when no way is found the roads are read
+  // once more with this much room, before the drop is refused)
+  const ROUTE_PAD_WIDE_M = 3000;
+  /** The route from a to b over the roads round them, the room widened once when none is found; { path, roads }. */
+  async function routeWithRoom(r, a, b) {
+    let out = { path: null, roads: [], offRoad: false };
+    for (const pad of [ROUTE_PAD_M, ROUTE_PAD_WIDE_M]) {
+      // (the room in metres, the same on the ground at any latitude: 0.006 degrees of longitude is 230 m at 70 north)
+      const k = metresPerDegree((a.lat + b.lat) / 2); const padLat = pad / k.lat; const padLng = pad / k.lng;
+      const { roads } = await read({ north: Math.max(a.lat, b.lat) + padLat, south: Math.min(a.lat, b.lat) - padLat, east: Math.max(a.lng, b.lng) + padLng, west: Math.min(a.lng, b.lng) - padLng });
+      const t0 = performance.now();
+      const path = routeAlongRoads(roads, a, b, { name: r.names?.[0] || '', ref: r.refs?.[0] || '', highway: r.highway || 'road' });
+      console.log(`[Road mode] route over ${(metresBetween(a, b) / 1000).toFixed(2)} km (straight) with ${pad} m of room, ${roads.length} road(s): ${path ? `${path.length} points` : 'none'} in ${Math.round(performance.now() - t0)} ms.`);
+      // (why none: an end too far from any road read, or the two not joined by the roads read. Too far from a road
+      // is no better with more room: said as such, and no second read)
+      let offRoad = false;
+      if (!path) {
+        const near = (q) => roads.reduce((d, x) => Math.min(d, distanceToLine(x.pts, q)), Infinity); const da = near(a); const db = near(b);
+        offRoad = da > ROUTE_SNAP_M || db > ROUTE_SNAP_M;
+        console.log(`[Road mode]   no way: the start is ${Math.round(da)} m and the drop ${Math.round(db)} m from the nearest road read (${ROUTE_SNAP_M} m at most); ${offRoad ? 'too far from a road, no wider read' : 'the two are not joined by the roads read'}.`);
+      }
+      out = { path, roads, offRoad };
+      if (offRoad) break;
+      if (path && path.length >= 2) break;
+    }
+    return out;
+  }
   async function setHandle(which, p, nearM = SLIDE_M) {
     const r = store.road; if (!r || heavyJobRunning.value) return;
     if (distanceToLine(r.pts, p) <= Math.max(SLIDE_M, Number(nearM) || 0)) {
@@ -132,16 +162,11 @@ export function useRoadMode(mpp) {
     busy.value = true; error.value = '';
     try {
       // the roads between the handle and the drop, with room round them
-      // (the room in metres, the same on the ground at any latitude: 0.006 degrees of longitude is 230 m at 70 north)
-      const k = metresPerDegree((from.lat + p.lat) / 2); const padLat = ROUTE_PAD_M / k.lat; const padLng = ROUTE_PAD_M / k.lng;
-      const { roads } = await read({ north: Math.max(from.lat, p.lat) + padLat, south: Math.min(from.lat, p.lat) - padLat, east: Math.max(from.lng, p.lng) + padLng, west: Math.min(from.lng, p.lng) - padLng });
+      const { path, offRoad } = await routeWithRoom(r, from, p);
       // (the road was cleared, replaced or its other end moved while the roads were read: this answer is for a road
       // that is no longer the one on the map)
       if (store.road !== r) return;
-      const t0 = performance.now();
-      const path = routeAlongRoads(roads, from, p, { name: r.names?.[0] || '', ref: r.refs?.[0] || '', highway: r.highway || 'road' });
-      console.log(`[Road mode] route from the ${which} handle to the drop (${(metresBetween(from, p) / 1000).toFixed(2)} km away) over ${roads.length} road(s): ${path ? `${path.length} points` : 'none'} in ${Math.round(performance.now() - t0)} ms.`);
-      if (!path || path.length < 2) { error.value = 'noRoute'; return; }
+      if (!path || path.length < 2) { error.value = offRoad ? 'noRoadNear' : 'noRoute'; return; }
       if (which === 'end') {
         const pts = kept.concat(path.slice(1));
         store.setRoad({ ...r, pts, endM: cumulative(pts).at(-1) });
@@ -171,10 +196,8 @@ export function useRoadMode(mpp) {
   /** The route from a to b along the roads (the picked road's name and class first), or null. */
   async function routeBetween(r, a, b) {
     if (metresBetween(a, b) > ROUTE_MAX_M) { error.value = 'tooFar'; return null; }
-    const k = metresPerDegree((a.lat + b.lat) / 2); const padLat = ROUTE_PAD_M / k.lat; const padLng = ROUTE_PAD_M / k.lng;
-    const { roads } = await read({ north: Math.max(a.lat, b.lat) + padLat, south: Math.min(a.lat, b.lat) - padLat, east: Math.max(a.lng, b.lng) + padLng, west: Math.min(a.lng, b.lng) - padLng });
-    const path = routeAlongRoads(roads, a, b, { name: r.names?.[0] || '', ref: r.refs?.[0] || '', highway: r.highway || 'road' });
-    if (!path || path.length < 2) { error.value = 'noRoute'; return null; }
+    const { path, offRoad } = await routeWithRoom(r, a, b);
+    if (!path || path.length < 2) { error.value = offRoad ? 'noRoadNear' : 'noRoute'; return null; }
     return path;
   }
   /** The road with its part between control points i and j (indices into controls) led through `through` instead. */

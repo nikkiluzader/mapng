@@ -259,3 +259,14 @@ export function simplifyPts(pts, tolM = 0.5, maxPts = 2000) {
   while (out.length > maxPts && tol < 1000) { tol *= 2; out = run(tol); }
   return out;
 }
+
+/**
+ * The roads of an earlier read whose box holds `box` whole ({ north, south, east, west, roads } each), or null: every
+ * road of that read, as it was read. Not a merged list by id: a road leaving a box is cut at its edge into pieces
+ * numbered per read (<way>_seg_0, _seg_1, services/osm.js clipFeaturesToBounds), so one id names different pieces of a
+ * way in different reads; and not only the roads with a point in `box`: a long straight segment crosses it with none.
+ */
+export function roadsOfEarlierRead(reads, box) {
+  const had = (reads || []).find((b) => box.north <= b.north && box.south >= b.south && box.east <= b.east && box.west >= b.west);
+  return had ? had.roads : null;
+}
