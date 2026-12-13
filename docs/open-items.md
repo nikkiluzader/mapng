@@ -268,6 +268,22 @@ is where each item's full text, numbers and file names now live.
   end to end with each choice; one grid at 8192 and up ("Never") is untried since chunking landed. The Automatic
   threshold rests on one measurement.
 
+## Discord, checked 2026-12-13 (messages since the dev.4 post; none looked into yet)
+
+- **Marking "knots" at lane islands** (thecoachtoma 2026-12-13, web build 8d4d0ee, Kaunas Pramonės pr., level
+  pramon_s_pr, 512 px at 0.7 m, centre 54.919947, 23.982725, their own OSM file with extra ways and placement tags):
+  edge lines loop and double up round a small island between roadways, with a patch of bare ground and stepped
+  terrain inside; two in one small export. Attached to the message: the level zip, the report, kaunas.osm (240 MB),
+  two shots. Done means: reproduced from their level (areaFromReport), cause drawn, a scene in the test levels.
+- **Road mode: "No way along the roads to there"** (glitter_shitter 2026-12-13, desktop 0.3.11-dev.4, Araku Valley
+  road, India, about 18.27, 83.03, a 16.5 km road selection): after removing kept points, no new point can be kept
+  on that road or anywhere past it. Not reproduced.
+- **Same map, in game** (glitter_shitter): stepped terrain patches on a junction and a sawtooth cut bank beside a
+  road ("a second smoothing pass after the roads are built", asked twice); a tree whose collision reaches well past
+  its trunk ("invisible border/hitbox").
+- **Sidewalk slab** (the user 2026-12-12, two shots in #general, "this whole slab of sidewalk"): not looked at; the
+  user has not asked for it here.
+
 ## Discord, last 100 messages checked 2026-12-12
 
 - **v0.3.11-dev.3 tagged 2026-12-12 at 3253a97b** (the user's go-ahead): the paving, tree-bed and mapped-tree fixes below. No sweep matrix run on the dev.2 or dev.3 changes yet: owed before main.
