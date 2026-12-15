@@ -40,6 +40,12 @@ terplot.py); test area `snow_kaunertal` (a glacier road), terrain test level sce
   left a snowfield gravel while the ground under the tyres was snow).
 - **0.41.0 has no mesh cache** (BeamNG's QA, 2026-12-15): first loads of official levels are minutes long until
   their patch.
+- **Release page 0.3.11 (the user, 2026-12-15: everything since 0.3.10, with diagrams, game shots and app shots):**
+  32 pictures now (snow, sawtooth, chunk seams, knots, short pieces, merge arrows, squares at a width change, a
+  mapped tree, Setup's chunk choice and paths option, the export card and its finished window). Still text only:
+  water by tunnels, open roofs on posts, the double solid line on wide roads, Road mode, Downloads and storage
+  (desktop), grass on model-ground levels. Tools: scratch/rel0311/page.py, scratch/verify-pw/rel0311_shots.mjs
+  (app shots, vite on 5198), rel0311_pagecheck.mjs.
 - **Test levels:** the terrain level has new scenes (snow cap, glacier, winter, snow and ice roads): the official
   set is due a re-upload with scenes Q to Y of the roads level (ask first).
 
