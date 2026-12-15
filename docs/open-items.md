@@ -13,6 +13,26 @@ these files; they are never copied.
 **"H > X"** below means `refs/output/history.md`, section "Moved from open items, 2026-11-25", sub-section X. That
 is where each item's full text, numbers and file names now live.
 
+## Now: mcct's reports on 0.3.11 (Discord, 2026-12-15)
+
+- **The app froze on the street map in a wide window: fixed on dev 5c0bd0d7, not released.** A 21:9 screen; the
+  street map's renderer never settled its labels on a window of more than 16 tiles (docs/known-issues.md, last entry;
+  check: scratch/verify-pw/lag_street.mjs). Open: mcct says other map layers lagged too, not reproduced (satellite and
+  topo at 3440 px: no slow frame); wants a patch release or a test build, and his word that it is gone.
+- **His 8192 level in 16 chunks (NMT Poland): no trees, no decal roads, no signs, plain buildings, flat-looking
+  ground. Not reproduced, cause unknown.** His export report lists 4,130 road pieces and about a million object
+  lines, so the level holds them. Ruled out: the 16-chunk merge (an 8192 level at Pilchowice built the desktop way,
+  pool and chunks on disk: 3,649 roads and 836,788 forest items load and are drawn, far from the centre too); files
+  past 4 GB in the zip (a test level padded to 4.8 GB reads and lists whole). Needed from him: the level zip, or the
+  game's log from loading it, and his game version.
+- **Seen on the way, open:**
+  - his report: 9 road ends at chunk seams not at one height, the worst 31.09 m on a driveway by a dam
+    (`dr_service_driveway_205177826`, chunks 1_1 / 1_2): two chunks solved the dam differently;
+  - BeamNG 0.41 logs for the terrain test level: `SceneStaticDecalRoadManager: DecalRoad [road_asphalt_2lane] packed
+    position exceeded ... by inf`, road `dr_Mountain_pass_s10_b`: one road's batch has an infinite corner;
+  - web report MR-S5PP42 (0.3.11, 16384 at 6 m per pixel, Iran): "Chunk 0_0 (1 of 64): the export gave no material
+    layers; the level's terrain cannot be written."
+
 ## Now: in step with BeamNG 0.41 (the user, 2026-12-15)
 
 The game went to 0.41 (North Cascades, level `snowy_mountain`: snow and ice ground models, baked Hero Roads, 202 new
