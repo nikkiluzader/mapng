@@ -314,7 +314,8 @@ is where each item's full text, numbers and file names now live.
     stone walk (the user's find, Taikos pr.; scene W); arrows on the other road's edge line where two roads run into
     one (rows move back; scene X); route names on unnamed roads (our reader, not Toma's file); four turn lanes on
     three mapped lanes (no arrows, logged; scene Y; the OSM tag on way 1224790972 is the real fix: an OSM edit to
-    propose). Whole map rebuilt (mapng_toma_full4, not seen in the game): 8 of 895 arrows within 0.9 m of a line
+    propose). Whole map rebuilt (mapng_toma_full4) and seen in the game 2026-12-14: the walk's edge straight on Taikos
+    pr. (game_saw_after.jpg), arrows back on their own lanes at VI forto žiedas (game_arrows_merge_after.jpg): 8 of 895 arrows within 0.9 m of a line
     (24 of 906 before), 26225 slab triangles cut along walk edges. Open: the 8 left (Draugystės žiedas, VI forto
     žiedas, Pramonės pr. where its halves join); the walk and the slab beside it are still two pavings in one band; laying the whole band in the
     walk's surface was not built (the user to say).
