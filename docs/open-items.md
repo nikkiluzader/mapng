@@ -287,7 +287,8 @@ is where each item's full text, numbers and file names now live.
   map shot marking the place; copies in the session scratchpad d1214, sheet_a/b/c.jpg). Not looked into yet:
   - *The knots:* **fixed on dev 2026-12-14** (docs/known-issues.md, "Painted lines running across the road"):
     15 bent lines in their level, 3 left in a rebuild of their map (two small ones at tapers, not looked at). Not
-    seen in the game yet; no scene in the test levels yet (owed).
+    Seen in the game in a rebuild of their map (scratch/reports/toma1213/game_k54_after.jpg; camera -462, 386, 62
+    looking down and north-east). No scene in the test levels yet (owed).
   - *Rows of grey triangles across the whole carriageway* for some 50 m by a bus stop (a3): a marking or decal
     drawn as a sawtooth pattern.
   - *A double solid centre line through a turn arrow* (b1).
