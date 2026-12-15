@@ -305,6 +305,17 @@ is where each item's full text, numbers and file names now live.
     v_pram16_cmp.jpg; test area `toma_pram16`). Scene U.
   - "Black splotches on the texture" on bigger exports: no shot of it; nothing like it seen in the rebuild from above
     at the four places visited. Waits on a screenshot from Toma.
+  - Seen in the game on a rebuild of the whole map (level mapng_toma_full3, left installed for a look): the bus stop
+    drawn whole, the centre line through Pramonės pr. (scratch/reports/toma1213/game_pram16_after.jpg; camera
+    956, 1306, 78 looking straight down), arrows in their lanes on Savanorių pr. (game_arrows_after.jpg; camera
+    -1862, -722, 70 looking straight down). Measured on it: 0 bent lines, 0 seam slivers, 1 arrow within 0.9 m of a
+    centre line (0.71 m, Žeimenos g.) against 5 before.
+  - *Found on the way, not fixed:* (1) 23 arrows within 0.9 m of an edge line, where two one-way roads merge and the
+    other road's edge line runs under the arrows (Šiaurės pr., Draugystės žiedas; list from
+    scratch/reports/toma1213/arrowlines.py). (2) Ways with no name carry a route's name ("Trolleybus 11: ...",
+    "Flixbus N1323: ...") in Toma's data: where that comes from (their file or our reader) is not traced. (3) Four
+    turn lanes tagged on three mapped lanes (Taikos pr., `reverse|through|through|through;right` with lanes:forward=3):
+    set out in equal lanes, one arrow near a line; the tags disagree.
   - Scenes Q to V are in the roads test level (top views scratch/reports/toma1213/scenes_qrs.jpg, scenes_tuv.jpg); the
     official set is not re-uploaded (ask first).
 - **Road mode: "No way along the roads to there"** (glitter_shitter 2026-12-13, desktop 0.3.11-dev.4, Araku Valley
