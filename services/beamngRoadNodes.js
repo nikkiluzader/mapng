@@ -142,6 +142,7 @@ export function easeTightNodes(points, halfWidthM, { pinned = null } = {}) {
  *
  * Input/return: array of { lat, lng } (any extra fields on points are dropped).
  */
+const RESAMPLE_END_MERGE_M = 0.3;   // a last step shorter than this is merged into the step before it
 export function resampleGeometryToSpacing(geometry, spacingM) {
   if (!Array.isArray(geometry) || geometry.length < 2 || !(spacingM > 0)) return geometry;
 
@@ -176,11 +177,15 @@ export function resampleGeometryToSpacing(geometry, spacingM) {
     prev = curr;
   }
 
-  // Append the exact final vertex unless the last emitted point already lands on it.
+  // The exact final vertex. Where the last point laid lands on it or just short of it, that point becomes the final
+  // vertex: a road as long as a whole number of steps (16.002 m at 2 m) ended in two nodes 2 mm apart, and every
+  // step after this that reads a direction from two neighbouring nodes (a placed way's move off its line, the lines
+  // laid beside the road) read noise there; the painted lines jumped across the road at such ends (thecoachtoma,
+  // Discord 2026-12-13 and 12-14, "knots": 14 such ends in one 1 km square of Kaunas).
   const last = geometry[geometry.length - 1];
-  if (dist(out[out.length - 1], last) > 1e-6) {
-    out.push({ lat: last.lat, lng: last.lng });
-  }
+  const tail = dist(out[out.length - 1], last);
+  if (out.length > 1 && tail < Math.min(RESAMPLE_END_MERGE_M, spacingM / 4)) out[out.length - 1] = { lat: last.lat, lng: last.lng };
+  else if (tail > 1e-6) out.push({ lat: last.lat, lng: last.lng });
   return out;
 }
 

@@ -100,7 +100,7 @@ export function mappedLaneWidthEnds(tags = {}) {
   return out;
 }
 
-export function findWidthTapers(ways, { crossedAt = null, onMapped = null } = {}) {
+export function findWidthTapers(ways, { crossedAt = null, onMapped = null, onWiden = null, onChain = null } = {}) {
   // (ends met by where they lie, not their node keys: two ways sharing an
   // OSM node came out under different keys, and the step stayed)
   const ends = [];
@@ -126,10 +126,43 @@ export function findWidthTapers(ways, { crossedAt = null, onMapped = null } = {}
       grid.get(key).push(joint);
     }
   });
-  const plans = new Map();   // k -> [{ atStart, to, run }]
+  const plans = new Map();   // k -> [{ atStart, to, run, d0 }]
+  const jointOfEnd = new Map();   // 'k:atStart' -> the joint's ends
+  for (const list of ends) for (const e of list) jointOfEnd.set(`${e.k}:${e.atStart}`, list);
+  // The pieces a taper runs on through, behind the piece carrying it (first): the next pieces of the same road, met end
+  // to end and straight on, as wide and with the same lines, until `wanted` metres fit. Returns [{ k, atStart, d0, sign }]
+  // (atStart: the end facing the joint; d0: metres from the joint to that end; sign: its left against first's).
+  // A piece is cut where a side road or a driveway meets it and where its tags change, so the piece at a joint can be
+  // a few metres long: 4 m of narrowing was squeezed into 5 m, and a 3.8 m piece lost 3 m of width in 1.8 m, its lines
+  // turning 65 degrees (thecoachtoma, Discord 2026-12-14, V. Kreves pr. and Pramones pr.).
+  const chainBehind = (first, wanted) => {
+    const out = []; let cur = first; let d0 = 0; let sign = 1;
+    for (let guard = 0; guard < 12; guard++) {
+      const len = lengthOf(ways[cur.k].xy);
+      if (d0 + WIDTH_TAPER_SHARE * len >= wanted) break;
+      const far = { k: cur.k, atStart: !cur.atStart };
+      const joint = jointOfEnd.get(`${far.k}:${far.atStart}`);
+      if (!joint || joint.length !== 2) break;
+      const me = joint.find((e) => e.k === far.k && e.atStart === far.atStart); const nx = joint.find((e) => e !== me);
+      if (!me || !nx || nx.k === first.k || out.some((c) => c.k === nx.k)) break;
+      const wm = ways[me.k]; const wn = ways[nx.k];
+      const same = (wm.name && wm.name === wn.name) || (!wm.name && !wn.name && wm.cls && wm.cls === wn.cls) || (wm.ref && wm.ref === wn.ref);
+      if (!same || me.out[0] * nx.out[0] + me.out[1] * nx.out[1] > -WIDTH_TAPER_ON_COS) break;
+      const am = atEnd(me); const an = atEnd(nx);
+      if (Math.abs(am.half - an.half) >= WIDTH_TAPER_STEP_M || (am.lanes || 0) !== (an.lanes || 0) || !!am.oneWay !== !!an.oneWay) break;
+      const sm = sideOf(me); const sn = sideOf(nx);
+      const sg = sm.n[0] * sn.n[0] + sm.n[1] * sn.n[1] >= 0 ? 1 : -1;
+      if (Math.abs(sm.s - sg * sn.s) >= SHIFT_TAPER_MIN_M) break;
+      d0 += len; sign *= sg;
+      out.push({ k: nx.k, atStart: nx.atStart, d0, sign });
+      cur = nx;
+    }
+    return out;
+  };
   // (a way at one of its ends: its width and line frame there, the lanes' widths changing along it, width:lanes:start /
   // :end; else the way's own)
   const atEnd = (e) => { const w = ways[e.k]; const x = w.ends?.[e.atStart ? 'start' : 'end']; return x ? { ...w, ...x } : w; };
+  const sideOf = (e) => { const w = ways[e.k]; const fwd = e.atStart ? e.out : [-e.out[0], -e.out[1]]; return { n: [-fwd[1], fwd[0]], s: (e.atStart ? w.shiftStart : w.shiftEnd) || 0 }; };
   for (const list of ends) {
     if (list.length !== 2) continue;
     const [a, b] = list;
@@ -150,7 +183,6 @@ export function findWidthTapers(ways, { crossedAt = null, onMapped = null } = {}
     const step = atEnd(wide).half - atEnd(narrow).half;
     // (the two ends' drawn middles across the joint: each way's offset off the line (placement) along its left normal in
     // its node order; their gap across the road, and whether the two left normals agree (+1) or the ways run opposite)
-    const sideOf = (e) => { const w = ways[e.k]; const fwd = e.atStart ? e.out : [-e.out[0], -e.out[1]]; return { n: [-fwd[1], fwd[0]], s: (e.atStart ? w.shiftStart : w.shiftEnd) || 0 }; };
     const sa = sideOf(a); const sb = sideOf(b);
     const sign = sa.n[0] * sb.n[0] + sa.n[1] * sb.n[1] >= 0 ? 1 : -1;
     const sideways = Math.abs(sa.s - sign * sb.s);
@@ -171,9 +203,25 @@ export function findWidthTapers(ways, { crossedAt = null, onMapped = null } = {}
       continue;
     }
     const perMetre = WIDTH_TAPER_RUN_BY_CLASS[ways[wide.k].cls] ?? WIDTH_TAPER_RUN;
-    const run = Math.min(Math.max(WIDTH_TAPER_MIN_M, perMetre * step), WIDTH_TAPER_SHARE * lengthOf(ways[wide.k].xy));
-    if (!plans.has(wide.k)) plans.set(wide.k, []);
-    plans.get(wide.k).push({ atStart: wide.atStart, to: atEnd(narrow).half, toLines: linesFrame(atEnd(narrow)), own: linesFrame(atEnd(wide)), run, toK: narrow.k, sign });
+    // Which side carries the taper. The wider piece narrows to the other; but where the wider end's lanes were measured
+    // by the mapper (width:lanes) and the narrower piece's width is only the default for its class and lanes, the
+    // guess gives way: the narrower piece widens to the measured width at the joint.
+    const widen = mappedAt(wide) && !!ways[narrow.k].widthGuessed && !mappedAt(narrow);
+    const [carrier, other] = widen ? [narrow, wide] : [wide, narrow];
+    const wanted = Math.max(WIDTH_TAPER_MIN_M, perMetre * step);
+    // (a carrier too short for its taper: the taper runs on through the pieces behind it)
+    const chain = chainBehind(carrier, wanted);
+    const last = chain.length ? chain[chain.length - 1] : { k: carrier.k, d0: 0 };
+    const run = Math.min(wanted, last.d0 + WIDTH_TAPER_SHARE * lengthOf(ways[last.k].xy));
+    const to = atEnd(other).half; const toLines = linesFrame(atEnd(other));
+    if (!plans.has(carrier.k)) plans.set(carrier.k, []);
+    plans.get(carrier.k).push({ atStart: carrier.atStart, to, toLines, own: linesFrame(atEnd(carrier)), run, toK: other.k, sign, d0: 0 });
+    for (const c of chain) {
+      if (!plans.has(c.k)) plans.set(c.k, []);
+      plans.get(c.k).push({ atStart: c.atStart, to, toLines, own: linesFrame(atEnd(c)), run, toK: other.k, sign: sign * c.sign, d0: c.d0, chained: true });
+    }
+    if (widen) onWiden?.(carrier, other);
+    if (chain.length) onChain?.(carrier, chain);
   }
   const out = new Map();
   for (const [k, list] of plans) {
@@ -192,10 +240,11 @@ export function findWidthTapers(ways, { crossedAt = null, onMapped = null } = {}
     const fn = (x, y, half) => {
       const st = stationOf(x, y);
       let h = half;
-      for (const { atStart, to, run } of list) {
-        const d = atStart ? st : total - st;
+      for (const { atStart, to, run, d0 = 0 } of list) {
+        const d = d0 + (atStart ? st : total - st);
         // (eased at both ends: no kink where the taper starts or meets the next way)
-        if (d < run) { const t = d / run; h = Math.min(h, to + (half - to) * (t * t * (3 - 2 * t))); }
+        // (narrowed to a narrower piece, widened to a wider one: the widest or narrowest of several tapers)
+        if (d < run) { const t = d / run; const v = to + (half - to) * (t * t * (3 - 2 * t)); h = to <= half ? Math.min(h, v) : Math.max(h, v); }
       }
       return h;
     };
@@ -206,7 +255,7 @@ export function findWidthTapers(ways, { crossedAt = null, onMapped = null } = {}
     fn.mapOffset = (x, y, o) => {
       const st = stationOf(x, y);
       let best = null;
-      for (const p of list) { const d = p.atStart ? st : total - st; if (d < p.run && (!best || d / p.run < best.f)) best = { ...p, f: d / p.run }; }
+      for (const p of list) { const d = (p.d0 || 0) + (p.atStart ? st : total - st); if (d < p.run && (!best || d / p.run < best.f)) best = { ...p, f: d / p.run }; }
       if (!best) return o;
       const e = 1 - best.f * best.f * (3 - 2 * best.f);   // 1 at the joint, 0 where the taper starts
       const n = best.toLines;
@@ -232,7 +281,7 @@ export function findWidthTapers(ways, { crossedAt = null, onMapped = null } = {}
     fn.jointAt = (x, y) => {
       const st = stationOf(x, y);
       let best = null;
-      for (const p of list) { const d = p.atStart ? st : total - st; if (d < p.run && (!best || d / p.run < best.f)) best = { toK: p.toK, f: d / p.run, sign: p.sign ?? 1 }; }
+      for (const p of list) { const d = (p.d0 || 0) + (p.atStart ? st : total - st); if (d < p.run && (!best || d / p.run < best.f)) best = { toK: p.toK, f: d / p.run, sign: p.sign ?? 1 }; }
       return best ? { toK: best.toK, e: 1 - best.f * best.f * (3 - 2 * best.f), sign: best.sign } : null;
     };
     // How far a divider at offset o is cut back at each end: the taper's length where its lane ends there (a
@@ -242,7 +291,7 @@ export function findWidthTapers(ways, { crossedAt = null, onMapped = null } = {}
       for (const p of list) {
         const own = p.own || ownFrame;
         const kk = dividerIndex(own, o);
-        if (kk && !dividerOnto(own, p.toLines, kk)) t[p.atStart ? 'start' : 'end'] = Math.max(t[p.atStart ? 'start' : 'end'], p.run);
+        if (kk && !dividerOnto(own, p.toLines, kk)) t[p.atStart ? 'start' : 'end'] = Math.max(t[p.atStart ? 'start' : 'end'], p.run - (p.d0 || 0));
       }
       return t;
     };

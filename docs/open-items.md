@@ -286,9 +286,10 @@ is where each item's full text, numbers and file names now live.
   chunks, zip 245 MB + report + kaunas.osm on the message; "confirmed to be in this export"; each shot comes with a
   map shot marking the place; copies in the session scratchpad d1214, sheet_a/b/c.jpg). Not looked into yet:
   - *The knots:* **fixed on dev 2026-12-14** (docs/known-issues.md, "Painted lines running across the road"):
-    15 bent lines in their level, 3 left in a rebuild of their map (two small ones at tapers, not looked at). Not
-    Seen in the game in a rebuild of their map (scratch/reports/toma1213/game_k54_after.jpg; camera -462, 386, 62
-    looking down and north-east). No scene in the test levels yet (owed).
+    root cause found (a road's last node step of millimetres) and fixed at the source; 15 bent lines in their level,
+    none in a rebuild. Two more were abrupt tapers on short pieces, fixed with a new taper rule. Seen in the game
+    (scratch/reports/toma1213/game_k54_after.jpg; camera -462, 386, 62 looking down and north-east). Scenes Q, R, S
+    in the roads test level; the level not yet seen in the game with them, the official set not re-uploaded (ask).
   - *Rows of grey triangles across the whole carriageway* for some 50 m by a bus stop (a3): a marking or decal
     drawn as a sawtooth pattern.
   - *A double solid centre line through a turn arrow* (b1).

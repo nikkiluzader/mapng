@@ -445,6 +445,41 @@ function roads(regionKey) {
     way(run(-40, -965, 40, -965, 20), { ...L, 'parking:right:orientation': 'perpendicular' });
     label('parking:right perpendicular | parallel | perpendicular on one street (three ways)', -90, -965, [55, 0]);
     drive('driver: parking L, past the parking switching sides', -210, -965, 0);
+    // Q, R, S: thecoachtoma's 8192 map of Kaunas (Discord 2026-12-14), a row at y -895.
+    // Q: "knots". Two short ways of a one-way road mapped along its left edge, the lanes' widths given at both ends,
+    // meeting at a 3 degree bend (Savanoriu pr.): every painted line jumped to the far side of the road at the joint
+    // and an edge line ran across all the lanes, a patch of bare ground beside it. The lines run straight through.
+    {
+      const Q = { highway: 'primary', oneway: 'yes', lanes: '3', placement: 'left_of:1', name: 'Knot Q' };
+      // (each short way a whole number of node steps long, plus a few centimetres, whatever the step: 24.04 m and 12.04 m.
+      // Laid out at 2 m steps such a way ended in two nodes centimetres apart, which is where the lines jumped)
+      const d1 = [Math.cos(0.05), Math.sin(0.05)]; const p1 = [300 + 24.04 * d1[0], -895 + 24.04 * d1[1]];
+      const p2 = [p1[0] + 12.04, p1[1]]; const mid = (a, b2, t) => [a[0] + (b2[0] - a[0]) * t, a[1] + (b2[1] - a[1]) * t];
+      way(run(240, -898, 300, -895, 10), { ...Q, 'width:lanes': '3.4|3.5|3.4' });
+      way([[300, -895], p1], { ...Q, 'width:lanes:start': '3.4|3.5|3.4', 'width:lanes:end': '3.5|3.8|3.5' });
+      way([p1, p2], { ...Q, 'width:lanes:start': '3.5|3.8|3.5', 'width:lanes:end': '3.4|3.4|3.4' });
+      way(run(p2[0], p2[1], 400, p2[1] - 3, 10), { ...Q, 'width:lanes': '3.4|3.4|3.4' });
+      label('short ways with width:lanes:start / :end meeting at a slight bend: no line across the road ("knots")', 320, -895, [40, 0]);
+      drive('driver: knot Q, through the short pieces', 250, -897.5, 0);
+    }
+    // R: a 14 m road (three lanes, their widths measured) meeting a 10 m one, a driveway joining 12 m before the joint
+    // and cutting the road there (V. Kreves pr.): the 4 m of narrowing was squeezed into 5 m of that last piece, the edge
+    // line stepping back on itself. The taper runs on through the piece before the driveway.
+    way(run(-300, -895, -150, -895, 20, [[-162, -895]]), { highway: 'secondary', lanes: '3', 'lanes:forward': '2', 'placement:forward': 'left_of:1', 'width:lanes:backward': '5', 'width:lanes:forward': '5|4', name: 'Taper R' });
+    way(run(-150, -895, -20, -895, 20), { highway: 'secondary', lanes: '2', width: '10', name: 'Taper R' });
+    way([[-162, -895], [-162, -875]], { highway: 'service', service: 'driveway' });
+    label('14 m into 10 m, a driveway 12 m before the joint: one long taper through both pieces', -150, -895, [55, 0]);
+    drive('driver: taper R, through the lane drop', -260, -897, 0);
+    // S: 3.8 m of road with measured lanes (width:lanes, 8.5 m) between a measured way and one with no width at all
+    // (Pramones pr.): the short piece was narrowed to the default 6 m within 1.8 m, its lines turning 65 degrees. The
+    // road of default width widens to the measured one instead; the measured pieces keep their widths.
+    {
+      const S = { highway: 'primary', oneway: 'yes', lanes: '2', 'placement:forward': 'left_of:1', name: 'Widen S' };
+      way(run(40, -895, 120, -895, 20), { ...S, 'width:lanes:start': '4.2|4.3', 'width:lanes:end': '4.3|4.2' });
+      way([[120, -895], [123.8, -895]], { ...S, 'width:lanes': '4.3|4.2' });
+      way(run(123.8, -895, 200, -895, 20), S);
+      label('measured lanes (8.5 m) into a road with no width: the unmeasured road widens to them', 122, -895, [45, 0]);
+    }
   }
   return { b, size: SIZE, heightAt };
 }

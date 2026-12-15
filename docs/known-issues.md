@@ -585,14 +585,24 @@ a cache-size change).
 - **Recognise it:** in the level's DecalRoads, a line (m_line_white...) whose last or first node is mirrored to the
   other side of its road: a turn of 90 degrees or more at the end (scratch/reports/toma1213/bends.py lists them;
   marks.py draws a box).
-- **Cause:** a piece's centre line can end in two nodes a few centimetres apart, the last a hair behind the one
-  before. Three places read the direction from that pair alone: offsetNodes (every line beside the road), the move
-  of a placed way's nodes off its mapped line, and the end carried past a joint for a placed piece (up to 4 m, then
-  carried back up the road). 
-- **Fix:** services/beamngWidthTapers.js steadyDirAt (the direction from nodes at least 0.3 m apart), used in all
-  three. Toma's map rebuilt: 15 bent lines down to 3 (scratch/reports/toma1213/k54_cmp.jpg).
-- **Left:** V. Krėvės pr. piece 24's edge line steps back 0.14 m where the road narrows 4 m in 3 m; Pramonės pr.
-  piece 95's edge lines turn 48 and 65 degrees at a taper. Not looked at.
+- **Cause:** a road piece whose length is a whole number of node steps plus a little (16.002 m at 2 m steps) was
+  laid out with a node at the last full step and the exact end 2 mm after it (resampleGeometryToSpacing appended the
+  end unless it was within a micrometre). Three places then read the road's direction from that pair alone:
+  offsetNodes (every line beside the road), the move of a placed way's nodes off its mapped line, and the end
+  carried past a joint for a placed piece (up to 4 m, then carried back up the road). 14 such ends in one 1 km square
+  of Toma's map; only some became knots (it takes a move that turns the pair round).
+- **Fix:** at the source, services/beamngRoadNodes.js: a last step under 0.3 m (or a quarter step) is merged into
+  the step before it. As a guard, services/beamngWidthTapers.js steadyDirAt reads a direction from nodes at least
+  0.3 m apart, used in all three places. Toma's map rebuilt: 15 bent lines down to 0
+  (scratch/reports/toma1213/k54_cmp.jpg, game_k54_after.jpg).
+- **Two more bent lines there were tapers, not knots** (k24_cmp.jpg, p95_cmp.jpg): a road is cut into pieces where
+  driveways meet it and where its tags change, and a taper was held to 45 % of the one piece at the joint: 4 m of
+  narrowing in 5 m (V. Kreves pr.), 3 m in 1.8 m (Pramones pr.). Now (findWidthTapers): a taper too long for its
+  piece runs on through the pieces behind it (same road, straight on, as wide, same lanes); and where the wider end's
+  lanes were measured (width:lanes) and the narrower piece has no width tag at all, the narrower piece widens to the
+  measured one instead of the measured one narrowing. The export log counts both.
+- **Test scenes:** roads level Q (knots; it bends four lines with the two fixes switched off), R (short piece
+  taper), S (default width into measured lanes), row y -895.
 - **Test areas:** toma_full (the whole map, flat ground), toma_chunk11; scratch/reports/toma1213/crop.py cuts a
   smaller area from a bigger one. The 512 px zip of 2026-12-13 (pramon_s_pr) does not have the knots.
 

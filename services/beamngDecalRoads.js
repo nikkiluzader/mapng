@@ -1151,7 +1151,8 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
       crossGrid.get(key).push({ x: P[i][0], y: P[i][1], dx: (b[0] - a[0]) / L, dy: (b[1] - a[1]) / L, id: f.id });
     }
   }
-  const crossedJoints = []; const mappedJoints = [];
+  const crossedJoints = []; const mappedJoints = []; const widenedJoints = []; const chainedJoints = [];
+  const roadLabelOf = (k) => drivableRoads[k]?.sourceFeature?.tags?.name || drivableRoads[k]?.highway || '?';
   const taperCrossedAt = (p, out, ks) => {
     const ids = new Set(ks.map((k) => drivableRoads[k]?.sourceFeature?.id));
     const cx = Math.floor(p[0] / CROSS_NEAR_M); const cy = Math.floor(p[1] / CROSS_NEAR_M);
@@ -1173,6 +1174,8 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
       // (the drawn road's offset off its mapped line at each end of the piece, placement tags: a joint shifting sideways
       // is eased)
       shiftStart: pl ? placementAt(pl, ...xy[0]) : 0, shiftEnd: pl ? placementAt(pl, ...xy[xy.length - 1]) : 0,
+      // (a width nobody measured, the default for the class and lanes: it gives way to a measured one at a joint)
+      widthGuessed: !Object.keys(sf.sourceFeature.tags || {}).some((key) => /^(width|est_width|width:carriageway|width:lanes(:.*)?)$/.test(key)),
       // (and its width and lines at each end, the lanes' widths changing along it)
       ends: a ? Object.fromEntries(ends.map(([at, p]) => {
         const t = alongShare(a, p[0], p[1]);
@@ -1180,13 +1183,19 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
         return [at, { half: widthsOf(sf).styleHalfWidth - alongNarrow(a, t), lineEdge: f.lineEdge, lineCentre: f.lineCentre, lineShares: f.lineShares }];
       })) : null };
     })()
-    : null)), { crossedAt: taperCrossedAt, onMapped: (e) => mappedJoints.push(drivableRoads[e.k]?.sourceFeature?.tags?.name || drivableRoads[e.k]?.highway || '?') });
+    : null)), {
+    crossedAt: taperCrossedAt, onMapped: (e) => mappedJoints.push(roadLabelOf(e.k)),
+    onWiden: (e) => widenedJoints.push(roadLabelOf(e.k)),
+    onChain: (e, chain) => chainedJoints.push(`${roadLabelOf(e.k)} +${chain.length}`),
+  });
   {
     // (what the width step did: the roads narrowed to the next piece of themselves, by name or class and ref)
     const names = [...widthTapers.keys()].map((k) => drivableRoads[k]?.sourceFeature?.tags?.name || drivableRoads[k]?.highway || '?');
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Width tapers: ${crossedJoints.length} joint(s) with a road crossing them left square (a lane ending at a side road or driveway)${crossedJoints.length ? ` (${[...new Set(crossedJoints)].slice(0, 8).join(', ')})` : ''}.`);
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Width tapers: ${mappedJoints.length} joint(s) left as mapped (the lanes' widths given at both ends meeting there: width:lanes, :start, :end)${mappedJoints.length ? ` (${[...new Set(mappedJoints)].slice(0, 12).join(', ')})` : ''}.`);
-    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Width tapers: ${widthTapers.size} road piece(s) narrowed to the next piece of the same road${names.length ? ` (${[...new Set(names)].slice(0, 12).join(', ')}${names.length > 12 ? ', ...' : ''})` : ''}.`);
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Width tapers: ${widthTapers.size} road piece(s) narrowed or widened to the next piece of the same road${names.length ? ` (${[...new Set(names)].slice(0, 12).join(', ')}${names.length > 12 ? ', ...' : ''})` : ''}.`);
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Width tapers: ${widenedJoints.length} joint(s) where a piece of default width widens to lanes measured by the mapper (width:lanes), the measured piece left as it is${widenedJoints.length ? ` (${[...new Set(widenedJoints)].slice(0, 12).join(', ')})` : ''}.`);
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Width tapers: ${chainedJoints.length} taper(s) too long for the piece at the joint, carried on through the pieces behind it (road +pieces)${chainedJoints.length ? ` (${[...new Set(chainedJoints)].slice(0, 12).join(', ')})` : ''}.`);
   }
   // Carriageway splits (carriagewaySplits.js): a two-way road dividing into two one-way carriageways is no junction;
   // each branch is drawn starting on its own half of the road and eased onto its line, the ends there untrimmed

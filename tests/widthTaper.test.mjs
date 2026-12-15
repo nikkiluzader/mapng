@@ -112,3 +112,47 @@ test('a joint whose two ends both carry mapped lane widths is left as mapped', a
   assert.equal(left.length, 1);
   assert.ok(findWidthTapers([mapped(a, { start: true, end: false }), mapped(b, { start: true, end: true })]).size > 0, 'one end not mapped: eased as before');
 });
+
+// thecoachtoma, Discord 2026-12-14 (V. Kreves pr.): a road cut into pieces where driveways meet it; the piece at the
+// joint 12 m long, 4 m of narrowing squeezed into 5 m of it.
+test('a taper too long for the short piece at the joint runs on through the pieces behind it', () => {
+  const ways = [
+    { name: 'Main', cls: 'secondary', half: 7, lanes: 3, xy: line(-100, -12) },
+    { name: 'Main', cls: 'secondary', half: 7, lanes: 3, xy: line(-12, 0, 7) },
+    { name: 'Main', cls: 'secondary', half: 5, lanes: 2, xy: line(0, 100) },
+  ];
+  const chained = [];
+  const tapers = findWidthTapers(ways, { onChain: (e, c) => chained.push([e.k, c.map((x) => x.k)]) });
+  assert.deepEqual(chained, [[1, [0]]]);
+  assert.ok(tapers.has(0) && tapers.has(1) && !tapers.has(2));
+  // (wanted 30 m per metre of step = 60 m; 12 m + 45 % of 88 m = 51.6 m fit)
+  const run = 12 + 0.45 * 88;
+  assert.ok(Math.abs(tapers.get(1)(0, 0, 7) - 5) < 1e-6, 'the narrow width at the joint');
+  // one curve across the inner joint: both pieces give the same width there, and no steeper than the long run
+  const a = tapers.get(1)(-12, 0, 7); const b = tapers.get(0)(-12, 0, 7);
+  assert.ok(Math.abs(a - b) < 1e-6 && a > 5.2 && a < 5.6, `at the inner joint ${a} / ${b}`);
+  assert.ok(Math.abs(tapers.get(0)(-run - 1, 0, 7) - 7) < 1e-6, 'full width behind the taper');
+  assert.ok(tapers.get(0)(-30, 0, 7) > a && tapers.get(0)(-30, 0, 7) < 7);
+  // (the closing lane's divider: gone over the whole short piece, cut back by the rest on the one behind)
+  // not through a piece of another width, nor round a corner
+  const stepped = findWidthTapers([{ ...ways[0], half: 8 }, ways[1], ways[2]]);
+  assert.ok(Math.abs(stepped.get(1)(-11.9, 0, 7) - 7) < 0.05, 'the short piece alone, as before');
+});
+
+// (Pramones pr.: 3.8 m of road with width:lanes between a measured way and one with no width at all)
+test('a piece of default width widens to lanes the mapper measured; the measured piece keeps its width', () => {
+  const ways = [
+    { name: 'Main', cls: 'primary', half: 4.5, lanes: 2, mapped: { start: true, end: true }, xy: line(-4, 0, 5) },
+    { name: 'Main', cls: 'primary', half: 3, lanes: 2, widthGuessed: true, xy: line(0, 60) },
+  ];
+  const widened = [];
+  const tapers = findWidthTapers(ways, { onWiden: (e) => widened.push(e.k) });
+  assert.deepEqual(widened, [1]);
+  assert.ok(!tapers.has(0) && tapers.has(1));
+  assert.ok(Math.abs(tapers.get(1)(0, 0, 3) - 4.5) < 1e-6, 'the measured width at the joint');
+  assert.ok(Math.abs(tapers.get(1)(27.5, 0, 3) - 3) < 1e-6, 'its own width past 45 % of its length');
+  const mid = tapers.get(1)(10, 0, 3); assert.ok(mid > 3 && mid < 4.5);
+  // a measured narrower piece (width=...) does not give way: the wider one narrows, as before
+  const kept = findWidthTapers([ways[0], { ...ways[1], widthGuessed: false }]);
+  assert.ok(kept.has(0) && !kept.has(1));
+});

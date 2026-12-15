@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { offsetNodes } from '../services/beamngWidthTapers.js';
+import { resampleGeometryToSpacing } from '../services/beamngRoadNodes.js';
 
 // A road piece whose line ends in two nodes 7 cm apart, the last a hair BEHIND the one before (its end moved onto the
 // joint with the next piece). Every line laid beside it must stay on its own side to the end.
@@ -24,4 +25,17 @@ test('a plain bend is laid as before', () => {
   const out = offsetNodes([[0, 0, 0], [2, 0, 0], [4, 0, 0], [4, 2, 0], [4, 4, 0]], 1, 0.15);
   assert.deepEqual(out[0].slice(0, 2), [0, 1]);
   assert.deepEqual(out[4].slice(0, 2), [3, 4]);
+});
+
+// (where the two nodes came from: a piece 16.002 m long laid out at 2 m steps)
+test('a road a whole number of steps long does not end in two nodes millimetres apart', () => {
+  const m = 1 / 111320;
+  for (const len of [16.002, 16.0, 15.95, 16.2]) {
+    const out = resampleGeometryToSpacing([{ lat: 0, lng: 0 }, { lat: len * m, lng: 0 }], 2);
+    assert.ok(Math.abs(out[out.length - 1].lat - len * m) < 1e-12, 'the exact end kept');
+    for (let i = 1; i < out.length; i++) assert.ok((out[i].lat - out[i - 1].lat) / m > 0.29, `${len} m: a step of ${((out[i].lat - out[i - 1].lat) / m).toFixed(3)} m`);
+  }
+  // a longer last step stays its own node; a road shorter than the merge keeps both its ends
+  assert.equal(resampleGeometryToSpacing([{ lat: 0, lng: 0 }, { lat: 17 * m, lng: 0 }], 2).length, 10);
+  assert.equal(resampleGeometryToSpacing([{ lat: 0, lng: 0 }, { lat: 0.1 * m, lng: 0 }], 2).length, 2);
 });
