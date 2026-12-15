@@ -93,6 +93,25 @@ def dae_materials(text):
     return out
 
 
+def dae_unused_materials(text):
+    """The materials a model file lists that none of its geometry draws with (no triangles bound to them): the game's
+    own R_HS_A_ST_01_130X60.dae lists three roof slate materials defined nowhere in the game, used by nothing (0.41)."""
+    used = set(re.findall(r'<(?:triangles|polylist|polygons|lines|tristrips|trifans)[^>]*\smaterial="([^"]+)"', text))
+    if not used:
+        return set()
+    target = {}
+    for m in re.finditer(r'<instance_material\s+([^>]*?)/?>', text):
+        at = dict(re.findall(r'(\w+)="([^"]*)"', m.group(1)))
+        if at.get('symbol') in used and at.get('target'):
+            target[at['target'].lstrip('#')] = True
+    out = set()
+    for m in re.finditer(r'<material\s+([^>]*?)/?>', text):
+        at = dict(re.findall(r'(\w+)="([^"]*)"', m.group(1)))
+        if at.get('id') and at['id'] not in target:
+            out.add(re.sub(r'-material$', '', at.get('name') or at['id']))
+    return out
+
+
 def dae_has_billboard(text):
     return bool(re.search(r'name="bb_+autobillboard', text, re.I))
 
@@ -168,7 +187,8 @@ def main():
         # (the game also loads the materials files in a shape's own folder with it, the link's target: seen in game,
         # 2026-11-24, every model the level does not define materials for drew textured this way)
         own = folder_mats.get(o.rsplit('/', 1)[0], set())
-        miss = sorted(m for m in dae_materials(text) if m.lower() not in defined and m.lower() not in own)
+        unused = dae_unused_materials(text)
+        miss = sorted(m for m in dae_materials(text) if m.lower() not in defined and m.lower() not in own and m not in unused)
         if miss:
             # (an undefined material falls back to the textures the model file names, relative to its folder: seen
             # drawing correctly in game for all five such models, 2026-11-24. Warning only when those all exist)
