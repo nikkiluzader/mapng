@@ -1419,6 +1419,35 @@ function profileFor(width, walk = false) {
   };
 }
 
+// A slab triangle cut along the edge of the stone or brick laid there: [{ set, tri: [[p, uv] x 3] }], set as paveAt
+// gives it (null: plain slab). Corners are [position, uv]; new corners lie on the triangle's own edges, their uv
+// and height interpolated. A triangle with an edge over PAVE_SPLIT_M is sampled at its corners, edge middles and
+// middle, and quartered while those disagree; a small one whose corners disagree is cut where the paving changes
+// along its two edges (found by halving, to a centimetre). Paving narrower than PAVE_SPLIT_M that misses every
+// sample of a triangle is not found.
+const PAVE_SPLIT_M = 2;   // (at 1 m the cut edge cost 10 triangles a metre, at 2 m under 3)
+export function splitByPaving(A, B, C, paveAt, out = []) {
+  const at = (v) => paveAt(v[0][0], v[0][1]);
+  const mid = (P, Q, t = 0.5) => [P[0].map((v, i) => v + (Q[0][i] - v) * t), P[1].map((v, i) => v + (Q[1][i] - v) * t)];
+  const len = (P, Q) => fastHypot(Q[0][0] - P[0][0], Q[0][1] - P[0][1]);
+  const sa = at(A); const sb = at(B); const sc = at(C);
+  if (Math.max(len(A, B), len(B, C), len(C, A)) > PAVE_SPLIT_M) {
+    const ab = mid(A, B); const bc = mid(B, C); const ca = mid(C, A);
+    const centre = paveAt((A[0][0] + B[0][0] + C[0][0]) / 3, (A[0][1] + B[0][1] + C[0][1]) / 3);
+    if (sa === sb && sb === sc && at(ab) === sa && at(bc) === sa && at(ca) === sa && centre === sa) { out.push({ set: sa, tri: [A, B, C] }); return out; }
+    splitByPaving(A, ab, ca, paveAt, out); splitByPaving(ab, B, bc, paveAt, out); splitByPaving(ca, bc, C, paveAt, out); splitByPaving(ab, bc, ca, paveAt, out);
+    return out;
+  }
+  if (sa === sb && sb === sc) { out.push({ set: sa, tri: [A, B, C] }); return out; }
+  // the corner that differs from the other two (all three different: by the middle, as before)
+  const [O, P, Q, so, sp] = sb === sc ? [A, B, C, sa, sb] : sa === sc ? [B, C, A, sb, sc] : sa === sb ? [C, A, B, sc, sa] : [null];
+  if (!O) { out.push({ set: paveAt((A[0][0] + B[0][0] + C[0][0]) / 3, (A[0][1] + B[0][1] + C[0][1]) / 3), tri: [A, B, C] }); return out; }
+  const cross = (Z) => { let lo = 0; let hi = 1; for (let i = 0; i < 8; i++) { const t = (lo + hi) / 2; if (at(mid(O, Z, t)) === so) lo = t; else hi = t; } return mid(O, Z, (lo + hi) / 2); };
+  const X = cross(P); const Y = cross(Q);
+  out.push({ set: so, tri: [O, X, Y] }, { set: sp, tri: [X, P, Q] }, { set: sp, tri: [X, Q, Y] });
+  return out;
+}
+
 class PartBuilder {
   // paveAt(x, y): the stone or brick a walk's slab is laid in there, or null
   constructor(paveAt = null, look = DEFAULT_SIDEWALK_LOOK) {
@@ -1431,14 +1460,22 @@ class PartBuilder {
 
   // Triangle a-b-c turned so its normal points along `want`.
   tri(mat, a, b, c, ua, ub, uc, want) {
-    // a slab's top in a stone or brick walk: those, tiled in world metres
+    // a slab's top in a stone or brick walk: those, tiled in world metres. The triangle is cut along the walk's edge
+    // (splitByPaving): taken whole by where its middle lies, the paved model's 4 m triangles gave a stone walk beside
+    // plain slab an edge of teeth 4 m long wherever the street runs at an angle to the grid.
     if (mat === 'slab' && this.paveAt) {
-      const set = this.paveAt((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3);
-      if (set) {
-        const t = plazaTileM(set);
-        mat = set; ua = [a[0] / t, a[1] / t]; ub = [b[0] / t, b[1] / t]; uc = [c[0] / t, c[1] / t];
+      const pieces = splitByPaving([a, ua], [b, ub], [c, uc], this.paveAt);
+      if (pieces.length > 1) this.paveCuts = (this.paveCuts || 0) + 1;
+      for (const { set, tri: [[pa, qa], [pb, qb], [pc, qc]] } of pieces) {
+        if (set) { const t = plazaTileM(set); this.emit(set, pa, pb, pc, [pa[0] / t, pa[1] / t], [pb[0] / t, pb[1] / t], [pc[0] / t, pc[1] / t], want); }
+        else this.emit('slab', pa, pb, pc, qa, qb, qc, want);
       }
+      return;
     }
+    this.emit(mat, a, b, c, ua, ub, uc, want);
+  }
+
+  emit(mat, a, b, c, ua, ub, uc, want) {
     if (mat === 'slab') {
       ua = [ua[0] * this.slabU, ua[1] * this.slabV]; ub = [ub[0] * this.slabU, ub[1] * this.slabV]; uc = [uc[0] * this.slabU, uc[1] * this.slabV];
     }
@@ -3842,8 +3879,9 @@ function* sidewalkMeshes(carriageways, options = {}) {
   let inBatch = 0;
   let triangles = 0;
   const letters = (n) => { let s = ''; let k = n; do { s = String.fromCharCode(97 + (k % 26)) + s; k = Math.floor(k / 26) - 1; } while (k >= 0); return s; };
+  let paveCuts = 0;
   const flush = () => {
-    triangles += builder.triangles;
+    triangles += builder.triangles; paveCuts += builder.paveCuts || 0;
     const mesh = builder.toMesh(`sidewalks_${letters(meshes.length)}`);
     if (mesh) meshes.push(mesh);
     builder = new PartBuilder(paveAt, options.sidewalkLook);
@@ -3878,6 +3916,7 @@ function* sidewalkMeshes(carriageways, options = {}) {
       curbH: CURB_H, crossSlope: CROSS_SLOPE, curbOnlyM: CURB_ONLY_M, THREE, groundAt: options.groundAt || null,
     });
     paved.pockets = pavedPockets;
+    console.log(`Sidewalks: ${paveCuts + (builder.paveCuts || 0)} slab triangle(s) so far cut along the edge of a walk laid in stone or brick (each piece in its own paving; whole triangles gave the edge teeth)${paveAt ? '' : '; no walk here is mapped in stone or brick'}.`);
     console.log(`Sidewalks (paved model): ${paved.stats.tiles} tiles, ${Math.round(paved.stats.slab)} slab / ${Math.round(paved.stats.curb)} curb / ${Math.round(paved.stats.skirt)} edge triangles in ${paved.stats.ms} ms (banks found in ${Math.round(paved.stats.bankMs)} ms on ${paved.stats.bankCleared} tiles, mesh ${Math.round(paved.stats.meshMs)} ms, check samples ${Math.round(paved.stats.sampleMs)} ms); ${paved.stats.holeSquares || 0} mesh square(s) holding a hole (a lawn or bed enclosed by paving) triangulated from the outline less its holes${paved.stats.holeClipFailed ? `, ${paved.stats.holeClipFailed} where that failed and the plain clip was used` : ''}`);
     flush();
   }

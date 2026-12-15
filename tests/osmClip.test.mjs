@@ -82,3 +82,19 @@ test('a pedestrian area drawn as its own outline (area:highway=pedestrian, nothi
   assert.ok(f, 'kept');
   assert.equal(f.type, 'landuse');
 });
+
+// thecoachtoma's Kaunas, 2026-12-14: a roundabout way with no name (noname=yes) came out named
+// "Flixbus N1323: Vilnius, autobusų stotis => Berlin ZOB", the bus route relation over it.
+test('a route relation does not name the unnamed roads it runs over; a site still names its ways', () => {
+  const bounds = { north: 1, south: 0, east: 1, west: 0 };
+  const line = (y) => [[0.2, y], [0.8, y]].map(([lng, lat]) => ({ lat, lon: lng }));
+  const data = { elements: [
+    { type: 'way', id: 1, tags: { highway: 'primary', junction: 'roundabout' }, geometry: line(0.3) },
+    { type: 'way', id: 2, tags: { highway: 'footway' }, geometry: line(0.6) },
+    { type: 'relation', id: 10, tags: { type: 'route', route: 'bus', name: 'Bus 3: A => B' }, members: [{ type: 'way', ref: 1, role: '' }] },
+    { type: 'relation', id: 11, tags: { type: 'site', historic: 'castle', name: 'Old Castle' }, members: [{ type: 'way', ref: 2, role: '' }] },
+  ] };
+  const features = parseOverpassResponse(data, bounds);
+  assert.equal(features.find((f) => String(f.id).startsWith('1'))?.tags.name, undefined);
+  assert.equal(features.find((f) => String(f.id).startsWith('2'))?.tags.name, 'Old Castle');
+});

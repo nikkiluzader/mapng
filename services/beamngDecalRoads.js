@@ -1543,7 +1543,9 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
           const f = lineFrameOf(segmentFeature);
           if (!(f.lanes >= 1)) return {};
           const base = Array.from({ length: f.lanes + 1 }, (_, j) => f.lineBase - f.lineEdge + 2 * f.lineEdge * (f.lineShares && f.lineShares.length === f.lanes + 1 ? f.lineShares[j] : j / f.lanes));
-          return { laneBounds: centerNodes.map((nd) => base.map((o) => Math.round((lineMap ? lineMap(nd[0], nd[1], o) : o) * 100) / 100)), laneBoundsNF: f.nF, laneBoundsOneWay: !!f.oneWay };
+          // (and a split branch's lane shift, as its lines carry it: carriagewaySplits.js splitLaneShiftAt)
+          const shiftAt = (nd) => (splitPlan?.laneIn > 0 ? splitLaneShiftAt(splitPlan, nd[0], nd[1]) : 0);
+          return { laneBounds: centerNodes.map((nd) => base.map((o) => Math.round(((lineMap ? lineMap(nd[0], nd[1], o) : o) + shiftAt(nd)) * 100) / 100)), laneBoundsNF: f.nF, laneBoundsOneWay: !!f.oneWay };
         })() : {}),
         trimStart: i === 0 ? Math.max(startTrimProfile.center || 0, startTrimProfile.pos || 0, startTrimProfile.neg || 0) : 0,
         trimEnd: i === clippedSegments.length - 1 ? Math.max(endTrimProfile.center || 0, endTrimProfile.pos || 0, endTrimProfile.neg || 0) : 0,

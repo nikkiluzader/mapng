@@ -662,3 +662,51 @@ a cache-size change).
   counts what was left out and why (too small, too big, nothing left once cut round roads, buildings and water). Roads
   test level scene V; tests/courtyardPlazas.test.mjs.
 
+## A stone walk's edge on the sidewalk is teeth 4 m long ("sawtooth footpaths")
+
+- **Seen:** the user 2026-12-14, thecoachtoma's Kaunas, Taikos pr. (level -450,-410): beside the street the sidewalk
+  changes paving along a line of big teeth, as if two footpaths overlapped.
+- **Cause:** a walk mapped with a stone or brick surface a few metres from the kerb (footway=sidewalk,
+  surface=paving_stones, width=3). The paved model fills the band from the kerb to the walk's far side; each of its 4 m
+  triangles took one paving whole, by its middle (beamngSidewalks.js PartBuilder.tri with paveAt), so the edge between
+  the stone strip and the plain slab ran along the grid's squares. A street at an angle to the grid makes it a saw.
+- **Fix:** `splitByPaving`: a slab triangle the edge runs through is cut along it (down to 2 m pieces, the last cut at
+  the crossing), each piece in its own paving. Log line "Sidewalks: N slab triangle(s) so far cut along the edge of a
+  walk ...". Before/after scratch/reports/toma1213/saw_cmp.jpg; test area `toma_saw`; roads test level scene W;
+  tests/splitByPaving.test.mjs.
+
+## Turn arrows stand on the other road's edge line where two roads run into one
+
+- **Seen:** 23 of 906 arrows in thecoachtoma's Kaunas (2026-12-14): entries to roundabouts, slip roads, the two halves
+  of a divided road joining (Kovo 11-osios g. at VI forto žiedas, Šiaurės pr., Pramonės pr.).
+- **Cause:** the surfaces of the two roads overlap for some metres before their shared node; each road's arrows stood a
+  fixed distance back from the end, inside the overlap, where the other road's edge line runs.
+- **Fix:** beamngTurnArrows.js lays the whole row out, and while any arrow of it is on another road's surface
+  (roadMarkingCuts.js carriagewaysAt, beside the road, not round its end) moves the row back a metre at a time, to 30 m;
+  with no clear place the approach gets none. Only roads meeting it at that end count (the other half of a divided
+  road drawn close beside moved rows through the junction behind, first try), and a row stays on its own way.
+  Kaunas whole map: 24 arrows within 0.9 m of a line before, 8 after, 65 rows moved, none lost. The lane boundaries the arrows use also carry a split branch's lane shift
+  now. Log: "N row(s) of arrows moved back ...". Before/after scratch/reports/toma1213/arrows_merge_before.png,
+  arrows_merge_after.png; test area `toma_rbt`; roads test level scene X.
+
+## Unnamed roads carry a bus route's name
+
+- **Seen:** thecoachtoma's Kaunas, 2026-12-14: roundabouts and slip roads named "Trolleybus 11: Islandijos pl. =>
+  Kaniūkai", "Flixbus N1323: Vilnius, autobusų stotis => Berlin ZOB" (33 road pieces). Their file has those ways with
+  no name (noname=yes); the name is the route relation's.
+- **Cause:** our reader (osm.js parseOverpassResponse) gave every way of a route or site relation the relation's
+  highway, name, surface, layer, bridge and tunnel where the way had none. The name is part of what joins ways into one
+  road and of what the width tapers count as the same road, so such a piece counted as another street.
+- **Fix:** a route's name (type=route, superroute, a network, route=*) is no longer handed down; a site's still is.
+  tests/osmClip.test.mjs.
+
+## Arrows across the lane lines where turn:lanes and the lane count disagree
+
+- **Seen:** Kaunas, Taikos pr. (OSM way 1224790972): lanes:forward=3 with
+  turn:lanes:forward=reverse|through|through|through;right (four). The next way has lanes:forward=4: the 3 is the
+  mapper's slip.
+- **Cause:** four arrows set out in equal lanes over three painted lanes: each across a lane line.
+- **Fix:** an approach whose turn lanes are not as many as the lanes mapped for that direction (lanes:forward /
+  lanes:backward; lanes on a one-way) gets no arrows; the log names the ways ("N approach(es) left without arrows,
+  their turn lanes not as many ..."), so the tags can be put right. Roads test level scene Y;
+  tests/junctionMarkings.test.mjs.

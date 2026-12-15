@@ -508,6 +508,34 @@ function roads(regionKey) {
     for (let i = 0; i < 6; i++) area(-90 + i * 24, -248.5, 3, 2, { highway: 'pedestrian', area: 'yes', surface: 'paving_stones' });
     area(0, -262.5, 12, 4, { highway: 'pedestrian', area: 'yes', surface: 'paving_stones' });
     label('paved areas of 6 m² drawn beside a street (highway=pedestrian, area=yes): each laid, as the 48 m² one opposite', -30, -255, [40, 0]);
+    // W, X, Y: found on thecoachtoma's Kaunas map, 2026-12-14; a row along the north edge (y 935 to 975).
+    // W: a street at an angle to the grid, a walk mapped in paving stones 8 m from its middle (footway=sidewalk), the
+    // paved band between walk and kerb plain slab (Taikos pr.): each 4 m triangle took one paving whole and the edge
+    // between the two was teeth 4 m long. The edge is one straight line along the walk.
+    {
+      const d = [Math.cos(0.24), Math.sin(0.24)]; const at = (t, off) => [-880 + d[0] * t + d[1] * off, 932 + d[1] * t - d[0] * off];
+      way(run(...at(0, 0), ...at(180, 0), 20), { highway: 'secondary', lanes: '2', 'sidewalk:right': 'separate', 'sidewalk:left': 'no', name: 'Paving edge W' });
+      way(run(...at(0, 8), ...at(180, 8), 20), { highway: 'footway', footway: 'sidewalk', surface: 'paving_stones', width: '3' });
+      label('a walk in paving stones beside plain slab, the street at an angle to the grid: a straight edge between them, no teeth', ...at(90, 0), [40, 0]);
+    }
+    // X: two one-way roads running into one, each with turn lanes (a roundabout's entry; Kovo 11-osios g., Siaures
+    // pr.): their surfaces overlap before the node and each road's arrows stood in the overlap, on the other's edge
+    // line. Each row stands back where its own road is clear of the other.
+    way(run(-640, 960, -520, 960, 20), { highway: 'primary', oneway: 'yes', lanes: '2', 'turn:lanes': 'through|through;right', name: 'Merge X' });
+    way(run(-590, 905, -520, 960, 15), { highway: 'secondary', oneway: 'yes', lanes: '2', 'turn:lanes': 'left|through', name: 'Entry X' });
+    way(run(-520, 960, -440, 960, 20), { highway: 'primary', oneway: 'yes', lanes: '3', name: 'Merge X' });
+    label('two one-way roads with turn lanes running into one: each row of arrows on its own road, clear of the other', -560, 955, [40, 0]);
+    drive('driver: merge X, along the main road', -630, 960, 0);
+    // Y: four turn lanes tagged where three lanes are mapped for that direction (OSM way 1224790972, Taikos pr.): the
+    // tags disagree, the approach gets no arrows and the log names the way. The same road with the count right beside it.
+    {
+      const Y = { highway: 'primary', lanes: '7', 'turn:lanes:forward': 'reverse|through|through|through;right' };
+      way(run(-400, 960, -300, 960, 20), { ...Y, 'lanes:forward': '3', 'lanes:backward': '4', name: 'Lane count Y1' });
+      way(run(-300, 935, -300, 985, 10, [[-300, 960]]), { highway: 'residential', name: 'Lane count Y cross' });
+      way(run(-300, 960, -200, 960, 20), { ...Y, 'lanes:forward': '4', 'lanes:backward': '3', name: 'Lane count Y2' });
+      way(run(-200, 935, -200, 985, 10, [[-200, 960]]), { highway: 'residential', name: 'Lane count Y cross' });
+      label('turn:lanes with four lanes on lanes:forward=3: no arrows (tags disagree); with lanes:forward=4: four arrows', -300, 960, [40, 0]);
+    }
   }
   return { b, size: SIZE, heightAt };
 }

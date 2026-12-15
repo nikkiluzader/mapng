@@ -310,13 +310,16 @@ is where each item's full text, numbers and file names now live.
     956, 1306, 78 looking straight down), arrows in their lanes on Savanorių pr. (game_arrows_after.jpg; camera
     -1862, -722, 70 looking straight down). Measured on it: 0 bent lines, 0 seam slivers, 1 arrow within 0.9 m of a
     centre line (0.71 m, Žeimenos g.) against 5 before.
-  - *Found on the way, not fixed:* (1) 23 arrows within 0.9 m of an edge line, where two one-way roads merge and the
-    other road's edge line runs under the arrows (Šiaurės pr., Draugystės žiedas; list from
-    scratch/reports/toma1213/arrowlines.py). (2) Ways with no name carry a route's name ("Trolleybus 11: ...",
-    "Flixbus N1323: ...") in Toma's data: where that comes from (their file or our reader) is not traced. (3) Four
-    turn lanes tagged on three mapped lanes (Taikos pr., `reverse|through|through|through;right` with lanes:forward=3):
-    set out in equal lanes, one arrow near a line; the tags disagree.
-  - Scenes Q to V are in the roads test level (top views scratch/reports/toma1213/scenes_qrs.jpg, scenes_tuv.jpg); the
+  - *Found on the way, fixed 2026-12-14 (docs/known-issues.md, four entries):* the sawtooth edge on sidewalks with a
+    stone walk (the user's find, Taikos pr.; scene W); arrows on the other road's edge line where two roads run into
+    one (rows move back; scene X); route names on unnamed roads (our reader, not Toma's file); four turn lanes on
+    three mapped lanes (no arrows, logged; scene Y; the OSM tag on way 1224790972 is the real fix: an OSM edit to
+    propose). Whole map rebuilt (mapng_toma_full4, not seen in the game): 8 of 895 arrows within 0.9 m of a line
+    (24 of 906 before), 26225 slab triangles cut along walk edges. Open: the 8 left (Draugystės žiedas, VI forto
+    žiedas, Pramonės pr. where its halves join); the walk and the slab beside it are still two pavings in one band; laying the whole band in the
+    walk's surface was not built (the user to say).
+  - Scenes Q to Y are in the roads test level (top views scratch/reports/toma1213/scenes_qrs.jpg, scenes_tuv.jpg,
+    scene_w.png, scene_xy.png); the
     official set is not re-uploaded (ask first).
 - **Road mode: "No way along the roads to there"** (glitter_shitter 2026-12-13, desktop 0.3.11-dev.4, Araku Valley
   road, India): not reproduced (scratch/verify-pw/e2e_road_araku.mjs routes along that road before and after).

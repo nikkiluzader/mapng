@@ -515,7 +515,14 @@ export const parseOverpassResponse = (data, bounds) => {
       r.members.forEach((m) => {
         if (m.type === "way" && ways[m.ref]) {
           const w = ways[m.ref];
+          // (a route's name is the route's, not the street's: "Trolleybus 11: Islandijos pl. => Kaniūkai",
+          // "Flixbus N1323: Vilnius => Berlin ZOB" were given to every unnamed road they run over, roundabouts and
+          // slip roads mostly, which then counted as another street than the one they belong to (the name is part
+          // of what joins ways into one road and of the width tapers' "same road"). thecoachtoma's Kaunas,
+          // 2026-12-14. A site's or a street relation's name still names its ways.)
+          const routeName = tags.type === "route" || tags.type === "superroute" || (!!tags.network && !tags.highway) || !!tags.route;
           ["highway", "name", "surface", "layer", "bridge", "tunnel"].forEach((prop) => {
+            if (prop === "name" && routeName) return;
             if (!w.tags[prop] && tags[prop]) w.tags[prop] = tags[prop];
           });
         }

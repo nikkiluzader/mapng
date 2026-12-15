@@ -234,6 +234,44 @@ test('a way joined into a longer drawn road: its arrows stand on that road\'s la
   for (const a of arrows) assert.ok(a[3] < -100 && a[3] > -110, `x ${a[3]}`);
 });
 
+// thecoachtoma's Kaunas, 2026-12-14: where an entry runs into another road at a shallow angle the two surfaces overlap
+// before the node and the entry's arrows stood on the other road. A road beside it that does not meet it at that end
+// (the other half of a divided road) moves nothing.
+test('arrows stand back clear of a road running into theirs; a road that only lies beside moves nothing', () => {
+  const lat = CENTER_LAT; const dLng = 0.001; const m = 1 / 111320;
+  const tags = { highway: 'secondary', oneway: 'yes', lanes: '2', 'turn:lanes': 'left|through' };
+  const entry = { id: 'e', type: 'road', tags, geometry: [-2, -1, 0].map((k) => ({ lat, lng: CENTER_LNG + k * dLng })) };
+  // the other road: through the entry's end at about 17 degrees
+  const other = { id: 'o', type: 'road', tags: { highway: 'primary', oneway: 'yes' }, geometry: [{ lat: lat - 60 * 0.3 * m, lng: CENTER_LNG - dLng }, { lat, lng: CENTER_LNG }, { lat: lat + 60 * 0.3 * m, lng: CENTER_LNG + dLng }] };
+  const nodes = []; for (let x = -150; x <= 0.01; x += 2) nodes.push([x, 0, 0, 7]);
+  const oNodes = []; for (let t = -40; t <= 40.01; t += 2) oNodes.push([t, t * 0.3, 0, 8]);
+  const mk = (oId) => [
+    { owner: 0, wayId: 'e', nodes, half: 3.5, drivingHalf: 3.5, laneShift: 0, highway: 'secondary', tags, trimEnd: 0, trimStart: 0, oneWay: true },
+    { owner: 1, wayId: oId, nodes: oNodes, half: 4, drivingHalf: 4, laneShift: 0, highway: 'primary', tags: other.tags, oneWay: true },
+  ];
+  const run = (oId) => generateTurnArrowDecals(makeTerrainData([entry, other]), SQUARE_SIZE, { carriageways: mk(oId), stops: [] });
+  const meets = run('o'); const beside = run('elsewhere');
+  assert.equal(meets.length, 2); assert.equal(beside.length, 2);
+  const xOf = (list) => Math.max(...list.map((a) => a[3]));
+  assert.ok(xOf(meets) < xOf(beside) - 3, `moved back: ${xOf(meets).toFixed(1)} against ${xOf(beside).toFixed(1)}`);
+  // clear of the other road's surface: over 4 m from its middle line (y = 0.3 x)
+  for (const a of meets) assert.ok(Math.abs(a[4] - 0.3 * a[3]) / Math.hypot(1, 0.3) > 4, `arrow at ${a[3]}, ${a[4]} on the other road`);
+});
+
+// OSM way 1224790972 (Kaunas, Taikos pr.): lanes:forward=3 with turn:lanes:forward=reverse|through|through|through;right.
+test('turn lanes not as many as the lanes mapped for that direction: no arrows on that approach', () => {
+  const lat = CENTER_LAT; const dLng = 0.001;
+  const tags = { highway: 'primary', lanes: '7', 'lanes:forward': '3', 'lanes:backward': '4', 'turn:lanes:forward': 'reverse|through|through|through;right' };
+  const street = { id: 'w1', type: 'road', tags, geometry: [-2, -1, 0].map((k) => ({ lat, lng: CENTER_LNG + k * dLng })) };
+  const cross = { id: 'w2', type: 'road', tags: { highway: 'residential' }, geometry: [{ lat: lat - 0.001, lng: CENTER_LNG }, { lat, lng: CENTER_LNG }, { lat: lat + 0.001, lng: CENTER_LNG }] };
+  const nodes = []; for (let x = -190; x <= 0.01; x += 2) nodes.push([x, 0, 0, 12]);
+  const carriageways = [{ wayId: 'w1', nodes, half: 12, drivingHalf: 12, laneShift: 0, highway: 'primary', tags, trimEnd: 4, trimStart: 0 }];
+  assert.equal(generateTurnArrowDecals(makeTerrainData([street, cross]), SQUARE_SIZE, { carriageways, stops: [] }).length, 0);
+  // the same with the count put right: four arrows
+  const right = { ...tags, 'lanes:forward': '4', 'lanes:backward': '3' };
+  assert.equal(generateTurnArrowDecals(makeTerrainData([{ ...street, tags: right }, cross]), SQUARE_SIZE, { carriageways: [{ ...carriageways[0], tags: right }], stops: [] }).length, 4);
+});
+
 test('a crossing node tagged as a zebra paints the zebra bars, in the Americas too (coverage level, 2026-11-24)', () => {
   const lat = CENTER_LAT; const dLng = 0.001;
   const road = { id: 'w1', type: 'road', tags: { highway: 'residential' }, geometry: [-2, -1, 0, 1, 2].map((k) => ({ lat, lng: CENTER_LNG + k * dLng })) };
