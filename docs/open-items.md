@@ -317,8 +317,10 @@ is where each item's full text, numbers and file names now live.
     propose). Whole map rebuilt (mapng_toma_full4) and seen in the game 2026-12-14: the walk's edge straight on Taikos
     pr. (game_saw_after.jpg), arrows back on their own lanes at VI forto žiedas (game_arrows_merge_after.jpg): 8 of 895 arrows within 0.9 m of a line
     (24 of 906 before), 26225 slab triangles cut along walk edges. Open: the 8 left (Draugystės žiedas, VI forto
-    žiedas, Pramonės pr. where its halves join); the walk and the slab beside it are still two pavings in one band; laying the whole band in the
-    walk's surface was not built (the user to say).
+    žiedas, Pramonės pr. where its halves join). The walk and the slab beside it stay two pavings (the user, 2026-12-14:
+    refs/output/decisions.md).
+  - Sweep matrix (smoke set, 147 cells) 2026-12-14 on 53852985: no regression, no failed export
+    (scratch/sweep/matrix_1214.log). v0.3.11-dev.5 cut after it, the user's go-ahead.
   - Scenes Q to Y are in the roads test level (top views scratch/reports/toma1213/scenes_qrs.jpg, scenes_tuv.jpg,
     scene_w.png, scene_xy.png); the
     official set is not re-uploaded (ask first).
