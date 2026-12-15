@@ -606,3 +606,59 @@ a cache-size change).
 - **Test areas:** toma_full (the whole map, flat ground), toma_chunk11; scratch/reports/toma1213/crop.py cuts a
   smaller area from a bigger one. The 512 px zip of 2026-12-13 (pramon_s_pr) does not have the knots.
 
+## A road's surface drawn as rows of grey triangles ("slivers") on a big level
+
+- **Seen:** thecoachtoma, Discord 2026-12-14, Kaunas Savanorių pr. by a bus stop (their 8192 level in 16 chunks), also
+  their "a bunch of road decals don't appear" on bigger exports: some 50 m of carriageway drawn as a sawtooth of grey
+  triangles, the ground showing between.
+- **Recognise it:** only on levels built in chunks, where a road crosses a chunk seam (level x or y a multiple of the
+  chunk's size). The surface DecalRoad has two nodes well under a metre apart in the middle of its run
+  (scratch/reports/toma1213/closenodes.py lists them: 227 of 9602 wide roads in that level, 0 in a level of one piece).
+- **Cause:** the road is cut at the chunk core's edge and a node put there (beamngLevelFiles.js cutNodesTo); the road's
+  own next node could lie centimetres from it. Joined back across the seam (chunkMerge.js) the road had an inner step
+  of 0.2 to 0.4 m between 2 m steps, and the game draws a wide DecalRoad with such a step as slivers along its whole
+  length. Proven in the game: deleting the one node and regenerate() draws the road whole; distanceFade and
+  renderPriority make no difference.
+- **Fix:** the cut leaves out the line's own node within 1 m of the node put on the edge (CUT_MIN_STEP_M), when the
+  piece keeps three nodes. In a rebuild 6 of 9589 wide roads keep a step under 0.5 m (junction and taper nodes, none at
+  a seam, all drawn whole in the game). Pictures scratch/reports/toma1213/game_slivers_before.jpg, game_slivers_after.jpg
+  (camera -912, 14, 70 looking straight down). tests/chunkCut.test.mjs.
+- **In-game trap met on the way:** a screenshot taken right after a change (regenerate, a camera move) can still show
+  the frame before it; wait about 5 s.
+
+## A turn arrow standing on the centre line
+
+- **Seen:** thecoachtoma 2026-12-14, Savanorių pr.: a double centre line running through a turn arrow.
+- **Cause:** the lines are painted at the mapped lane widths (width:lanes, :start, :end, a lane opening from nothing),
+  the arrows stood in equal lanes (beamngTurnArrows.js), so with unequal lanes an arrow could land on a line.
+- **Fix:** the carriageway record carries the painted lanes' boundaries at each node (laneBounds, the same frame the
+  lines use, tapers included); each arrow stands in the middle of its own lane there, sized to it, and a lane under
+  1.5 m wide at that place gets none. A second cause, same sight: ways of the same tags are drawn as one road, and a
+  way ending along that road found no carriageway (matched by the first way's id and the road's ends only), so its
+  arrows were set out from the way's own line and a guessed width, on the centre line where the way is mapped along it
+  (placement). The carriageway now lists every way in it (wayIds) and the arrows stand on its lanes where the way
+  ends. Equal lanes remain the fallback (no carriageway found, the count of tagged turn
+  lanes not that of the painted lanes). The log says how many approaches used the painted lanes. Roads test level
+  scene T; tests/junctionMarkings.test.mjs; scratch/reports/toma1213/arrowlines.py lists arrows near a line.
+
+## The centre line and lane lines gone for a few metres at each joint of a road mapped in short pieces
+
+- **Seen:** thecoachtoma 2026-12-14, Pramonės pr.: "the centre line is missing" where the lanes change, lane lines
+  meeting in a point there.
+- **Cause:** painted lines are cut where they run onto another road (beamngRoadLayers.js cutPaintAtOtherRoads); a road
+  left alone itself and the piece it continues into, but not the piece after that. A piece's end reaches its half width
+  and the lines' 2 m margin back along the road (round ends in roadMarkingCuts.js), so over a piece of 8 or 10 m the
+  piece two joints on cut every line for about 5 m at each joint. The junction trim was not involved.
+- **Fix:** the walk goes on through joints of exactly two roads until 30 m of road lie between (PAINT_CUT_CHAIN_M). A
+  side road's junction still stops it. Before/after scratch/reports/toma1213/v_pram16_cmp.jpg; test area `toma_pram16`;
+  roads test level scene U; tests/paintCutChain.test.mjs.
+
+## Small paved areas drawn by hand are bare ground
+
+- **Seen:** thecoachtoma 2026-12-14, Savanorių pr.: paved pieces drawn by hand (highway=pedestrian, area=yes) not built.
+- **Cause:** plazas.js left out every square under 12 m² (a floor meant for courtyards found between buildings); the
+  pads between street trees and at the kerb are 3 to 10 m².
+- **Fix:** a mapped area is laid from 0.5 m² up; the 12 m² floor stays for courtyards. The log line "Plazas left out"
+  counts what was left out and why (too small, too big, nothing left once cut round roads, buildings and water). Roads
+  test level scene V; tests/courtyardPlazas.test.mjs.
+

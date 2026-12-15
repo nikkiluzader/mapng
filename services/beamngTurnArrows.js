@@ -71,8 +71,10 @@ const TURN_ARROW_SIZE = { left: 4.5, right: 3.7, through: 3.4 }; // WCU medians
 
 const TURN_ARROW_SETBACK_M = 8;
 
+const TURN_ARROW_MIN_LANE_M = 1.5;     // a painted lane narrower than this where the arrow would stand gets none
 const TURN_ARROW_GAP_M = 1.5;          // the arrow's tip this far behind the stop bar, or where the lane lines stop
 
+const TURN_ARROW_END_MATCH_M = 1;      // a way's end this near its drawn road's end is that end
 const TURN_ARROW_STOP_REACH_M = 40;    // a stop bar this near the way's end is its approach's
 
 /**
@@ -81,15 +83,37 @@ const TURN_ARROW_STOP_REACH_M = 40;    // a stop bar this near the way's end is 
  * offsets, buildLineMarkingLayers), and how far back from that end the arrows' tips go (behind the stop bar there, or
  * where the lane lines stop short of the junction). Returns null when the way has no carriageway near that end.
  */
-function arrowFrameOnCarriageway(carriageways, road, endXY, stops, leftHand = false) {
-  let best = null;
+function arrowFrameOnCarriageway(carriageways, road, endXY, stops, leftHand = false, prevXY = null) {
+  let best = null; let mid = null;
   for (const c of carriageways) {
-    if (c.wayId !== road.id || !(c.nodes?.length >= 2)) continue;
+    if (!(c.nodes?.length >= 2)) continue;
+    const own = c.wayId === road.id;
+    if (!own && !c.wayIds?.includes(road.id)) continue;
     for (const atEnd of [true, false]) {
       const nd = atEnd ? c.nodes[c.nodes.length - 1] : c.nodes[0];
       const d = fastHypot(nd[0] - endXY[0], nd[1] - endXY[1]);
-      if (!best || d < best.d) best = { c, atEnd, d };
+      if (own && (!best || d < best.d)) best = { c, atEnd, d };
     }
+    // (a way drawn as part of a longer road, ways of the same tags joined into one: its end lies along that road.
+    // The carriageway's nodes are the surface's middle, a placed way's line up to the road's half width beside it)
+    if (c.wayIds?.length > 1 && prevXY) {
+      for (let k = 1; k + 1 < c.nodes.length; k++) {
+        const d = fastHypot(c.nodes[k][0] - endXY[0], c.nodes[k][1] - endXY[1]);
+        if (d <= (c.half || 0) + 2 && (!mid || d < mid.d)) mid = { c, k, d };
+      }
+    }
+  }
+  // (its own end within a metre: the road ends there. Else the place along a joined road; else its nearest end, as before)
+  if (mid && !(best && best.d <= TURN_ARROW_END_MATCH_M)) {
+    const full = mid.c; const k = mid.k;
+    const dx = full.nodes[k][0] - full.nodes[k - 1][0]; const dy = full.nodes[k][1] - full.nodes[k - 1][1];
+    const along = dx * (endXY[0] - prevXY[0]) + dy * (endXY[1] - prevXY[1]) > 0;
+    // (the road as far as that place, driven toward it; no junction there, so no trim)
+    const cut = (list) => (along ? list.slice(0, k + 1) : list.slice(k));
+    best = {
+      c: { ...full, nodes: cut(full.nodes), ...(Array.isArray(full.laneBounds) && full.laneBounds.length === full.nodes.length ? { laneBounds: cut(full.laneBounds) } : { laneBounds: null }), trimStart: 0, trimEnd: 0 },
+      atEnd: along, d: 0, joined: true,
+    };
   }
   if (!best || best.d > 15) return null;
   const { c, atEnd } = best;
@@ -116,7 +140,10 @@ function arrowFrameOnCarriageway(carriageways, road, endXY, stops, leftHand = fa
     if (stopBack === null || along < stopBack) stopBack = along;
   }
   if (stopBack !== null) back = Math.max(back, stopBack);
-  return { pts, alongNodeOrder: atEnd, lo: lo + (c.laneShift || 0), hi: hi + (c.laneShift || 0), back, stop: stopBack !== null };
+  // (the lanes as painted, where the carriageway carries them: laneBounds, each node's boundaries from the right edge)
+  const bounds = !leftHand && Array.isArray(c.laneBounds) && c.laneBounds.length === c.nodes.length
+    ? { rows: atEnd ? c.laneBounds : [...c.laneBounds].reverse(), nF: c.laneBoundsNF, oneWay: c.laneBoundsOneWay } : null;
+  return { pts, alongNodeOrder: atEnd, lo: lo + (c.laneShift || 0), hi: hi + (c.laneShift || 0), back, stop: stopBack !== null, bounds, joined: !!best.joined };
 }
 
 // the point `dist` back from the last of pts, and the travel direction there (toward the last point)
@@ -227,7 +254,7 @@ export function generateTurnArrowDecals(terrainData, squareSize, { carriageways 
   };
 
   const instances = [];
-  const stat = { ways: 0, onCarriageway: 0, behindStop: 0, behindLines: 0, guessed: 0, noRoom: 0, noJunction: 0 };
+  const stat = { ways: 0, onCarriageway: 0, behindStop: 0, behindLines: 0, guessed: 0, noRoom: 0, noJunction: 0, paintedLanes: 0, narrowLane: 0, joined: 0 };
 
   for (const road of roads) {
     const tags = road.tags || {};
@@ -270,20 +297,52 @@ export function generateTurnArrowDecals(terrainData, squareSize, { carriageways 
       // On the drawn carriageway: in the lanes its lines divide, behind its stop bar or where its lines stop. (From
       // the way's own line and a guessed width, the arrows stood off the painted lanes, a left arrow on the centre
       // line, and 8 m from the junction's middle: past the stop bar, in the crosswalk's way)
-      const frame = carriageways ? arrowFrameOnCarriageway(carriageways, road, geoToWorldPoint(endPt.lat, endPt.lng, terrainData, squareSize, 0), stops, !!terrainData.roadRules?.leftHandTraffic) : null;
+      const prevPt = towardEnd ? road.geometry[road.geometry.length - 2] : road.geometry[1];
+      const frame = carriageways ? arrowFrameOnCarriageway(carriageways, road, geoToWorldPoint(endPt.lat, endPt.lng, terrainData, squareSize, 0), stops, !!terrainData.roadRules?.leftHandTraffic,
+        prevPt ? geoToWorldPoint(prevPt.lat, prevPt.lng, terrainData, squareSize, 0) : null) : null;
       if (frame) {
         stat.onCarriageway++;
+        if (frame.joined) stat.joined++;
         if (frame.stop) stat.behindStop++; else stat.behindLines++;
-        const w = (frame.hi - frame.lo) / nDir;
+        const wEqual = (frame.hi - frame.lo) / nDir;
+        // (the painted lanes of this direction at the arrows' place, left to right as driven: [left, right] offsets on
+        // the carriageway. Driven in node order they are the first nF from the right edge, against it the rest; a
+        // one-way road's are all of them. Used when the tag lists one value per painted lane.)
+        let painted = null;
+        if (frame.bounds) {
+          const rowAt = (dist) => {
+            // the node nearest `dist` back from the end (rows run toward the junction, as frame.pts)
+            let acc = 0; let i = frame.pts.length - 1;
+            while (i > 0 && acc < dist) { acc += fastHypot(frame.pts[i][0] - frame.pts[i - 1][0], frame.pts[i][1] - frame.pts[i - 1][1]); i--; }
+            return frame.bounds.rows[i];
+          };
+          const row = rowAt(frame.back + TURN_ARROW_GAP_M + 2);
+          const lanes = row.length - 1; const nF = frame.bounds.oneWay ? lanes : frame.bounds.nF;
+          const mine = frame.bounds.oneWay ? lanes : (frame.alongNodeOrder ? nF : lanes - nF);
+          if (mine === nDir) {
+            painted = [];
+            for (let k = 0; k < nDir; k++) {
+              // (with the node order: lane k from the left is under boundary nF - k; against it: over boundary nF + k)
+              painted.push(frame.alongNodeOrder || frame.bounds.oneWay
+                ? (frame.alongNodeOrder ? [row[nF - k], row[nF - k - 1]] : [row[k], row[k + 1]])
+                : [row[nF + k], row[nF + k + 1]]);
+            }
+            stat.paintedLanes++;
+          }
+        }
         for (let k = 0; k < nDir; k++) {
           const directive = parseTurnDirective(laneValues[k]);
           if (!directive) continue;
+          const w = painted ? Math.abs(painted[k][0] - painted[k][1]) : wEqual;
+          // (a lane narrowed to nearly nothing there holds no arrow)
+          if (painted && w < TURN_ARROW_MIN_LANE_M) { stat.narrowLane++; continue; }
           const size = Math.min(TURN_ARROW_SIZE[directive], w * 1.35);
           const at = pointBackFromEnd(frame.pts, frame.back + TURN_ARROW_GAP_M + size / 2);
           if (!at) { stat.noRoom++; continue; }
           // (lanes listed left to right as driven: the left of the travel is the carriageway's left when it is driven
           // in its node order)
-          const offset = frame.alongNodeOrder ? frame.hi - (k + 0.5) * w : frame.lo + (k + 0.5) * w;
+          const offset = painted ? (painted[k][0] + painted[k][1]) / 2
+            : (frame.alongNodeOrder ? frame.hi - (k + 0.5) * w : frame.lo + (k + 0.5) * w);
           const left = [-at.dir[1], at.dir[0]];
           const side = frame.alongNodeOrder ? 1 : -1;   // (the carriageway's left, in the travel's frame)
           const x = at.x + left[0] * side * offset; const y = at.y + left[1] * side * offset;
@@ -338,7 +397,10 @@ export function generateTurnArrowDecals(terrainData, squareSize, { carriageways 
   if (carriageways) {
     console.log(`[BeamNG Export] Turn arrows: ${instances.length} on ${stat.ways} approach(es) with turn:lanes; ${stat.onCarriageway} on their drawn lanes `
       + `(${stat.behindStop} behind a stop bar, ${stat.behindLines} behind the lane lines' end), ${stat.guessed} from the way's own line (no carriageway found), `
-      + `${stat.noRoom} arrow(s) with no room before the junction, ${stat.noJunction} tagged end(s) not at a junction.`);
+      + `${stat.noRoom} arrow(s) with no room before the junction, ${stat.noJunction} tagged end(s) not at a junction; `
+      + `${stat.paintedLanes} approach(es) with each arrow between its lane's painted lines (the mapped lane widths), the rest in equal lanes; `
+      + `${stat.narrowLane} arrow(s) left out, the lane under ${TURN_ARROW_MIN_LANE_M} m wide there; `
+      + `${stat.joined} approach(es) whose way is drawn as part of a longer road (ways of the same tags joined), the arrows on that road's lanes where the way ends.`);
   }
   return instances;
 }

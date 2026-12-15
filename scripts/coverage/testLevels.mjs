@@ -480,6 +480,34 @@ function roads(regionKey) {
       way(run(123.8, -895, 200, -895, 20), S);
       label('measured lanes (8.5 m) into a road with no width: the unmeasured road widens to them', 122, -895, [45, 0]);
     }
+    // T, U, V: the rest of thecoachtoma's report of 2026-12-14, a row at y -255 (the free band south of the junctions).
+    // T: turn arrows where the lanes' widths are mapped (Savanoriu pr.): three forward lanes of 3 m, the first opening
+    // from nothing, against two of 5 m the other way. The centre line is painted at those widths, 2.4 m off the middle
+    // of five equal lanes, and the left arrow stood on it. Each arrow stands between its own lane's lines.
+    way(run(-560, -255, -380, -255, 20), { highway: 'primary', lanes: '5', 'lanes:forward': '3', 'lanes:backward': '2', 'turn:lanes:forward': 'left|through|through;right',
+      'width:lanes:forward:start': '0|3|3', 'width:lanes:forward:end': '3|3|3', 'width:lanes:backward': '5|5', name: 'Arrows T' });
+    way(run(-380, -282, -380, -232, 10, [[-380, -255]]), { highway: 'secondary', lanes: '2', name: 'Arrows T cross' });
+    label('turn:lanes with width:lanes (3 m lanes against 5 m ones): each arrow in its own painted lane, none on the centre line', -470, -255, [40, 0]);
+    drive('driver: arrows T, up to the junction', -460, -258, 0);
+    // U: a road mapped in pieces of 8 and 10 m where its lanes change (Pramones pr.): the centre line and the lane
+    // lines were gone for 5 m at each joint, cut by the piece two joints on (its end reaches its half width back along
+    // the road). The lines run through all four pieces.
+    {
+      const U = { highway: 'primary', lanes: '4', 'lanes:forward': '2', name: 'Pieces U' };
+      const w = (a, b2) => ({ 'width:lanes:forward:start': `${a}|${a}`, 'width:lanes:forward:end': `${b2}|${b2}`, 'width:lanes:backward:start': `${a}|${a}`, 'width:lanes:backward:end': `${b2}|${b2}` });
+      way(run(-340, -255, -260, -255, 20), { ...U, ...w(3.5, 3.5) });
+      way([[-260, -255], [-252, -255]], { ...U, ...w(3.5, 3.6) });
+      way([[-252, -255], [-242, -255]], { ...U, ...w(3.6, 3.7) });
+      way(run(-242, -255, -160, -255, 20), { ...U, ...w(3.7, 3.7) });
+      label('one road in pieces of 8 m and 10 m: its centre line and lane lines run through the joints', -251, -255, [40, 0]);
+      drive('driver: pieces U, across the short pieces', -300, -257, 0);
+    }
+    // V: paved pads of 6 m² drawn by hand along a street, as between street trees (Savanoriu pr.): under 12 m² they
+    // were left out, bare ground in a row. Each is laid as drawn.
+    way(run(-120, -255, 60, -255, 20), { highway: 'residential', name: 'Pads V' });
+    for (let i = 0; i < 6; i++) area(-90 + i * 24, -248.5, 3, 2, { highway: 'pedestrian', area: 'yes', surface: 'paving_stones' });
+    area(0, -262.5, 12, 4, { highway: 'pedestrian', area: 'yes', surface: 'paving_stones' });
+    label('paved areas of 6 m² drawn beside a street (highway=pedestrian, area=yes): each laid, as the 48 m² one opposite', -30, -255, [40, 0]);
   }
   return { b, size: SIZE, heightAt };
 }

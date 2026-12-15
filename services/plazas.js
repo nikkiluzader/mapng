@@ -12,7 +12,11 @@ import { drapedMesh } from './sportsFields.js';
 import { fastHypot } from './fastMath.js';
 
 const PLAZA_LIFT_M = 0.04;     // over the ground (the drape lies on its triangles)
-const PLAZA_MIN_M2 = 12;
+const PLAZA_MIN_M2 = 12;      // a courtyard found between buildings (not mapped as a square)
+// A square the mapper drew is laid however small: the pads between street trees and the pieces joining a paved strip to
+// the kerb are 3 to 10 m² each, and left out under 12 m² they were bare ground in a row along the street (thecoachtoma,
+// Discord 2026-12-14, Kaunas Savanorių pr.). Under this it is a drawing slip.
+const MAPPED_MIN_M2 = 0.5;
 const PLAZA_MAX_M2 = 60000;    // a whole district mapped as one square: left to the terrain's paint
 const ROAD_CLEAR_M = 0.2;      // past a crossing road's paved edge
 
@@ -273,6 +277,7 @@ export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], wa
   let waterCut = 0;
   let lots = 0;
   const variants = new Map(); let ownSquares = 0;
+  const leftOut = { small: 0, big: 0, cut: 0 }; let smallLaid = 0;
   const builder = {
     tri(mat, a, b, c) {
       // (a square's own set from the texture pack: keyed 'pk:<material>', its tile's size beside it)
@@ -312,7 +317,10 @@ export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], wa
   for (const plaza of plazas) {
     const ring = open(plaza.ring);
     const a = Math.abs(area2(ring));
-    if (ring.length < 3 || a < PLAZA_MIN_M2 || a > PLAZA_MAX_M2) continue;
+    // (plaza.paths: a courtyard, found by its buildings; the rest are mapped areas)
+    if (ring.length < 3 || a < (plaza.paths ? PLAZA_MIN_M2 : MAPPED_MIN_M2)) { leftOut.small++; continue; }
+    if (a > PLAZA_MAX_M2) { leftOut.big++; continue; }
+    if (!plaza.paths && a < PLAZA_MIN_M2) smallLaid++;
     const box = boxOf(ring);
     // (not the building round it: a courtyard is its outline's hole, and cut
     // round that outline nothing was left)
@@ -347,7 +355,7 @@ export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], wa
         laid = true;
       }
     }
-    if (laid) { count++; if (plaza.lot) lots++; }
+    if (laid) { count++; if (plaza.lot) lots++; } else { leftOut.cut++; if (!plaza.paths && a < PLAZA_MIN_M2) smallLaid--; }
   }
   const meshes = [];
   for (const [set, p] of Object.entries(parts)) {
@@ -365,5 +373,5 @@ export function buildPlazaMeshes(plazas, { drape, buildings = [], roads = [], wa
     mesh.name = `plazas_${own ? `pack_${own.id}_set` : set}`;
     meshes.push(mesh);
   }
-  return { meshes, count, lots, triangles, waterCut, ownSquares };
+  return { meshes, count, lots, triangles, waterCut, ownSquares, leftOut, smallLaid, minM2: { mapped: MAPPED_MIN_M2, courtyard: PLAZA_MIN_M2 }, maxM2: PLAZA_MAX_M2 };
 }

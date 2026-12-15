@@ -1526,6 +1526,8 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
       carriageways.push({
         owner: segIndex, nodes: centerNodes, half: styleHalfWidth, ...(halfAt ? { halfAt } : {}),
         tags: renderTags, highway, urban: urbanRoad, curbed: isCurbedStreet(feature), wayId: feature.id, oneWay: isOneWay,
+        // (every way drawn in this road, where ways of the same tags were joined: beamngTurnArrows.js finds a joined way's end)
+        ...(segmentFeature.members?.length > 1 ? { wayIds: segmentFeature.members.map((m) => m.sourceFeature?.id ?? m.id) } : {}),
         bridge: !!bridgePart, carried: !!carriedPart, tunnel: tunnels.bySeg.has(segIndex),
         // (the tube's roof over the road, crown and lining: a street over it needs no more room than that)
         ...(tunnels.bySeg.get(segIndex)?.kind !== 'gallery' && Number.isFinite(tunnels.bySeg.get(segIndex)?.crown) ? { tunnelRoof: tunnels.bySeg.get(segIndex).crown + LINING_M } : {}),
@@ -1533,6 +1535,16 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
         // (the lane lines' frame and where they stop short of a junction at each end: the turn arrows stand in those
         // lanes, behind that point)
         drivingHalf: drivingHalfWidth, laneShift: crossSection.laneShift || 0,
+        // (where the way has turn lanes: the painted lanes' boundaries at each node, right edge to left edge, as the
+        // lines are laid (the mapped lane widths, their change along the way, a taper). Its arrows stand between them,
+        // beamngTurnArrows.js: placed in equal lanes, an arrow stood on the centre line where a lane narrowed to
+        // nothing (thecoachtoma, Discord 2026-12-14, Savanoriu pr.))
+        ...(Object.keys(renderTags || {}).some((key) => key.startsWith('turn:lanes')) ? (() => {
+          const f = lineFrameOf(segmentFeature);
+          if (!(f.lanes >= 1)) return {};
+          const base = Array.from({ length: f.lanes + 1 }, (_, j) => f.lineBase - f.lineEdge + 2 * f.lineEdge * (f.lineShares && f.lineShares.length === f.lanes + 1 ? f.lineShares[j] : j / f.lanes));
+          return { laneBounds: centerNodes.map((nd) => base.map((o) => Math.round((lineMap ? lineMap(nd[0], nd[1], o) : o) * 100) / 100)), laneBoundsNF: f.nF, laneBoundsOneWay: !!f.oneWay };
+        })() : {}),
         trimStart: i === 0 ? Math.max(startTrimProfile.center || 0, startTrimProfile.pos || 0, startTrimProfile.neg || 0) : 0,
         trimEnd: i === clippedSegments.length - 1 ? Math.max(endTrimProfile.center || 0, endTrimProfile.pos || 0, endTrimProfile.neg || 0) : 0,
       });

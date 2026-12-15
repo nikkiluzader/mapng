@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-12-12 (dev ahead of main; **0.3.10 is Latest**, published 2026-12-04 01:42 UTC)
+Last reviewed: 2026-12-14 (dev ahead of main; **0.3.10 is Latest**, published 2026-12-04 01:42 UTC)
 
 The short "now" board: current work, what waits on someone, and checks owed on shipped work. The other tracking
 files: `refs/output/backlog.md` holds everything wanted later, by area; `refs/output/releases.md` what shipped;
@@ -284,19 +284,29 @@ is where each item's full text, numbers and file names now live.
   scratchpad only.
 - **Toma's "big report", 2026-12-14** (answering "is this the right export?"; level v_kr_v_s_pr, 8192 at 0.5 m in 16
   chunks, zip 245 MB + report + kaunas.osm on the message; "confirmed to be in this export"; each shot comes with a
-  map shot marking the place; copies in the session scratchpad d1214, sheet_a/b/c.jpg). Not looked into yet:
+  map shot marking the place; copies in the session scratchpad d1214, sheet_a/b/c.jpg):
   - *The knots:* **fixed on dev 2026-12-14** (docs/known-issues.md, "Painted lines running across the road"):
     root cause found (a road's last node step of millimetres) and fixed at the source; 15 bent lines in their level,
     none in a rebuild. Two more were abrupt tapers on short pieces, fixed with a new taper rule. Seen in the game
     (scratch/reports/toma1213/game_k54_after.jpg; camera -462, 386, 62 looking down and north-east). Scenes Q, R, S
     in the roads test level; the level not yet seen in the game with them, the official set not re-uploaded (ask).
-  - *Rows of grey triangles across the whole carriageway* for some 50 m by a bus stop (a3): a marking or decal
-    drawn as a sawtooth pattern.
-  - *A double solid centre line through a turn arrow* (b1).
-  - *Two sidewalk areas placed by hand not built* (b3): bare ground where paving should join a paved strip.
-  - *Centre line missing* over a stretch where the double line should carry on (c1, c3; c4 has it drawn in red),
-    with lane lines converging in a point there. "More or less in the same place" as the knots.
-  - Also said: on bigger exports "black splotches on the texture and a bunch of road decals don't appear".
+  - *Rows of grey triangles across the whole carriageway* (a3), and "a bunch of road decals don't appear" on bigger
+    exports: **fixed on dev 2026-12-14.** A road cut at a chunk seam kept a node centimetres from the cut; the game
+    draws such a road as slivers (docs/known-issues.md). 227 roads in their level; none at a seam in a rebuild. Seen in
+    the game before and after (scratch/reports/toma1213/game_slivers_before.jpg, game_slivers_after.jpg; camera
+    -912, 14, 70 looking straight down).
+  - *A double solid centre line through a turn arrow* (b1): **fixed on dev 2026-12-14.** Arrows stand in the lanes as
+    painted (mapped lane widths), not in equal lanes. Roads test level scene T.
+  - *Two sidewalk areas placed by hand not built* (b3): **fixed on dev 2026-12-14** as far as it can be told from the
+    shot: mapped pedestrian areas under 12 m² were left out; they are laid from 0.5 m². The exact spot of the shot was
+    not found (Savanorių pr. has 139 hand-drawn areas); done means Toma confirms on the next build. Scene V.
+  - *Centre line missing* (c1, c3, c4): **fixed on dev 2026-12-14.** Found at Pramonės pr. (level 955, 1308): pieces of
+    8 and 10 m, the lines cut for 5 m at each joint by the piece two joints on (scratch/reports/toma1213/
+    v_pram16_cmp.jpg; test area `toma_pram16`). Scene U.
+  - "Black splotches on the texture" on bigger exports: no shot of it; nothing like it seen in the rebuild from above
+    at the four places visited. Waits on a screenshot from Toma.
+  - Scenes Q to V are in the roads test level (top views scratch/reports/toma1213/scenes_qrs.jpg, scenes_tuv.jpg); the
+    official set is not re-uploaded (ask first).
 - **Road mode: "No way along the roads to there"** (glitter_shitter 2026-12-13, desktop 0.3.11-dev.4, Araku Valley
   road, India): not reproduced (scratch/verify-pw/e2e_road_araku.mjs routes along that road before and after).
   On dev b1d27785: a box read again routes over its own roads, a wider read when no way is found, and a message of

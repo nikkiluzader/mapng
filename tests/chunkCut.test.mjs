@@ -13,3 +13,18 @@ test('in, out, in: two pieces; wholly outside: none', () => {
   assert.equal(cutNodesTo([[0, 0, 0], [150, 0, 0], [150, 50, 0], [0, 50, 0]], owns).length, 2);
   assert.equal(cutNodesTo([[120, 0, 0], [150, 0, 0]], owns).length, 0);
 });
+
+// thecoachtoma, Discord 2026-12-14: "rows of grey triangles" across a carriageway, a road's surface drawn as slivers.
+test('the line\'s own node right beside the cut is left out: no step of centimetres at a seam', () => {
+  // a node 0.36 m inside the edge, as on Savanoriu pr.
+  const [a] = cutNodesTo([[90, 0, 0, 10], [98, 0, 0, 10], [99.64, 0, 0, 10], [102, 0, 0, 10], [110, 0, 0, 10]], owns);
+  assert.deepEqual(a.map((n) => Math.round(n[0] * 100) / 100), [90, 98, 100]);
+  const [b] = cutNodesTo([[90, 0, 0, 10], [99.64, 0, 0, 10], [102, 0, 0, 10], [110, 0, 0, 10]].reverse(), owns);
+  assert.deepEqual(b.map((n) => Math.round(n[0] * 100) / 100), [100, 90]);
+  // every step of every piece at least a metre, the far ends kept
+  const steps = (p) => p.slice(1).map((n, i) => Math.hypot(n[0] - p[i][0], n[1] - p[i][1]));
+  for (const p of [a, b]) assert.ok(Math.min(...steps(p)) >= 1, `${steps(p)}`);
+  // a piece of two nodes keeps both; a node a metre or more inside stays
+  assert.equal(cutNodesTo([[99.7, 0, 0], [105, 0, 0]], owns)[0].length, 2);
+  assert.equal(cutNodesTo([[90, 0, 0], [98.5, 0, 0], [105, 0, 0]], owns)[0].length, 3);
+});

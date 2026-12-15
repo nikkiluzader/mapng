@@ -48,7 +48,9 @@ python3 scripts/coverage/addLabels.py <level.zip> test_<suite>_na_east
   zebra and signalled crossings, a level crossing, curve radii 30-200 m, every road class, sidewalk options, widths,
   lit, every surface, a car park, lane-change dividers (change:lanes) and centre lines by overtaking=* and change=*
   (mixed solid and dashed, double, solid), short ways a whole number of node steps long (painted lines across the
-  road), a taper longer than the piece at its joint, and a road of default width meeting measured lanes.
+  road), a taper longer than the piece at its joint, a road of default width meeting measured lanes, turn arrows in lanes of
+  mapped widths, a road mapped in pieces of 8 and 10 m (its lines through the joints), and paved areas of 6 m² beside a
+  street. (A road cut at a chunk seam cannot be shown in a level of one piece: tests/chunkCut.test.mjs holds that case.)
 - **structures**: a 45 m gorge bridged by each structure type (beam, truss, arch, suspension, cable-stayed, stone
   arch, viaduct) with both ends labelled, a valley viaduct, rail bridge and footbridge, overpasses on the flat, a
   ridge with short, long diagonal, curved, graded, rail and twin tunnels, both portals labelled, and a forked tunnel

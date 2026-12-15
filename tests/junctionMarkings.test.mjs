@@ -181,6 +181,59 @@ test('on the drawn carriageway the arrows stand in the lanes its lines divide, b
   for (const a of arrows) assert.ok(a[1] <= 2.85 * 1.35 + 0.01);
 });
 
+// thecoachtoma, Discord 2026-12-14 (Savanoriu pr.): four forward lanes, the fourth narrowing to nothing, the centre line
+// drawn at the mapped lane widths; the arrows stood in four equal lanes and one landed on the double centre line.
+test('with the lanes\' painted boundaries on the carriageway, each arrow stands between its own lane\'s lines', () => {
+  const lat = CENTER_LAT; const dLng = 0.001;
+  const street = {
+    id: 'w1', type: 'road',
+    tags: { highway: 'primary', lanes: '7', 'lanes:forward': '4', 'lanes:backward': '3', 'turn:lanes:forward': 'through|through|right|' },
+    geometry: [-2, -1, 0].map((k) => ({ lat, lng: CENTER_LNG + k * dLng })),
+  };
+  const cross = {
+    id: 'w2', type: 'road', tags: { highway: 'residential' },
+    geometry: [{ lat: lat - 0.001, lng: CENTER_LNG }, { lat, lng: CENTER_LNG }, { lat: lat + 0.001, lng: CENTER_LNG }],
+  };
+  const nodes = []; for (let x = -190; x <= 0.01; x += 2) nodes.push([x, 0, 0, 12]);
+  // boundaries from the right edge: the fourth forward lane (outermost) 0.4 m wide, three of 3.5 m, the centre line at
+  // y 0.4, three backward lanes of 3.5 m
+  const row = [-10.5, -10.1, -6.6, -3.1, 0.4, 3.9, 7.4, 10.9];
+  const carriageways = [{ wayId: 'w1', nodes, half: 12, drivingHalf: 12, laneShift: 0, highway: 'primary', tags: street.tags, trimEnd: 4, trimStart: 0, laneBounds: nodes.map(() => row), laneBoundsNF: 4, laneBoundsOneWay: false }];
+  const arrows = generateTurnArrowDecals(makeTerrainData([street, cross]), SQUARE_SIZE, { carriageways, stops: [] });
+  // through, through, right; the empty fourth has none
+  assert.equal(arrows.length, 3);
+  const ys = arrows.map((a) => a[4]).sort((p, q) => q - p);
+  for (const [i, want] of [-1.35, -4.85, -8.35].entries()) assert.ok(Math.abs(ys[i] - want) < 0.05, `arrow ${i} at y ${ys[i]}, its lane's middle ${want}`);
+  // none on the centre line (y 0.4): the nearest 1.75 m from it
+  for (const a of arrows) assert.ok(Math.abs(a[4] - 0.4) > 1.5);
+  // without the boundaries: four equal lanes, as before
+  const plain = generateTurnArrowDecals(makeTerrainData([street, cross]), SQUARE_SIZE, { carriageways: [{ ...carriageways[0], laneBounds: undefined }], stops: [] });
+  assert.equal(plain.length, 3);
+});
+
+// Two ways of the same tags are drawn as one road; the first one's end, where its turn lanes are tagged to, lies along
+// that road. No carriageway was found for it and the arrows were set out from the way's own line and a guessed width:
+// on a way mapped along its centre line (placement) the left arrow stood on that line (thecoachtoma 2026-12-14).
+test('a way joined into a longer drawn road: its arrows stand on that road\'s lanes where the way ends', () => {
+  const lat = CENTER_LAT;
+  const mLng = 1 / (111320 * Math.cos((CENTER_LAT * Math.PI) / 180));
+  const tags = { highway: 'primary', lanes: '4', 'lanes:forward': '2', 'lanes:backward': '2', 'turn:lanes:forward': 'left|through' };
+  const first = { id: 'wA', type: 'road', tags, geometry: [-200, -150, -100].map((x) => ({ lat, lng: CENTER_LNG + x * mLng })) };
+  const second = { id: 'wB', type: 'road', tags: { ...tags, 'turn:lanes:forward': undefined }, geometry: [-100, -50, 0].map((x) => ({ lat, lng: CENTER_LNG + x * mLng })) };
+  // the drawn road: both ways, its surface's middle 2 m south of the ways' line (the ways mapped along the centre line)
+  const nodes = []; for (let x = -200; x <= 0.01; x += 2) nodes.push([x, -2, 0, 7]);
+  const row = [-6.7, -3.35, 2, 4.35, 6.7];   // the centre line at +2 from the surface's middle: on the ways' line
+  const carriageways = [{ wayId: 'wB', wayIds: ['wA', 'wB'], nodes, half: 7, drivingHalf: 7, laneShift: 0, highway: 'primary', tags, trimEnd: 0, trimStart: 0, laneBounds: nodes.map(() => row), laneBoundsNF: 2, laneBoundsOneWay: false }];
+  const arrows = generateTurnArrowDecals(makeTerrainData([first, second]), SQUARE_SIZE, { carriageways, stops: [] });
+  assert.equal(arrows.length, 2);
+  const left = arrows.find((a) => a[0] === 0); const through = arrows.find((a) => a[0] === 2);
+  // lanes [2, -3.35] and [-3.35, -6.7] off the surface's middle at y -2: their middles at y -2.675 and -7.025
+  assert.ok(Math.abs(left[4] - -2.675) < 0.05, `left arrow in the lane beside the centre line: y ${left[4]}`);
+  assert.ok(Math.abs(through[4] - -7.025) < 0.05, `through arrow in the kerb lane: y ${through[4]}`);
+  // before the first way's end at x -100, not at the drawn road's end
+  for (const a of arrows) assert.ok(a[3] < -100 && a[3] > -110, `x ${a[3]}`);
+});
+
 test('a crossing node tagged as a zebra paints the zebra bars, in the Americas too (coverage level, 2026-11-24)', () => {
   const lat = CENTER_LAT; const dLng = 0.001;
   const road = { id: 'w1', type: 'road', tags: { highway: 'residential' }, geometry: [-2, -1, 0, 1, 2].map((k) => ({ lat, lng: CENTER_LNG + k * dLng })) };

@@ -1,6 +1,7 @@
 // The level's scene files: objects as NDJSON lines (a chunk keeping only its core, the seam shift applied)
 // and the folder tree of SimGroups.
 // Moved out of exportBeamNGLevel.js unchanged.
+import { fastHypot } from './fastMath.js';
 import { generatePersistentId } from './beamngExportBase.js';
 import { exportState } from './beamngExportState.js';
 
@@ -24,6 +25,13 @@ const GENERATED_MESH = /\/custom_assets\/(ground|sidewalks|osm_objects|power_lin
 // services/beamngStructureModels.js generateBridgeDAEs: kept whatever side of the seam the centre is on)
 const BRIDGE_MESH = /\/custom_assets\/bridges\//;
 
+// A node put on the core's edge can land centimetres from the line's own next node. Joined back to its other half
+// (chunkMerge.js joinSeamRoads) the road then has one step of a few centimetres between steps of 2 m, and the game
+// draws such a road's whole surface as slivers, the terrain showing through, lines and all else in place: a 60 m
+// piece of a 10 m carriageway with a 0.36 m step (thecoachtoma, Discord 2026-12-14, "rows of grey triangles", and
+// "a bunch of road decals don't appear" on bigger exports: 227 wide roads with such a step in one 16-chunk level,
+// none in a level built in one piece). Seen fixed in the game by taking that one node out.
+const CUT_MIN_STEP_M = 1;
 /** A line's nodes [[x, y, z, w?]...] cut to what `owns`: the stretches inside, each ended exactly at the core's edge. */
 export function cutNodesTo(nodes, owns) {
   const ins = nodes.map((n) => owns(n[0], n[1]));
@@ -34,12 +42,19 @@ export function cutNodesTo(nodes, owns) {
     for (let k = 0; k < 22; k++) { const m = (lo + hi) / 2; if (owns(a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m)) lo = m; else hi = m; }
     return a.map((v, i) => (i < 3 ? v + (b[i] - v) * lo : v));
   };
-  const pieces = []; let cur = null;
+  // (a piece's own node right beside the node put on the edge is left out: see CUT_MIN_STEP_M)
+  const near = (a, b) => fastHypot(a[0] - b[0], a[1] - b[1]) < CUT_MIN_STEP_M;
+  const pieces = []; let cur = null; let cutStart = false;
+  const close = (cutEnd) => {
+    if (cutStart && cur.length >= 3 && near(cur[0], cur[1])) cur.splice(1, 1);
+    if (cutEnd && cur.length >= 3 && near(cur[cur.length - 1], cur[cur.length - 2])) cur.splice(cur.length - 2, 1);
+    pieces.push(cur); cur = null;
+  };
   for (let i = 0; i < nodes.length; i++) {
-    if (ins[i]) { if (!cur) { cur = []; if (i > 0) cur.push(edge(nodes[i], nodes[i - 1])); } cur.push(nodes[i]); }
-    else if (cur) { cur.push(edge(nodes[i - 1], nodes[i])); pieces.push(cur); cur = null; }
+    if (ins[i]) { if (!cur) { cur = []; cutStart = i > 0; if (i > 0) cur.push(edge(nodes[i], nodes[i - 1])); } cur.push(nodes[i]); }
+    else if (cur) { cur.push(edge(nodes[i - 1], nodes[i])); close(true); }
   }
-  if (cur) pieces.push(cur);
+  if (cur) close(false);
   return pieces.filter((p) => p.length >= 2);
 }
 

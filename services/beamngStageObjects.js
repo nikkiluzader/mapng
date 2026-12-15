@@ -483,6 +483,7 @@ export async function exportFurniture(ex) {
           .map((f) => f.geometry.map(toW)),
       });
       appendAll(sidewalks.meshes, plazas.meshes);
+      console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Plazas left out: ${plazas.leftOut.small} too small (a mapped area under ${plazas.minM2.mapped} m², a courtyard between buildings under ${plazas.minM2.courtyard} m²), ${plazas.leftOut.big} over ${plazas.maxM2} m² (left to the terrain's paint), ${plazas.leftOut.cut} with nothing left once cut round the roads, buildings and water on them; ${plazas.smallLaid} mapped area(s) under ${plazas.minM2.courtyard} m² laid (left out before 2026-12-14).`);
       console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Plazas: ${plazas.count - plazas.lots} of ${squares.length - pavedLots.length} pedestrian square(s) and courtyard(s) and ${plazas.lots} of ${pavedLots.length} stone car park(s) paved (each car park cut round the squares it overlaps), ${plazas.triangles} triangles; ${plazas.waterCut} cut round the water drawn inside them; cut back along the drawn edge of ${groundCarriageways.length} road surface(s), ${groundCarriageways.filter((cw) => cw.halfAt).length} of them changing width along the way (cut node by node, not by their widest width).`);
     }
     // railway platforms, raised beside their track (platforms.js)

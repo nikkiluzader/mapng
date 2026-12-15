@@ -552,22 +552,51 @@ export const isCutPaintLayer = (layerName) => typeof layerName === 'string'
 // another road's carriageway this far above or below (the solved road
 // heights) is a different level: a stacked deck, a road under a bridge
 const PAINT_CUT_LEVEL_M = 3;
+// the road a line's own road continues into is followed this far along, through short pieces (the widest
+// carriageway's half width and the lines' margin, with room to spare)
+const PAINT_CUT_CHAIN_M = 30;
 
 export function cutPaintAtOtherRoads(paintDecals, index, drivableRoads, ownersAtNode, zones = [], heightOf = null, merging = new Map(), splitPartners = new Map()) {
   if (paintDecals.length === 0 || index.segments.length === 0) return;
   let keptAtMerges = 0;
   const ignoredBy = new Map();
+  // (each road's drawn length, for the walk below: summed once from the index)
+  let lengthOf = null;
+  const lengths = () => {
+    if (lengthOf) return lengthOf;
+    lengthOf = new Map();
+    for (const sg of index.segments) lengthOf.set(sg.owner, (lengthOf.get(sg.owner) || 0) + fastHypot(sg.bx - sg.ax, sg.by - sg.ay));
+    return lengthOf;
+  };
+  // A road ignores itself and the road it simply continues into, and on through short pieces: the piece after a short
+  // one is the same carriageway still, and its end, which reaches its half width and the margin back along the road,
+  // cut every line of the piece two joints before it (a road mapped in pieces of 8 and 10 m where its lanes change:
+  // the centre line gone for 5 m at each joint; thecoachtoma, Discord 2026-12-14, Pramonės pr.). The walk goes on
+  // from each end until PAINT_CUT_CHAIN_M of road lie between, through joints of exactly two roads only.
   const ignoreSetFor = (owner) => {
     if (ignoredBy.has(owner)) return ignoredBy.get(owner);
     const set = new Set([owner]);
     const seg = drivableRoads[owner];
-    for (const key of [seg?.startKey, seg?.endKey]) {
-      const owners = key ? ownersAtNode.get(key) : null;
-      if (owners && owners.size === 2) owners.forEach((o) => set.add(o));
+    for (const first of [seg?.startKey, seg?.endKey]) {
+      let key = first; let from = owner; let between = 0;
+      while (key && between < PAINT_CUT_CHAIN_M) {
+        const owners = ownersAtNode.get(key);
+        if (!owners || owners.size !== 2) break;
+        let next = null;
+        owners.forEach((o) => { if (o !== from) next = o; });
+        if (next === null || set.has(next)) break;
+        set.add(next);
+        if (from !== owner) chained.add(next);
+        const ns = drivableRoads[next];
+        between += lengths().get(next) || Infinity;
+        key = ns?.startKey === key ? ns?.endKey : ns?.startKey;
+        from = next;
+      }
     }
     ignoredBy.set(owner, set);
     return set;
   };
+  const chained = new Set();
   let removed = 0;
   let pieces = 0;
   for (const { decal, group, owner } of paintDecals) {
@@ -613,7 +642,7 @@ export function cutPaintAtOtherRoads(paintDecals, index, drivableRoads, ownersAt
     if (runs.length === 0) removed++;
     pieces += runs.length;
   }
-  console.log(`[BeamNG Export] Paint cut at crossing roads: ${paintDecals.length} lines/blends → ${pieces} pieces (${removed} removed entirely). Slip roads merging into a wider road: ${[...merging.values()].reduce((n, set) => n + set.size, 0)} merge(s) on ${merging.size} road(s); ${keptAtMerges} lane line(s) of those roads not cut by the slip road lying across them.`);
+  console.log(`[BeamNG Export] Paint cut at crossing roads: ${paintDecals.length} lines/blends → ${pieces} pieces (${removed} removed entirely). ${chained.size} road piece(s) beyond a short piece of the same road left out as cutters of its lines (followed up to ${PAINT_CUT_CHAIN_M} m along). Slip roads merging into a wider road: ${[...merging.values()].reduce((n, set) => n + set.size, 0)} merge(s) on ${merging.size} road(s); ${keptAtMerges} lane line(s) of those roads not cut by the slip road lying across them.`);
 }
 
 // A street paved apart from the one it meets (brick into asphalt) stops where

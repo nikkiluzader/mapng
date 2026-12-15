@@ -214,3 +214,18 @@ test('a square beside a tapering road is cut along the road\'s own edge, not its
   assert.ok(!plain(35, 9), 'one width: cut at it');
   assert.ok(plain(35, 10.6));
 });
+
+// thecoachtoma, Discord 2026-12-14 (Kaunas Savanorių pr.): pads of 3 to 10 m² drawn by hand between street trees and
+// at the kerb were left out under 12 m², bare ground in a row along the street.
+test('a mapped square is laid however small; a courtyard found between buildings keeps its 12 m² floor', () => {
+  const drape = { drapeAt: () => 2, grid: { sq: 1, ox: -512, oy: -512 } };
+  const pad = { ring: [[0, 0], [3, 0], [3, 2], [0, 2]], surface: 'pavers' };              // 6 m², mapped
+  const slip = { ring: [[10, 0], [10.5, 0], [10.5, 0.5], [10, 0.5]], surface: 'pavers' };  // 0.25 m²: a drawing slip
+  const court = { ring: [[20, 0], [23, 0], [23, 2], [20, 2]], surface: 'flagstone', paths: [] }; // 6 m², a courtyard
+  const out = buildPlazaMeshes([pad, slip, court], { drape });
+  assert.equal(out.count, 1);
+  assert.equal(out.smallLaid, 1);
+  assert.deepEqual(out.leftOut, { small: 2, big: 0, cut: 0 });
+  const pos = out.meshes[0].geometry.getAttribute('position').array;
+  for (let i = 0; i < pos.length; i += 3) assert.ok(pos[i] >= -0.01 && pos[i] <= 3.01 && pos[i + 1] >= -0.01 && pos[i + 1] <= 2.01, 'only the pad');
+});
