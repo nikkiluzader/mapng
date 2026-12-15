@@ -830,6 +830,25 @@ function terrain(regionKey) {
       for (const f of [0.1, 0.6]) { const [x, y, h] = b.along(line, f); b.drive(`driver along the ${name} ${f * 100} %`, x, y, h); }
     }
   }
+  // BeamNG 0.41's shared models (added 2026-12-15, no scene had any): snow stakes along the snow, ice and winter
+  //   roads and the ridge road inside the cap (roadSigns.js); North America's signs the old set lacked, mapped along
+  //   a road of their own south of the snow road: icy road (hazard=ice), dead end (US:W14-1), side road (US:W2-2),
+  //   truck crossing (US:W11-10); a one-way street off it with DO NOT ENTER at its far end; a fire lookout
+  //   (man_made=tower + emergency=fire_lookout) and a notice board (tourism=information, information=board).
+  {
+    const { node } = b;
+    // (on the clear flat south of the snow road: y -290 to -350)
+    const signRoad = run(560, -350, 800, -350, 20);
+    way(signRoad, { highway: 'unclassified', name: 'Sign road' });
+    [[680, { traffic_sign: 'hazard', hazard: 'ice' }], [710, { traffic_sign: 'US:W14-1' }], [740, { traffic_sign: 'US:W2-2' }], [770, { traffic_sign: 'US:W11-10' }]]
+      .forEach(([x, tags]) => node(x, -350, { ...tags, direction: 'forward' }));
+    way(run(640, -290, 640, -350, 20), { highway: 'residential', oneway: 'yes', name: 'One-way street south' });
+    way(run(560, -290, 640, -290, 20), { highway: 'residential', name: 'One-way street feeder' });
+    node(700, -310, { man_made: 'tower', emergency: 'fire_lookout', name: 'Fire lookout' });
+    node(720, -338, { tourism: 'information', information: 'board' });
+    label('0.41 signs: ice, dead end, side road, trucks; one-way street; fire lookout; notice board', 700, -350, [40, 180]);
+    { const [x, y, h] = b.along(signRoad, 0.4); b.drive('driver along the sign road', x, y, h); }
+  }
   const landCover = (x, y) => (heightAt(x, y) > 330 ? 70 : heightAt(x, y) > 250 ? 60 : heightAt(x, y) > 150 ? 20 : y < -350 ? 40 : 10);
   return { b, size: SIZE, heightAt, landCover, meta: { exportOptions: { levelPaths: true } } };
 }

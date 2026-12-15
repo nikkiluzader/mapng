@@ -127,7 +127,8 @@
   },
   "tourism=information": {
    "north-america": [
-    "/levels/Utah/art/shapes/clutter/ut_sign_tourism_1.dae"
+    "/levels/Utah/art/shapes/clutter/ut_sign_tourism_1.dae",
+    "/assets/meshes/map_unique/snowy_mountain/s_lookout_board.dae"
    ]
   },
   "amenity=waste_disposal": {
@@ -245,6 +246,11 @@
   "man_made=storage_tank": {
    "any": [
     "/levels/west_coast_usa/art/shapes/buildings/s_oil_ref_tank_sml.dae"
+   ]
+  },
+  "man_made=tower#fire_lookout": {
+   "any": [
+    "/assets/meshes/map_unique/snowy_mountain/s_lookout.dae"
    ]
   }
  },
@@ -493,6 +499,26 @@
    "beside": 8,
    "offBuildings": true
   },
+  "fireLookout": {
+   "tag": "man_made=tower",
+   "when": {
+    "emergency": [
+     "fire_lookout"
+    ]
+   },
+   "unless": {
+    "location": [
+     "roof",
+     "rooftop"
+    ]
+   },
+   "pick": "man_made=tower#fire_lookout",
+   "face": "road",
+   "item": "masts",
+   "cap": 300,
+   "beside": 6,
+   "offBuildings": true
+  },
   "lookoutTower": {
    "tag": "man_made=tower",
    "when": {
@@ -504,6 +530,9 @@
     "location": [
      "roof",
      "rooftop"
+    ],
+    "emergency": [
+     "fire_lookout"
     ]
    },
    "pick": "man_made=tower#observation",
@@ -1288,6 +1317,70 @@
      101.410286
     ],
     "spins": true
+   },
+   "ship": true
+  },
+  "SHARED_SIGNS.bridgeIce02": {
+   "tag": "traffic_sign=*",
+   "shape": "/assets/meshes/props/urban/signage/s_signage_bridge_ice_02.dae",
+   "ship": true
+  },
+  "SHARED_SIGNS.deadEnd": {
+   "tag": "traffic_sign=*",
+   "shape": "/assets/meshes/props/urban/signage/s_signage_dead_end.dae",
+   "ship": true
+  },
+  "SHARED_SIGNS.noParking": {
+   "tag": "traffic_sign=*",
+   "shape": "/assets/meshes/props/urban/signage/s_signage_no_parking.dae",
+   "ship": true
+  },
+  "SHARED_SIGNS.oneWay": {
+   "tag": "traffic_sign=*",
+   "shape": "/assets/meshes/props/urban/signage/s_signage_one_way.dae",
+   "ship": true
+  },
+  "SHARED_SIGNS.parking": {
+   "tag": "traffic_sign=*",
+   "shape": "/assets/meshes/props/urban/signage/s_signage_parking.dae",
+   "ship": true
+  },
+  "SHARED_SIGNS.pedXing": {
+   "tag": "traffic_sign=*",
+   "shape": "/assets/meshes/props/urban/signage/s_signage_ped_xing.dae",
+   "ship": true
+  },
+  "SHARED_SIGNS.roadClosedAhead": {
+   "tag": "traffic_sign=*",
+   "shape": "/assets/meshes/props/urban/signage/s_signage_road_closed_ahead.dae",
+   "ship": true
+  },
+  "SHARED_SIGNS.sideRoadWarning01": {
+   "tag": "traffic_sign=*",
+   "shape": "/assets/meshes/props/urban/signage/s_signage_side_road_warning_01.dae",
+   "ship": true
+  },
+  "SHARED_SIGNS.sideRoadWarning02": {
+   "tag": "traffic_sign=*",
+   "shape": "/assets/meshes/props/urban/signage/s_signage_side_road_warning_02.dae",
+   "ship": true
+  },
+  "SHARED_SIGNS.truckCrossing": {
+   "tag": "traffic_sign=*",
+   "shape": "/assets/meshes/props/urban/signage/s_signage_truck_crossing.dae",
+   "ship": true
+  },
+  "SHARED_SIGNS.twoDirectionArrow": {
+   "tag": "traffic_sign=*",
+   "shape": "/assets/meshes/props/urban/signage/s_signage_two_direction_arrow.dae",
+   "ship": true
+  },
+  "SNOW_STAKE": {
+   "tag": "untagged:snowStakes",
+   "shape": "/assets/meshes/props/urban/signage/s_signage_snowstake.dae",
+   "facts": {
+    "spacing": 25,
+    "beside": 0.8
    },
    "ship": true
   }

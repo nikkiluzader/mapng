@@ -22,3 +22,9 @@ test('every kind a code or word names has a model in at least one sign set', () 
   const named = new Set([...Object.values(SIGN_CODES.words), ...Object.values(SIGN_CODES.hazard), ...Object.values(SIGN_CODES.codes).flatMap((t) => Object.values(t))].filter(Boolean));
   for (const kind of named) if (kind !== 'speed') assert.ok(SIGN_CODES.kinds[kind] && (SIGN_CODES.kinds[kind].white || SIGN_CODES.kinds[kind].americas), kind);
 });
+
+test('every shared (/assets) sign model named in the table has its materials sent with the level (a part marked ship)', async () => {
+  const { default: tm } = await import('../data/tag-models.json', { with: { type: 'json' } });
+  const shipped = new Set(Object.values(tm.parts).filter((p) => p.ship).map((p) => p.shape));
+  for (const [kind, sets] of Object.entries(SIGN_CODES.kinds)) for (const shape of Object.values(sets)) if (shape.startsWith('/assets/')) assert.ok(shipped.has(shape), `${kind}: ${shape}`);
+});

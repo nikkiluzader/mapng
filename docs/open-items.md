@@ -27,15 +27,28 @@ terplot.py); test area `snow_kaunertal` (a glacier road), terrain test level sce
 3. **Hero Roads as the official level lays them out: not started.** Groups `hero_roads/<name - uuid>`, decals over
    the mesh with `overObjects`, fewer DecalRoads underneath, `_snow / _ice / _wet` mesh material variants and
    surface stamps from the level script (services/heroRoadsLua.js).
-4. **The new shared models into the catalogue and the exports: not started.** 56 signs (`s_signage_*`), guard rails
-   (`s_grail_ref_*`), power poles and lines, fuel pumps, chargers and their prefabs, floodlights, three bridge kits,
-   snow stakes, rural props. `data/game-model-catalogue.json`, `data/osm-tag-library.json`,
-   `refs/output/tag-library/`; each looked at in the game first.
+4. **The new shared models into the catalogue and the exports: first batch on dev (2026-12-15).** 423 models new
+   in 0.41 (786 files less the 363 baked Hero Road pieces) photographed in the game, sorted and merged into the
+   catalogue (`refs/output/tag-library`, ids 05949 to 06371; tools `scratch/bng041/classify041.py`, sheets in
+   `scratch/bng041/sheets`): 212 are copies of models catalogued before, 99 use, 92 maybe, 20 skip. In exports now:
+   North America's signs the old set lacked (DO NOT ENTER at a one-way street's far end, dead end, icy road, side
+   road, truck crossing, parking, pedestrian crossing: `data/traffic-signs.json`), snow stakes along roads in
+   permanent snow and tagged winter roads (`services/roadSigns.js`), a fire lookout
+   (`man_made=tower` + `emergency=fire_lookout`) and a second notice board (model picks). Open:
+   - the user's look through the organiser page (`node refs/output/tag-library/organizer-server.mjs`), then the
+     catalogue backups (`~/mapng-asset-catalogue`, private R2) refreshed;
+   - not wired yet: the 3-wire rural power pole and its sagging wire spans (230 + 660 placed in the official level:
+     a pole type for mountain and forest areas), the rural lamp post, log piles and timber stacks for
+     `craft=sawmill` yards, the three bridge kits (with the bridge work), drains, snowbanks and overhangs (step 6),
+     Douglas firs (step 5), the place-name signs (their text is the official level's);
+   - the fuel pumps, chargers, guard rails and floodlights of the list were in the catalogue already (the 0.41
+     files are copies); the one new guard-rail piece is an end cap.
 5. **A conifer biome (Pacific Northwest, alpine): not started.** The Douglas firs are in the level's own folder.
 6. **Roadside drains and overhang lips along cut slopes: not started.**
 
-- **Owed after the game update:** the audit ran clean (1,641 official paths, 0 missing); the generators
-  (`scripts/build-texture-link-targets.py`, the terrain material library) not re-run yet.
+- **Owed after the game update:** the audit ran clean (1,653 official paths, 0 missing); the shape material
+  library was rebuilt on 0.41 (2026-12-15: a few shared metal and trim materials changed; the signal lamp material is
+  now pinned in the script); `scripts/build-texture-link-targets.py` and the terrain material library not re-run yet.
 - **My own choice, to confirm:** the snow paint no longer asks the satellite image to be white there (a summer image
   left a snowfield gravel while the ground under the tyres was snow).
 - **0.41.0 has no mesh cache** (BeamNG's QA, 2026-12-15): first loads of official levels are minutes long until

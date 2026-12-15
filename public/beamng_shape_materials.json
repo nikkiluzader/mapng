@@ -3284,24 +3284,9 @@
           "roughnessMap": "/assets/materials/tileable/metal/chainlink/t_chainlink_fence_r.data.png",
           "vertColor": true
         },
-        {
-          "metallicFactor": null,
-          "pixelSpecular": null,
-          "roughnessFactor": null,
-          "vertColor": null
-        },
-        {
-          "metallicFactor": null,
-          "pixelSpecular": null,
-          "roughnessFactor": null,
-          "vertColor": null
-        },
-        {
-          "metallicFactor": null,
-          "pixelSpecular": null,
-          "roughnessFactor": null,
-          "vertColor": null
-        }
+        {},
+        {},
+        {}
       ],
       "alphaRef": 40,
       "alphaTest": true,
@@ -3316,7 +3301,6 @@
       "materialTag0": "beamng",
       "materialTag1": "vehicle",
       "name": "chainlink",
-      "persistentId": "850fecef-e8ca-40d7-a9f0-fe8cf27eb9e9",
       "translucent": true,
       "translucentBlendOp": "None",
       "version": 1.5
@@ -3723,6 +3707,30 @@
       "persistentId": "a93d21a1-62eb-4ea5-9928-eee9739aa887",
       "translucentBlendOp": "None"
     },
+    "eca_traffic_lights": {
+      "Stages": [
+        {
+          "colorMap": "/assets/materials/baked_props/eca_traffic_lights/eca_traffic_lights_d.dds",
+          "normalMap": "/assets/materials/baked_props/eca_traffic_lights/eca_traffic_lights_n.dds",
+          "specularMap": "/assets/materials/baked_props/eca_traffic_lights/eca_traffic_lights_s.dds",
+          "useAnisotropic": true,
+          "vertColor": true
+        },
+        {},
+        {},
+        {}
+      ],
+      "annotation": "TRAFFIC_SIGNALS",
+      "class": "Material",
+      "groundType": "METAL",
+      "mapTo": "eca_traffic_lights",
+      "materialTag0": "beamng",
+      "materialTag1": "building",
+      "materialTag2": "east_coast_usa",
+      "name": "eca_traffic_lights",
+      "persistentId": "24e2c4d5-f87e-4139-9c2f-676c0755e7f9",
+      "translucentBlendOp": "None"
+    },
     "garbage": {
       "Stages": [
         {
@@ -4014,30 +4022,9 @@
           ],
           "vertColor": true
         },
-        {
-          "baseColorFactor": null,
-          "detailScale": null,
-          "metallicFactor": null,
-          "roughnessFactor": null,
-          "specular": null,
-          "vertColor": null
-        },
-        {
-          "baseColorFactor": null,
-          "detailScale": null,
-          "metallicFactor": null,
-          "roughnessFactor": null,
-          "specular": null,
-          "vertColor": null
-        },
-        {
-          "baseColorFactor": null,
-          "detailScale": null,
-          "metallicFactor": null,
-          "roughnessFactor": null,
-          "specular": null,
-          "vertColor": null
-        }
+        {},
+        {},
+        {}
       ],
       "alphaRef": 104,
       "alphaTest": true,
@@ -4054,7 +4041,6 @@
       "materialTag3": "vegetation",
       "materialTag4": "east_coast_usa",
       "name": "ind_metal_trim",
-      "persistentId": "6fc54099-1c9a-4a9b-995f-74b5a831e70c",
       "specularStrength0": "1.3",
       "specularStrength1": "0.2",
       "translucentBlendOp": "None",
@@ -5009,7 +4995,6 @@
       "Stages": [
         {
           "ambientOcclusionMap": "/assets/materials/trim/metal/m_metal_trim_01/t_garage_metal_trim_ao.data.png",
-          "ambientOcclusionMapUseUV": null,
           "baseColorFactor": [
             1,
             0.999989986,
@@ -5017,50 +5002,22 @@
             1
           ],
           "baseColorMap": "/assets/materials/trim/metal/m_metal_trim_01/t_garage_metal_trim_b.color.png",
-          "diffuseMapUseUV": null,
           "instanceDiffuse": true,
           "metallicFactor": 0.349999994,
           "metallicMap": "/assets/materials/trim/metal/m_metal_trim_01/t_garage_metal_trim_m.data.png",
           "normalMap": "/assets/materials/trim/metal/m_metal_trim_01/t_garage_metal_trim_nm.normal.png",
-          "opacityMapUseUV": null,
           "roughnessFactor": 0.800000012,
           "roughnessMap": "/assets/materials/trim/metal/m_metal_trim_01/t_garage_metal_trim_r.data.png",
-          "roughnessMapUseUV": null,
           "vertColor": true
         },
         {
           "ambientOcclusionMapUseUV": 1,
-          "baseColorFactor": null,
           "diffuseMapUseUV": 1,
-          "instanceDiffuse": null,
-          "metallicFactor": null,
           "opacityMapUseUV": 1,
-          "roughnessFactor": null,
-          "roughnessMapUseUV": 1,
-          "vertColor": null
+          "roughnessMapUseUV": 1
         },
-        {
-          "ambientOcclusionMapUseUV": null,
-          "baseColorFactor": null,
-          "diffuseMapUseUV": null,
-          "instanceDiffuse": null,
-          "metallicFactor": null,
-          "opacityMapUseUV": null,
-          "roughnessFactor": null,
-          "roughnessMapUseUV": null,
-          "vertColor": null
-        },
-        {
-          "ambientOcclusionMapUseUV": null,
-          "baseColorFactor": null,
-          "diffuseMapUseUV": null,
-          "instanceDiffuse": null,
-          "metallicFactor": null,
-          "opacityMapUseUV": null,
-          "roughnessFactor": null,
-          "roughnessMapUseUV": null,
-          "vertColor": null
-        }
+        {},
+        {}
       ],
       "annotation": "BUILDINGS",
       "class": "Material",
@@ -5069,7 +5026,6 @@
       "groundType": "METAL",
       "mapTo": "m_metal_trim_01",
       "name": "m_metal_trim_01",
-      "persistentId": "838cee7f-7695-4a92-a040-9969977c40cd",
       "version": 1.5
     },
     "m_metal_wall_corrugate": {
@@ -5219,13 +5175,10 @@
         {
           "ambientOcclusionMap": "/assets/materials/trim/plastic/m_plastic_trim/t_plastic_trim_01_ao.data.png",
           "baseColorMap": "/assets/materials/trim/plastic/m_plastic_trim/t_plastic_trim_01_b.color.png",
-          "diffuseMapUseUV": null,
           "normalMap": "/assets/materials/trim/plastic/m_plastic_trim/t_plastic_trim_01_nm.normal.png",
           "opacityMap": "/assets/materials/trim/plastic/m_plastic_trim/t_plastic_trim_01_o.data.png",
-          "opacityMapUseUV": null,
           "pixelSpecular": true,
           "roughnessMap": "/assets/materials/trim/plastic/m_plastic_trim/t_plastic_trim_01_r.data.png",
-          "roughnessMapUseUV": null,
           "vertColor": true
         },
         {
@@ -5233,25 +5186,11 @@
           "diffuseMapUseUV": 1,
           "opacityMap": "/assets/materials/breakup/t_breakup_general/t_breakup_general_o.data.png",
           "opacityMapUseUV": 1,
-          "pixelSpecular": null,
           "roughnessMap": "/assets/materials/breakup/t_breakup_general/t_breakup_general_r.data.png",
-          "roughnessMapUseUV": 1,
-          "vertColor": null
+          "roughnessMapUseUV": 1
         },
-        {
-          "diffuseMapUseUV": null,
-          "opacityMapUseUV": null,
-          "pixelSpecular": null,
-          "roughnessMapUseUV": null,
-          "vertColor": null
-        },
-        {
-          "diffuseMapUseUV": null,
-          "opacityMapUseUV": null,
-          "pixelSpecular": null,
-          "roughnessMapUseUV": null,
-          "vertColor": null
-        }
+        {},
+        {}
       ],
       "activeLayers": 2,
       "alphaRef": 70,
@@ -5260,7 +5199,35 @@
       "class": "Material",
       "mapTo": "m_plastic_trim",
       "name": "m_plastic_trim",
-      "persistentId": "58af4fda-ddc7-45c0-9fd1-1cd95ff9a327",
+      "translucentBlendOp": "None",
+      "version": 1.5
+    },
+    "m_sm_roadsigns": {
+      "Stages": [
+        {
+          "baseColorMap": "/assets/materials/signage/m_sm_roadsigns/t_sm_roadsigns_b.color.png",
+          "opacityMap": "/assets/materials/signage/m_sm_roadsigns/t_sm_roadsigns_o.data.png",
+          "retroreflectivity": 0.5,
+          "vertColor": true
+        },
+        {
+          "retroreflectivity": null,
+          "vertColor": null
+        },
+        {
+          "retroreflectivity": null,
+          "vertColor": null
+        },
+        {
+          "retroreflectivity": null,
+          "vertColor": null
+        }
+      ],
+      "alphaRef": 128,
+      "alphaTest": true,
+      "class": "Material",
+      "mapTo": "m_sm_roadsigns",
+      "name": "m_sm_roadsigns",
       "translucentBlendOp": "None",
       "version": 1.5
     },
@@ -6084,30 +6051,6 @@
       "persistentId": "a9822729-f1f3-4df6-b564-b762cf7d273d",
       "specularMapUV1": "1",
       "specularStrength0": "1.37255"
-    },
-    "eca_traffic_lights": {
-      "Stages": [
-        {
-          "colorMap": "/assets/materials/baked_props/eca_traffic_lights/eca_traffic_lights_d.dds",
-          "normalMap": "/assets/materials/baked_props/eca_traffic_lights/eca_traffic_lights_n.dds",
-          "specularMap": "/assets/materials/baked_props/eca_traffic_lights/eca_traffic_lights_s.dds",
-          "useAnisotropic": true,
-          "vertColor": true
-        },
-        {},
-        {},
-        {}
-      ],
-      "annotation": "TRAFFIC_SIGNALS",
-      "class": "Material",
-      "groundType": "METAL",
-      "mapTo": "eca_traffic_lights",
-      "materialTag0": "beamng",
-      "materialTag1": "building",
-      "materialTag2": "east_coast_usa",
-      "name": "eca_traffic_lights",
-      "persistentId": "24e2c4d5-f87e-4139-9c2f-676c0755e7f9",
-      "translucentBlendOp": "None"
     }
   },
   "small_island": {
@@ -7150,17 +7093,10 @@
           "vertColor": true
         },
         {
-          "specular": null,
           "vertColor": true
         },
-        {
-          "specular": null,
-          "vertColor": null
-        },
-        {
-          "specular": null,
-          "vertColor": null
-        }
+        {},
+        {}
       ],
       "alphaRef": 60,
       "alphaTest": true,
@@ -7172,7 +7108,6 @@
       "materialTag0": "beamng",
       "materialTag1": "east_coast_usa",
       "name": "eca_genericsigns",
-      "persistentId": "5580c6d9-520d-4aad-9a9e-fdb8916a3ad6",
       "specularStrength0": "0.784314",
       "translucentZWrite": true,
       "version": 1.5
@@ -7550,30 +7485,9 @@
           ],
           "vertColor": true
         },
-        {
-          "baseColorFactor": null,
-          "detailScale": null,
-          "metallicFactor": null,
-          "roughnessFactor": null,
-          "specular": null,
-          "vertColor": null
-        },
-        {
-          "baseColorFactor": null,
-          "detailScale": null,
-          "metallicFactor": null,
-          "roughnessFactor": null,
-          "specular": null,
-          "vertColor": null
-        },
-        {
-          "baseColorFactor": null,
-          "detailScale": null,
-          "metallicFactor": null,
-          "roughnessFactor": null,
-          "specular": null,
-          "vertColor": null
-        }
+        {},
+        {},
+        {}
       ],
       "alphaRef": 104,
       "alphaTest": true,
@@ -7590,7 +7504,6 @@
       "materialTag3": "vegetation",
       "materialTag4": "east_coast_usa",
       "name": "ind_metal_trim",
-      "persistentId": "6fc54099-1c9a-4a9b-995f-74b5a831e70c",
       "specularStrength0": "1.3",
       "specularStrength1": "0.2",
       "translucentBlendOp": "None",
@@ -8519,6 +8432,34 @@
       "translucentBlendOp": "None",
       "version": 1.5
     },
+    "m_lookout_LOD": {
+      "Stages": [
+        {
+          "baseColorMap": "/levels/snowy_mountain/art/snowy_mountain_LODs/s_lookout/t_lookout_LOD_b.color.png",
+          "metallicMap": "/levels/snowy_mountain/art/snowy_mountain_LODs/s_lookout/t_lookout_LOD_m.data.png",
+          "normalMap": "/levels/snowy_mountain/art/snowy_mountain_LODs/s_lookout/t_lookout_LOD_nm.normal.png",
+          "roughnessMap": "/levels/snowy_mountain/art/snowy_mountain_LODs/s_lookout/t_lookout_LOD_r.data.png"
+        }
+      ],
+      "class": "Material",
+      "mapTo": "m_lookout_LOD",
+      "name": "m_lookout_LOD",
+      "version": 1.5
+    },
+    "m_lookout_board_LOD": {
+      "Stages": [
+        {
+          "baseColorMap": "/levels/snowy_mountain/art/snowy_mountain_LODs/s_lookout_board/t_lookout_board_LOD_b.color.png"
+        },
+        {},
+        {},
+        {}
+      ],
+      "class": "Material",
+      "mapTo": "m_lookout_board_LOD",
+      "name": "m_lookout_board_LOD",
+      "version": 1.5
+    },
     "m_metal_new_01": {
       "Stages": [
         {
@@ -8552,7 +8493,6 @@
       "Stages": [
         {
           "ambientOcclusionMap": "/assets/materials/trim/metal/m_metal_trim_01/t_garage_metal_trim_ao.data.png",
-          "ambientOcclusionMapUseUV": null,
           "baseColorFactor": [
             1,
             0.999989986,
@@ -8560,50 +8500,22 @@
             1
           ],
           "baseColorMap": "/assets/materials/trim/metal/m_metal_trim_01/t_garage_metal_trim_b.color.png",
-          "diffuseMapUseUV": null,
           "instanceDiffuse": true,
           "metallicFactor": 0.349999994,
           "metallicMap": "/assets/materials/trim/metal/m_metal_trim_01/t_garage_metal_trim_m.data.png",
           "normalMap": "/assets/materials/trim/metal/m_metal_trim_01/t_garage_metal_trim_nm.normal.png",
-          "opacityMapUseUV": null,
           "roughnessFactor": 0.800000012,
           "roughnessMap": "/assets/materials/trim/metal/m_metal_trim_01/t_garage_metal_trim_r.data.png",
-          "roughnessMapUseUV": null,
           "vertColor": true
         },
         {
           "ambientOcclusionMapUseUV": 1,
-          "baseColorFactor": null,
           "diffuseMapUseUV": 1,
-          "instanceDiffuse": null,
-          "metallicFactor": null,
           "opacityMapUseUV": 1,
-          "roughnessFactor": null,
-          "roughnessMapUseUV": 1,
-          "vertColor": null
+          "roughnessMapUseUV": 1
         },
-        {
-          "ambientOcclusionMapUseUV": null,
-          "baseColorFactor": null,
-          "diffuseMapUseUV": null,
-          "instanceDiffuse": null,
-          "metallicFactor": null,
-          "opacityMapUseUV": null,
-          "roughnessFactor": null,
-          "roughnessMapUseUV": null,
-          "vertColor": null
-        },
-        {
-          "ambientOcclusionMapUseUV": null,
-          "baseColorFactor": null,
-          "diffuseMapUseUV": null,
-          "instanceDiffuse": null,
-          "metallicFactor": null,
-          "opacityMapUseUV": null,
-          "roughnessFactor": null,
-          "roughnessMapUseUV": null,
-          "vertColor": null
-        }
+        {},
+        {}
       ],
       "annotation": "BUILDINGS",
       "class": "Material",
@@ -8612,7 +8524,6 @@
       "groundType": "METAL",
       "mapTo": "m_metal_trim_01",
       "name": "m_metal_trim_01",
-      "persistentId": "838cee7f-7695-4a92-a040-9969977c40cd",
       "version": 1.5
     },
     "m_metal_wall_corrugate": {
@@ -8706,13 +8617,10 @@
         {
           "ambientOcclusionMap": "/assets/materials/trim/plastic/m_plastic_trim/t_plastic_trim_01_ao.data.png",
           "baseColorMap": "/assets/materials/trim/plastic/m_plastic_trim/t_plastic_trim_01_b.color.png",
-          "diffuseMapUseUV": null,
           "normalMap": "/assets/materials/trim/plastic/m_plastic_trim/t_plastic_trim_01_nm.normal.png",
           "opacityMap": "/assets/materials/trim/plastic/m_plastic_trim/t_plastic_trim_01_o.data.png",
-          "opacityMapUseUV": null,
           "pixelSpecular": true,
           "roughnessMap": "/assets/materials/trim/plastic/m_plastic_trim/t_plastic_trim_01_r.data.png",
-          "roughnessMapUseUV": null,
           "vertColor": true
         },
         {
@@ -8720,25 +8628,11 @@
           "diffuseMapUseUV": 1,
           "opacityMap": "/assets/materials/breakup/t_breakup_general/t_breakup_general_o.data.png",
           "opacityMapUseUV": 1,
-          "pixelSpecular": null,
           "roughnessMap": "/assets/materials/breakup/t_breakup_general/t_breakup_general_r.data.png",
-          "roughnessMapUseUV": 1,
-          "vertColor": null
+          "roughnessMapUseUV": 1
         },
-        {
-          "diffuseMapUseUV": null,
-          "opacityMapUseUV": null,
-          "pixelSpecular": null,
-          "roughnessMapUseUV": null,
-          "vertColor": null
-        },
-        {
-          "diffuseMapUseUV": null,
-          "opacityMapUseUV": null,
-          "pixelSpecular": null,
-          "roughnessMapUseUV": null,
-          "vertColor": null
-        }
+        {},
+        {}
       ],
       "activeLayers": 2,
       "alphaRef": 70,
@@ -8747,8 +8641,48 @@
       "class": "Material",
       "mapTo": "m_plastic_trim",
       "name": "m_plastic_trim",
-      "persistentId": "58af4fda-ddc7-45c0-9fd1-1cd95ff9a327",
       "translucentBlendOp": "None",
+      "version": 1.5
+    },
+    "m_roof_slates_square": {
+      "Stages": [
+        {
+          "ambientOcclusionMap": "/assets/materials/tileable/roofing/m_roof_slates_square/t_roof_slates_square_ao.data.png",
+          "baseColorMap": "/assets/materials/tileable/roofing/m_roof_slates_square/t_roof_slates_square_b.color.png",
+          "diffuseMapUseUV": null,
+          "normalMap": "/assets/materials/tileable/roofing/m_roof_slates_square/t_roof_slates_square_nm.normal.png",
+          "opacityMapUseUV": null,
+          "roughnessMap": "/assets/materials/tileable/roofing/m_roof_slates_square/t_roof_slates_square_r.data.png",
+          "roughnessMapUseUV": null,
+          "vertColor": true
+        },
+        {
+          "baseColorMap": "/assets/materials/breakup/t_breakup_general/t_breakup_general_b.color.png",
+          "diffuseMapUseUV": 1,
+          "opacityMap": "/assets/materials/breakup/t_breakup_general/t_breakup_general_o.data.png",
+          "opacityMapUseUV": 1,
+          "roughnessMap": "/assets/materials/breakup/t_breakup_general/t_breakup_general_r.data.png",
+          "roughnessMapUseUV": 1,
+          "vertColor": null
+        },
+        {
+          "diffuseMapUseUV": null,
+          "opacityMapUseUV": null,
+          "roughnessMapUseUV": null,
+          "vertColor": null
+        },
+        {
+          "diffuseMapUseUV": null,
+          "opacityMapUseUV": null,
+          "roughnessMapUseUV": null,
+          "vertColor": null
+        }
+      ],
+      "activeLayers": 2,
+      "class": "Material",
+      "mapTo": "m_roof_slates_square",
+      "name": "m_roof_slates_square",
+      "persistentId": "bbb91587-38ba-4865-91f7-f420a72600c8",
       "version": 1.5
     },
     "m_sign_busstop": {
@@ -8765,6 +8699,32 @@
       "class": "Material",
       "mapTo": "m_sign_busstop",
       "name": "m_sign_busstop",
+      "translucentBlendOp": "None",
+      "version": 1.5
+    },
+    "m_sm_signages": {
+      "Stages": [
+        {
+          "baseColorMap": "/assets/materials/signage/m_sm_signages/t_sm_signages_b.color.png",
+          "opacityMap": "/assets/materials/signage/m_sm_signages/t_sm_signages_o.data.png",
+          "vertColor": true
+        },
+        {
+          "vertColor": null
+        },
+        {
+          "vertColor": null
+        },
+        {
+          "vertColor": null
+        }
+      ],
+      "alphaRef": 128,
+      "alphaTest": true,
+      "class": "Material",
+      "doubleSided": true,
+      "mapTo": "m_sm_signages",
+      "name": "m_sm_signages",
       "translucentBlendOp": "None",
       "version": 1.5
     },
@@ -8798,6 +8758,69 @@
       "translucentZWrite": true,
       "version": 1.5
     },
+    "m_wood_frame_trim_01": {
+      "Stages": [
+        {
+          "baseColorMap": "/assets/materials/trim/wood/m_wood_frame_trim_01/t_wood_frame_trim_01_b.color.png",
+          "roughnessMap": "/assets/materials/trim/wood/m_wood_frame_trim_01/t_wood_frame_trim_01_r.data.png",
+          "vertColor": true
+        },
+        {
+          "ambientOcclusionMap": "/assets/materials/trim/wood/m_wood_frame_trim_01/t_wood_frame_trim_01_ao.data.png",
+          "ambientOcclusionMapUseUV": 1,
+          "diffuseMapUseUV": 1,
+          "normalMapStrength": 2,
+          "opacityFactor": 0.800000012,
+          "opacityMapUseUV": 1,
+          "roughnessMapUseUV": 1
+        },
+        {
+          "normalMap": "/assets/materials/trim/wood/m_wood_frame_trim_01/t_wood_frame_trim_01_nm.normal.png"
+        },
+        {}
+      ],
+      "activeLayers": 2,
+      "alphaRef": 0,
+      "class": "Material",
+      "mapTo": "m_wood_frame_trim_01",
+      "name": "m_wood_frame_trim_01",
+      "translucentBlendOp": "None",
+      "translucentRecvShadows": true,
+      "version": 1.5
+    },
+    "m_wood_frame_trim_paint_01": {
+      "Stages": [
+        {
+          "ambientOcclusionMap": "/assets/materials/trim/wood/m_wood_frame_trim_01/t_wood_frame_trim_01_ao.data.png",
+          "baseColorMap": "/assets/materials/trim/wood/m_wood_frame_trim_01/t_wood_frame_trim_01_b.color.png",
+          "normalMap": "/assets/materials/trim/wood/m_wood_frame_trim_01/t_wood_frame_trim_01_nm.normal.png",
+          "opacityMapUseUV": null,
+          "roughnessMap": "/assets/materials/trim/wood/m_wood_frame_trim_01/t_wood_frame_trim_01_r.data.png",
+          "vertColor": true
+        },
+        {
+          "ambientOcclusionMap": "/assets/materials/trim/wood/m_wood_frame_trim_01/t_wood_frame_trim_01_ao.data.png",
+          "normalMap": "/assets/materials/trim/wood/m_wood_frame_trim_01/t_wood_frame_trim_01_nm.normal.png",
+          "opacityMap": "/assets/materials/trim/wood/m_wood_frame_trim_paint_01/t_wood_frame_trim_01_o.data.png",
+          "opacityMapUseUV": 1,
+          "vertColor": true
+        },
+        {
+          "opacityMapUseUV": null,
+          "vertColor": null
+        },
+        {
+          "opacityMapUseUV": null,
+          "vertColor": null
+        }
+      ],
+      "activeLayers": 2,
+      "class": "Material",
+      "mapTo": "m_wood_frame_trim_paint_01",
+      "name": "m_wood_frame_trim_paint_01",
+      "persistentId": "bab05216-030b-4f67-b175-2f39569caa5c",
+      "version": 1.5
+    },
     "metal_galvanized": {
       "Stages": [
         {
@@ -8806,60 +8829,33 @@
             0.100000001,
             0.100000001
           ],
-          "diffuseMapUseUV": null,
           "metallicFactor": 1,
           "metallicMap": "/assets/materials/tileable/metal/metal_galvanized/t_metal_galvanized_02_m.data.png",
-          "opacityFactor": null,
-          "opacityMapUseUV": null,
           "pixelSpecular": true,
           "roughnessMap": "/assets/materials/tileable/metal/metal_galvanized/t_metal_galvanized_02_r.data.png",
-          "roughnessMapUseUV": null,
           "vertColor": true
         },
         {
           "baseColorMap": "/assets/materials/breakup/t_breakup_general/t_breakup_general_b.color.png",
-          "detailScale": null,
           "diffuseMapUseUV": 1,
-          "metallicFactor": null,
           "opacityFactor": 0.800000012,
           "opacityMap": "/assets/materials/breakup/t_breakup_general/t_breakup_general_o.data.png",
           "opacityMapUseUV": 1,
-          "pixelSpecular": null,
-          "roughnessMapUseUV": 1,
-          "vertColor": null
+          "roughnessMapUseUV": 1
         },
-        {
-          "detailScale": null,
-          "diffuseMapUseUV": null,
-          "metallicFactor": null,
-          "opacityFactor": null,
-          "opacityMapUseUV": null,
-          "pixelSpecular": null,
-          "roughnessMapUseUV": null,
-          "vertColor": null
-        },
-        {
-          "detailScale": null,
-          "diffuseMapUseUV": null,
-          "metallicFactor": null,
-          "opacityFactor": null,
-          "opacityMapUseUV": null,
-          "pixelSpecular": null,
-          "roughnessMapUseUV": null,
-          "vertColor": null
-        }
+        {},
+        {}
       ],
       "alphaRef": 0,
       "annotation": "GUARD_RAIL",
       "class": "Material",
-      "doubleSided": true,
+      "doubleSided": false,
       "dynamicCubemap": true,
       "groundType": "METAL",
       "invertBackFaceNormals": true,
       "mapTo": "metal_galvanized",
       "materialTag0": "metal",
       "name": "metal_galvanized",
-      "persistentId": "0115bd66-7eda-41a7-9541-cd91d5cc3f2e",
       "translucentBlendOp": "None",
       "version": 1.5
     },
@@ -9113,7 +9109,6 @@
         {
           "ambientOcclusionMap": "/assets/materials/tileable/concrete/slabs_large/t_slabs_large_ao.data.png",
           "baseColorMap": "/assets/materials/tileable/concrete/slabs_large/t_slabs_large_b.color.png",
-          "detailNormalMap": "/assets/materials/breakup/curbs/t_asphalt_detail_04.normal.png",
           "detailScale": [
             4,
             2
@@ -9125,27 +9120,9 @@
           "roughnessMap": "/assets/materials/tileable/concrete/slabs_large/t_slabs_large_r.data.png",
           "vertColor": true
         },
-        {
-          "detailScale": null,
-          "normalMapStrength": null,
-          "pixelSpecular": null,
-          "roughnessFactor": null,
-          "vertColor": null
-        },
-        {
-          "detailScale": null,
-          "normalMapStrength": null,
-          "pixelSpecular": null,
-          "roughnessFactor": null,
-          "vertColor": null
-        },
-        {
-          "detailScale": null,
-          "normalMapStrength": null,
-          "pixelSpecular": null,
-          "roughnessFactor": null,
-          "vertColor": null
-        }
+        {},
+        {},
+        {}
       ],
       "alphaRef": 0,
       "annotation": "SIDEWALK",
@@ -9154,7 +9131,6 @@
       "materialTag0": "beamng",
       "materialTag1": "vehicle",
       "name": "slabs_large",
-      "persistentId": "11bccb9e-65d3-4e55-9b8c-3b37f75e4d02",
       "translucent": true,
       "translucentBlendOp": "None",
       "version": 1.5
@@ -9722,6 +9698,70 @@
       "mapTo": "vertcolor_glow",
       "name": "vertcolor_glow",
       "persistentId": "6e8ddf35-01bf-4f21-9b6f-068bc0ee4743",
+      "version": 1.5
+    },
+    "vertexColor_glow": {
+      "Stages": [
+        {
+          "baseColorFactor": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "emissive": true,
+          "emissiveFactor": [
+            1,
+            1,
+            1
+          ],
+          "emissiveIntensityNits": 7000,
+          "pixelSpecular": true,
+          "roughnessFactor": 0.607767701,
+          "vertColor": true,
+          "vertColorEmissive": true
+        },
+        {
+          "baseColorFactor": null,
+          "emissive": null,
+          "emissiveFactor": null,
+          "emissiveIntensityNits": null,
+          "pixelSpecular": null,
+          "roughnessFactor": null,
+          "vertColor": null,
+          "vertColorEmissive": null
+        },
+        {
+          "baseColorFactor": null,
+          "emissive": null,
+          "emissiveFactor": null,
+          "emissiveIntensityNits": null,
+          "pixelSpecular": null,
+          "roughnessFactor": null,
+          "vertColor": null,
+          "vertColorEmissive": null
+        },
+        {
+          "baseColorFactor": null,
+          "emissive": null,
+          "emissiveFactor": null,
+          "emissiveIntensityNits": null,
+          "pixelSpecular": null,
+          "roughnessFactor": null,
+          "vertColor": null,
+          "vertColorEmissive": null
+        }
+      ],
+      "alphaRef": 0,
+      "annotation": "BUILDINGS",
+      "class": "Material",
+      "doubleSided": true,
+      "mapTo": "vertexColor_glow",
+      "materialTag0": "beamng",
+      "materialTag1": "building",
+      "name": "vertexColor_glow",
+      "persistentId": "6244b732-a759-4704-8643-7d48cde33544",
+      "translucentBlendOp": "None",
       "version": 1.5
     },
     "walls_transparent": {

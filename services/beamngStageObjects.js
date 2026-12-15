@@ -25,6 +25,7 @@ import { buildMonumentMeshes, monumentKind, monumentHeight } from './monuments.j
 import { buildMiniRoundaboutMeshes, miniRoundaboutDiameter } from './miniRoundabouts.js';
 import { appendAll } from './keepInPlace.js';
 import { buildRoadSignProps } from './roadSigns.js';
+import { buildSnowGround } from './osmTerrainMaterials.js';
 import {
   buildPlazaMeshes, courtyardPathHalf, courtyardPaved, isCourtyard, isPavedLot, isPlaza, unpavedSurface, plazaSurface,
   PLAZA_MATERIAL, plazaTileM,
@@ -691,6 +692,8 @@ export async function exportFurniture(ex) {
   // (signs switched off in What to build: no speed signs placed along the roads either)
   const settled = settleSigns([...(built('signs') ? buildRoadSignProps(exportTerrainData, squareSize, {
     style: getMarkingStyle(exportTerrainData.roadRules),
+    // (the snow rule the ground and the roads' snow go by: stakes along the roads inside it)
+    snowLand: buildSnowGround(exportTerrainData, exportTerrainData.width * squareSize),
   }).props : []), ...calming.signs, ...curveWarnings.props], {
     index: buildCarriagewayIndex(groundCarriageways),
     groundAt: (x, y) => getTerrainHeightAtWorldXY(x, y, exportTerrainData, squareSize),

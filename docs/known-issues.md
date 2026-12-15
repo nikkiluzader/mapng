@@ -752,3 +752,21 @@ a cache-size change).
   of its own is not), and unmapped ground follows the land cover's smoothed snow edge
   (osmTerrainMaterials.js buildSnowGround; the texture's paintLandCoverSnow holds mapped areas back the same way).
   Draw both with `scratch/bng041/terplot.py <zip> <out.png>` (material layer left, base texture right).
+
+## Signal lamps go dead after rebuilding the shape material library
+
+- **Seen:** 2026-12-03 and again 2026-12-15 (after the rebuild on BeamNG 0.41): `tests/shapeMaterialsSignals.test.mjs`
+  fails; in the game the vehicle signal heads would show East Coast USA's animated cycle texture, not lamps the
+  signal system switches.
+- **Cause:** two materials in the game answer to the name `trafficLight` (West Coast USA's instanced one, East Coast
+  USA's `trafficlight` for its pedestrian head). `scripts/build-shape-material-library.py` takes whichever it meets
+  first, and that changes with the game's files.
+- **Fix:** the script keeps `prop_library/trafficLight` as it stands in the file (its PINNED list) and prints
+  "kept as it stood". Add a name there when another material must not be replaced by a rebuild.
+
+## A new model's tag makes "the model catalogue is well formed" fail
+
+- **Seen:** 2026-12-15, merging the 0.41 models: `maxspeed=30 mph`, `species=Pseudotsuga menziesii`.
+- **Cause:** a tag in `refs/output/tag-library/use/final.json` may not hold a space; and tags that OSM does not have
+  (`man_made=snow_pole`, `hazard=side_road`) must not be invented: check the wiki first (Key:hazard lists the values).
+- **Fix:** correct the tags in `use/final.json`, then `build_organizer.py` and `node scripts/tag-library/from-catalogue.mjs`.

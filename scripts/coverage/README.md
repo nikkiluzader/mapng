@@ -70,6 +70,9 @@ python3 scripts/coverage/addLabels.py <level.zip> test_<suite>_na_east
   under paths" on (`exportOptions` in its meta.json, read by `exportArea.mjs`): the ground under each path is
   smooth along it and level across it, the field beside it keeps its bumps. `EXPORT_OPTS='{"levelPaths":false}'`
   gives the same level with the paths on the ground as surveyed.
+  Since 2026-12-15 also BeamNG 0.41's shared models: North American signs mapped along a road of their own (icy
+  road, dead end, side road, truck crossing), a one-way street with DO NOT ENTER at its far end, a fire lookout, a
+  notice board, and snow stakes along the snow, ice and winter roads.
 
 `addLabels.py` puts the labels in the level (an extension loaded with the mod): every situation's name floats over it
 in game, 250 m round the camera; `mapngTestLabels.toggle()` hides them.

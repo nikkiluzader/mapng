@@ -1,5 +1,5 @@
 {
- "about": "Mapped traffic signs (traffic_sign=*): what each OSM value stands for, and the game's model for it in each sign set (white: the Vienna-convention set, Italy's; americas: East Coast USA's). A value is OSM's own word (hazard, maxspeed, overtaking...) or a country's code (DE:206, US:R1-1); a code's bracket or dash suffix carries its number (DE:274[50] a 50 limit). None: a sign MapNG does not stand (a place-name or route sign). services/roadSigns.js reads this; add codes here, not code there. Footway, cycle path and tram-lane signs, and supplementary plates (DE:10xx), are no road's: left out.",
+ "about": "Mapped traffic signs (traffic_sign=*): what each OSM value stands for, and the game's model for it in each sign set (white: the Vienna-convention set, Italy's; americas: East Coast USA's, with the shared North American signs of BeamNG 0.41 (/assets/meshes/props/urban/signage) for the ones it lacks). A value is OSM's own word (hazard, maxspeed, overtaking...) or a country's code (DE:206, US:R1-1); a code's bracket or dash suffix carries its number (DE:274[50] a 50 limit). None: a sign MapNG does not stand (a place-name or route sign). services/roadSigns.js reads this; add codes here, not code there. Footway, cycle path and tram-lane signs, and supplementary plates (DE:10xx), are no road's: left out.",
  "kinds": {
   "stop": {
    "white": "/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_stop.dae",
@@ -10,7 +10,8 @@
    "americas": "/levels/east_coast_usa/art/shapes/signs_usa/sign_yield.dae"
   },
   "no_entry": {
-   "white": "/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_noentry.dae"
+   "white": "/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_noentry.dae",
+   "americas": "/assets/meshes/props/urban/signage/s_signage_one_way.dae"
   },
   "one_way": {
    "white": "/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_one_way.dae"
@@ -31,19 +32,23 @@
    "white": "/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_no_overtaking_end.dae"
   },
   "dead_end": {
-   "white": "/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_dead_end.dae"
+   "white": "/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_dead_end.dae",
+   "americas": "/assets/meshes/props/urban/signage/s_signage_dead_end.dae"
   },
   "no_vehicles": {
    "white": "/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_restricted.dae"
   },
   "no_parking": {
-   "white": "/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_no_parking.dae"
+   "white": "/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_no_parking.dae",
+   "americas": "/assets/meshes/props/urban/signage/s_signage_no_parking.dae"
   },
   "parking": {
-   "white": "/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_parking.dae"
+   "white": "/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_parking.dae",
+   "americas": "/assets/meshes/props/urban/signage/s_signage_parking.dae"
   },
   "pedestrian_crossing": {
-   "white": "/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_zebra.dae"
+   "white": "/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_zebra.dae",
+   "americas": "/assets/meshes/props/urban/signage/s_signage_ped_xing.dae"
   },
   "keep_right": {
    "white": "/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_keep_right.dae"
@@ -107,7 +112,8 @@
    "white": "/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_warn_low_aircraft.dae"
   },
   "hazard:pedestrians": {
-   "white": "/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_zebra_warning.dae"
+   "white": "/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_zebra_warning.dae",
+   "americas": "/assets/meshes/props/urban/signage/s_signage_ped_xing.dae"
   },
   "hazard:roundabout": {
    "white": "/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_warn_roundabout_warning.dae"
@@ -123,6 +129,24 @@
   },
   "weight_limit": {
    "americas": "/levels/east_coast_usa/art/shapes/signs_usa/sign_weightlimit.dae"
+  },
+  "hazard:ice": {
+   "americas": "/assets/meshes/props/urban/signage/s_signage_bridge_ice_02.dae"
+  },
+  "hazard:trucks": {
+   "americas": "/assets/meshes/props/urban/signage/s_signage_truck_crossing.dae"
+  },
+  "hazard:side_road_right": {
+   "americas": "/assets/meshes/props/urban/signage/s_signage_side_road_warning_01.dae"
+  },
+  "hazard:side_road_left": {
+   "americas": "/assets/meshes/props/urban/signage/s_signage_side_road_warning_02.dae"
+  },
+  "hazard:t_junction": {
+   "americas": "/assets/meshes/props/urban/signage/s_signage_two_direction_arrow.dae"
+  },
+  "hazard:road_closed_ahead": {
+   "americas": "/assets/meshes/props/urban/signage/s_signage_road_closed_ahead.dae"
   }
  },
  "words": {
@@ -158,7 +182,10 @@
   "school_zone": "hazard:pedestrians",
   "children": "hazard:pedestrians",
   "agricultural_vehicles": "hazard:agricultural_vehicles",
-  "steep_slope": "hazard:steep_down"
+  "steep_slope": "hazard:steep_down",
+  "ice": "hazard:ice",
+  "turn": "hazard:curve_left",
+  "turns": "hazard:curves"
  },
  "codes": {
   "DE": {
@@ -382,7 +409,7 @@
    "W1-4": "hazard:curves",
    "W1-5": "hazard:curves",
    "W2-1": "hazard:crossroads",
-   "W2-2": "hazard:crossroads",
+   "W2-2": "hazard:side_road_right",
    "W2-4": "hazard:crossroads",
    "W3-1": "hazard:stop_ahead",
    "W3-2": "hazard:yield_ahead",
@@ -397,7 +424,16 @@
    "W14-1": "dead_end",
    "W14-2": "dead_end",
    "W14-3": "no_overtaking",
-   "W7-1": "hazard:steep_down"
+   "W7-1": "hazard:steep_down",
+   "W8-13": "hazard:ice",
+   "W11-10": "hazard:trucks",
+   "W2-2R": "hazard:side_road_right",
+   "W2-2L": "hazard:side_road_left",
+   "W1-7": "hazard:t_junction",
+   "W20-3": "hazard:road_closed_ahead",
+   "R7-1": "no_parking",
+   "R8-3": "no_parking",
+   "R5-1a": "no_entry"
   }
  }
 }

@@ -28,6 +28,8 @@ import {
 } from './signalApproaches.js';
 import { makeRoadNodeKey } from './roadNetwork.js';
 import { US_SIGN_SHAPES } from './beamngPropLibrary.js';
+import { part } from './tagModels.js';
+import { winterSurface } from './beamngRoadStyles.js';
 import SIGN_CODES from '../data/traffic-signs.json' with { type: 'json' };
 import { fastHypot } from './fastMath.js';
 
@@ -43,6 +45,9 @@ export const SIGN_SETS = {
     unit: 'mph',
     stop: `${ECA}sign_stop.dae`,
     give_way: `${ECA}sign_yield.dae`,
+    // (BeamNG 0.41's shared North American signs: ONE WAY / DO NOT ENTER, facing whoever would turn in at a one-way
+    // street's far end)
+    no_entry: SIGN_CODES.kinds.no_entry.americas,
     speed: {
       5: US_SIGN_SHAPES.speed5.shapeFile,
       25: US_SIGN_SHAPES.speed25.shapeFile,
@@ -75,6 +80,10 @@ const SPEED_SIGN_MIN_WAY_M = 25;
 const ONE_WAY_SIGN_AFTER_M = 8;
 const ONE_WAY_MIN_LENGTH_M = 30;
 const NO_ENTRY_INSIDE_M = 4;
+// Snow stakes (BeamNG 0.41's s_signage_snowstake, 1.5 m of it above the ground): along the roads through permanent
+// snow, one every SNOW_STAKE.spacing metres, the sides in turn, just off the edge. The most stood in one level:
+const SNOW_STAKE = part('SNOW_STAKE');
+const SNOW_STAKE_CAP = 4000;
 // Derived give-way / priority signs: a street meeting a clearly bigger road.
 const PRIORITY_MAJOR_MIN_RANK = 5;   // tertiary and up
 const PRIORITY_MINOR_RANKS = [2, 3, 4]; // living_street, residential, unclassified
@@ -137,7 +146,7 @@ export function mappedSignKinds(tags = {}) {
   return out;
 }
 
-export function buildRoadSignProps(terrainData, squareSize, { style = 'americas' } = {}) {
+export function buildRoadSignProps(terrainData, squareSize, { style = 'americas', snowLand = null } = {}) {
   const junctions = collectJunctionApproaches(terrainData);
   if (!junctions) return { props: [], counts: {} };
   const { graph, projector, roadFeatures, intersections, stopApproaches, yieldApproaches, crossingKeys } = junctions;
@@ -279,8 +288,8 @@ export function buildRoadSignProps(terrainData, squareSize, { style = 'americas'
     }
   }
 
-  // ── One way and no entry (Vienna-convention set) ────────────────────────
-  if (set.one_way) {
+  // ── One way and no entry (the Vienna-convention set both; North America the no entry) ───────────
+  if (set.one_way || set.no_entry) {
     for (const road of roadFeatures) {
       const way = onewayDirection(road.tags);
       if (way === 0 || isRoundabout(road) || !isSignedRoad(road)) continue;
@@ -291,13 +300,13 @@ export function buildRoadSignProps(terrainData, squareSize, { style = 'americas'
       if (!firstEdge) continue;
       const path = walk(entry, firstEdge, ONE_WAY_MIN_LENGTH_M * 2);
       if (path.length < ONE_WAY_MIN_LENGTH_M && path.end) continue;
-      if (isJunction(entry)) {
+      if (set.one_way && isJunction(entry)) {
         const at = pointAlong(path, ONE_WAY_SIGN_AFTER_M);
         if (at) place('one_way', at.x, at.y, at.outward, firstEdge.halfWidth, 'osm');
       }
       // No entry, facing drivers who would turn in at the exit end.
       const lastEdge = exit?.edges.find((e) => e.road === road && otherEnd(e, exit) === nodeOf(geom[geom.length - 2]));
-      if (exit && lastEdge && isJunction(exit)) {
+      if (set.no_entry && exit && lastEdge && isJunction(exit)) {
         const back = walk(exit, lastEdge, NO_ENTRY_INSIDE_M * 2);
         const at = pointAlong(back, NO_ENTRY_INSIDE_M);
         if (at) place('no_entry', at.x, at.y, at.outward, lastEdge.halfWidth, 'osm');
@@ -383,8 +392,44 @@ export function buildRoadSignProps(terrainData, squareSize, { style = 'americas'
     }
   }
 
+  // ── Snow stakes along the roads through permanent snow ──────────────────
+  // (snowLand: the one rule the snow ground, its paint and the snow on the roads go by, in world metres. Not on a
+  // bridge or in a tunnel, not on a carriageway. Service roads and tracks too: they are ploughed by the stakes.)
+  let stakes = 0; let stakeRoads = 0; let stakesCapped = false;
+  {
+    const left = new Map();   // road -> metres to its next stake, and the side it stands on
+    const seen = new Set();
+    for (const node of graph.nodes.values()) for (const e of node.edges) {
+      if (seen.has(e)) continue; seen.add(e);
+      const tags = e.road?.tags || {};
+      if (norm(tags.area) === 'yes' || (tags.bridge && norm(tags.bridge) !== 'no') || (tags.tunnel && norm(tags.tunnel) !== 'no') || norm(tags.covered) === 'yes') continue;
+      // (a road of snow or ice by its tags, surface=snow / ice, winter_road, ice_road: staked whole)
+      const winter = !!winterSurface(tags);
+      if (!winter && !snowLand) continue;
+      const vx = e.to.x - e.from.x; const vy = e.to.y - e.from.y; const L = fastHypot(vx, vy);
+      if (!(L > 0.01)) continue;
+      const st = left.get(e.road) || { next: SNOW_STAKE.spacing / 2, side: 1, any: false };
+      left.set(e.road, st);
+      let d = st.next;
+      for (; d <= L; d += SNOW_STAKE.spacing) {
+        if (stakes >= SNOW_STAKE_CAP) { stakesCapped = true; break; }
+        const off = (e.halfWidth || 2) + SNOW_STAKE.beside;
+        const px = e.from.x + (vx / L) * d + (vy / L) * off * st.side; const py = e.from.y + (vy / L) * d - (vx / L) * off * st.side;
+        st.side = -st.side;
+        if (!isClear(px, py)) continue;
+        const ll = projector.unproject(px, py);
+        const pos = geoToWorld(ll.lat, ll.lng, terrainData, squareSize, 0).map((v) => Math.round(v * 1000) / 1000);
+        if (!winter && !snowLand(pos[0], pos[1])) continue;
+        props.push({ kind: 'snow_stake', shape: SNOW_STAKE.shapeFile, position: pos, yaw: 0, provenance: 'derived' });
+        stakes++; if (!st.any) { st.any = true; stakeRoads++; }
+      }
+      st.next = d - L;
+    }
+  }
+  console.log(`[BeamNG Signs] Snow stakes: ${!stakes ? `none stood: ${snowLand ? 'no road runs through the permanent snow' : 'no permanent snow in the land cover and no mapped glacier here'}, and no road of snow or ice by its tags` : `${stakes} along ${stakeRoads} road(s) through the permanent snow or of snow or ice by their tags, one every ${SNOW_STAKE.spacing} m, the sides in turn, ${SNOW_STAKE.beside} m off the edge; none on bridges, in tunnels or on a carriageway${stakesCapped ? `; stopped at the most for one level (${SNOW_STAKE_CAP})` : ''}`}.`);
+
   const summary = Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ') || 'none';
   const missing = Object.entries(skipped).map(([k, v]) => `${k} ${v}`).join(', ');
-  console.log(`[BeamNG Signs] ${props.length} signs (${summary})${missing ? `; not placed: ${missing}` : ''}.`);
+  console.log(`[BeamNG Signs] ${props.length - stakes} signs (${summary})${missing ? `; not placed: ${missing}` : ''}.`);
   return { props, counts, skipped };
 }

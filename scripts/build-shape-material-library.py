@@ -221,6 +221,19 @@ def main():
     if problems:
         return 1
 
+    # Kept from the file as it stands (PINNED): the signal heads' lamp material is West Coast USA's instanced
+    # 'trafficLight', which the signal system lights; East Coast USA's pedestrian head binds a 'trafficLight' of its
+    # own (an animated cycle texture) that a rebuild would put in its place (2026-12-03, and again 2026-12-15).
+    PINNED = {"prop_library": ["trafficLight"]}
+    if os.path.exists(OUT):
+        before = json.load(open(OUT, encoding="utf-8"))
+        for set_id, names in PINNED.items():
+            for name in names:
+                if name in before.get(set_id, {}):
+                    for k in [k for k in out.get(set_id, {}) if k.lower() == name.lower()]:
+                        del out[set_id][k]
+                    out[set_id][name] = before[set_id][name]
+                    print(f"  kept as it stood: {set_id}/{name}")
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(out, f, indent=2, sort_keys=True)
         f.write("\n")

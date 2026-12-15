@@ -114,3 +114,43 @@ test('parseSignedSpeed keeps the signed unit', () => {
   assert.deepEqual(parseSignedSpeed('DE:zone30'), { value: 30, unit: 'km/h' });
   assert.equal(parseSignedSpeed('DE:urban'), null);
 });
+
+// ── BeamNG 0.41's shared signs ──────────────────────────────────────────
+test('North America: a one-way street gets the DO NOT ENTER sign at its far end, facing whoever would turn in', () => {
+  const props = signs([
+    road('ew', { highway: 'residential' }, [[J, 0.001], [J, J], [J, 0.009]]),
+    road('one', { highway: 'residential', oneway: 'yes' }, [[0.009, J], [J, J]]),   // southbound, ends at the junction
+    road('s', { highway: 'residential' }, [[J, J], [0.001, J]]),
+  ], 'americas');
+  const ne = props.filter((p) => p.kind === 'no_entry');
+  assert.equal(ne.length, 1);
+  assert.match(ne[0].shape, /^\/assets\/meshes\/props\/urban\/signage\/s_signage_one_way\.dae$/);
+  // (north of the junction, inside the one-way street, its face towards the junction: to the south)
+  assert.ok(ne[0].position[1] > 0 && ne[0].position[1] < 12);
+  assert.ok(facing(ne[0])[1] < -0.9);
+  assert.equal(props.filter((p) => p.kind === 'one_way').length, 0);   // (no one-way arrow sign in this set)
+});
+
+test('mapped US signs the old set lacked: dead end, icy bridge, side road, by word and by code', () => {
+  const at = (tags) => signs([road('ew', { highway: 'residential' }, [[J, 0.001], [J, 0.009]]), node('n', { ...tags, direction: 'forward' }, J, J)], 'americas');
+  assert.match(at({ traffic_sign: 'US:W14-1' })[0].shape, /s_signage_dead_end\.dae$/);
+  assert.match(at({ traffic_sign: 'hazard', hazard: 'ice' })[0].shape, /s_signage_bridge_ice_02\.dae$/);
+  assert.match(at({ traffic_sign: 'US:W2-2' })[0].shape, /s_signage_side_road_warning_01\.dae$/);
+  assert.match(at({ traffic_sign: 'US:W11-10' })[0].shape, /s_signage_truck_crossing\.dae$/);
+});
+
+test('snow stakes: along a road inside the permanent snow only, sides in turn, off the carriageway, none on a bridge', () => {
+  const feats = [
+    road('r', { highway: 'secondary' }, [[J, 0.001], [J, 0.009]]),
+    road('b', { highway: 'secondary', bridge: 'yes' }, [[0.008, 0.001], [0.008, 0.009]]),
+  ];
+  const run = (snowLand) => buildRoadSignProps(makeTerrainData(feats), SQ, { style: 'americas', snowLand }).props.filter((p) => p.kind === 'snow_stake');
+  assert.equal(run(null).length, 0);
+  const east = run((x) => x > 0);            // snow over the eastern half
+  assert.ok(east.length >= 15 && east.length <= 20, `${east.length} stakes on ~445 m`);
+  assert.ok(east.every((p) => p.position[0] > 0 && Math.abs(p.position[1]) < 8 && Math.abs(p.position[1]) > 3.5));
+  assert.ok(east.some((p) => p.position[1] > 0) && east.some((p) => p.position[1] < 0));
+  const xs = east.map((p) => p.position[0]).sort((a, b) => a - b);
+  for (let i = 1; i < xs.length; i++) assert.ok(Math.abs(xs[i] - xs[i - 1] - 25) < 0.5);
+  assert.match(east[0].shape, /s_signage_snowstake\.dae$/);
+});
