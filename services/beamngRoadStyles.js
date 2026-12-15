@@ -74,7 +74,76 @@ export const UNPAVED_ROAD_MATERIALS = {
     }, {}, {}, {}],
     annotation: 'GRASS', castShadows: false, materialTag0: 'RoadAndPath', translucent: true, translucentZWrite: true, version: 1.5,
   },
+  // Snow and ice, the game's own since 0.41 (North Cascades, levels/snowy_mountain art/decalroad: m_snow_road,
+  // m_snow_bank; Gridmap's m_gm_ice), over the shared /assets textures those materials use. The grip is the ground's
+  // under the decal (terrain materials SnowPacked and Ice, osmTerrainMaterials.js): a decal carries none.
+  //   snow: a road of packed snow (surface=snow, winter_road=yes): the snow road whole.
+  //   snowCover: the same, part see-through as the game lays it over asphalt: a paved road where it runs through
+  //     permanent snow.
+  //   snowBank: the ploughed bank along such a road's edges.
+  //   ice: an ice road (surface=ice, ice_road=yes).
+  snow: {
+    name: 'mapng_road_snow', mapTo: 'mapng_road_snow', class: 'Material', persistentId: 'b1f6c2a4-6e1d-4f7a-9c3b-2a8d5e7f1c03',
+    Stages: [{
+      ambientOcclusionMap: '/assets/materials/decalroad/wet/m_snow_road/t_snow_road_ao.data.png', baseColorMap: '/assets/materials/decalroad/wet/m_snow_road/t_snow_road_b.color.png',
+      normalMap: '/assets/materials/decalroad/wet/m_snow_road/t_snow_road_nm.normal.png', normalMapStrength: 0.3,
+      roughnessFactor: 0.723, roughnessMap: '/assets/materials/decalroad/wet/m_snow_road/t_snow_road_r.data.png',
+    }, {}, {}, {}],
+    annotation: 'ASPHALT', dynamicCubemap: true, materialTag0: 'RoadAndPath', translucent: true, translucentZWrite: true, version: 1.5,
+  },
+  snowCover: {
+    name: 'mapng_road_snow_cover', mapTo: 'mapng_road_snow_cover', class: 'Material', persistentId: 'b1f6c2a4-6e1d-4f7a-9c3b-2a8d5e7f1c04',
+    Stages: [{
+      ambientOcclusionMap: '/assets/materials/decalroad/wet/m_snow_road/t_snow_road_ao.data.png', baseColorMap: '/assets/materials/decalroad/wet/m_snow_road/t_snow_road_b.color.png',
+      normalMap: '/assets/materials/decalroad/wet/m_snow_road/t_snow_road_nm.normal.png', normalMapStrength: 0.3,
+      opacityFactor: 0.763, opacityMap: '/assets/materials/decalroad/wet/m_snow_road/t_snow_road_o.data.png',
+      roughnessFactor: 0.723, roughnessMap: '/assets/materials/decalroad/wet/m_snow_road/t_snow_road_r.data.png',
+    }, {}, {}, {}],
+    annotation: 'ASPHALT', dynamicCubemap: true, materialTag0: 'RoadAndPath', translucent: true, translucentZWrite: true, version: 1.5,
+  },
+  snowBank: {
+    name: 'mapng_road_snow_bank', mapTo: 'mapng_road_snow_bank', class: 'Material', persistentId: 'b1f6c2a4-6e1d-4f7a-9c3b-2a8d5e7f1c05',
+    Stages: [{
+      ambientOcclusionMap: '/assets/materials/decalroad/snow/t_snow_bank/t_snow_bank_ao.data.png', baseColorMap: '/assets/materials/decalroad/snow/t_snow_bank/t_snow_bank_b.color.png',
+      normalMap: '/assets/materials/decalroad/snow/t_snow_bank/t_snow_bank_nm.normal.png', opacityMap: '/assets/materials/decalroad/snow/t_snow_bank/t_snow_bank_o.data.png',
+      roughnessDetailMap: '/assets/materials/decalroad/snow/t_snow_detail/t_snow_details_r.data.png',
+      roughnessFactor: 0.8, roughnessMap: '/assets/materials/decalroad/snow/t_snow_bank/t_snow_bank_r.data.png',
+    }, {}, {}, {}],
+    annotation: 'ASPHALT', castShadows: false, dynamicCubemap: true, materialTag0: 'RoadAndPath', subSurfaceIntensity: 0,
+    translucent: true, translucentRecvShadows: true, translucentZWrite: true, version: 1.5,
+  },
+  // (the look: the shared snow ground's near-white colour tinted to ice blue, smooth and a little mirror-like, over
+  // Gridmap's ice normal map. Gridmap's own ice colour is a flat mauve grey made for its test pads: it read as a pink
+  // road in the game, 2026-12-15.)
+  ice: {
+    name: 'mapng_road_ice', mapTo: 'mapng_road_ice', class: 'Material', persistentId: 'b1f6c2a4-6e1d-4f7a-9c3b-2a8d5e7f1c06',
+    Stages: [{
+      baseColorFactor: [0.72, 0.84, 0.93, 1], baseColorMap: '/assets/materials/tileable/snow/t_snow_ground/t_snow_ground_b.color.png',
+      metallicFactor: 0.15, normalMap: '/assets/materials/tileable/soil/m_gm_ice/t_gm_ice_nm.normal.png', normalMapStrength: 0.4,
+      roughnessFactor: 0.18,
+    }, {}, {}, {}],
+    annotation: 'ASPHALT', dynamicCubemap: true, materialTag0: 'RoadAndPath', translucent: true, translucentZWrite: true, version: 1.5,
+  },
 };
+
+/**
+ * A road's winter surface from its tags, or null: 'ice' (surface=ice, ice_road=yes), 'snow' (surface=snow,
+ * winter_road=yes). OSM wiki Key:surface, Key:ice_road, Key:winter_road.
+ */
+export function winterSurface(tags = {}) {
+  const s = String(tags.surface ?? '').trim().toLowerCase();
+  if (s === 'ice' || tags.ice_road === 'yes') return 'ice';
+  if (s === 'snow' || tags.winter_road === 'yes') return 'snow';
+  return null;
+}
+
+// The snow over a paved road where it runs through permanent snow, as North Cascades lays it: the snow road decal
+// 16 to 20 m long over the asphalt and under the lines, a 3 m ploughed bank along each edge.
+export const SNOW_COVER_LAYERS = [
+  { name: 'snow_cover', material: 'mapng_road_snow_cover', widthScale: 2.0, offset: 0, renderPriority: 7, textureLength: 18, breakAngle: 1, snowRun: true },
+  { name: 'snow_bank_left', material: 'mapng_road_snow_bank', width: 3, offset: -1.0, isEdge: true, renderPriority: 2, textureLength: 12, breakAngle: 1, snowRun: true },
+  { name: 'snow_bank_right', material: 'mapng_road_snow_bank', width: 3, offset: 1.0, isEdge: true, renderPriority: 2, textureLength: 12, breakAngle: 1, snowRun: true },
+];
 
 /** An unpaved surface's look: { material, overlay? } (overlay: drawn over it, gravel's stones). */
 export function unpavedLook(surface) {
@@ -85,6 +154,8 @@ export function unpavedLook(surface) {
   if (s === 'woodchips') return { material: 'm_dirt_road_flows' };
   if (s === 'sand') return { material: UNPAVED_ROAD_MATERIALS.sand.name };
   if (s === 'grass') return { material: UNPAVED_ROAD_MATERIALS.grass.name };
+  if (s === 'snow') return { material: UNPAVED_ROAD_MATERIALS.snow.name };
+  if (s === 'ice') return { material: UNPAVED_ROAD_MATERIALS.ice.name };
   return { material: GLOBAL_DECAL_MATERIALS.dirtRoad };
 }
 

@@ -806,7 +806,31 @@ function terrain(regionKey) {
     for (const f of [0.15, 0.45, 0.8]) { const [x, y, h] = b.along(foot, f); b.drive(`walker along the footway ${Math.round(f * 100)} %`, x, y, h); }
     for (const f of [0.2, 0.6]) { const [x, y, h] = b.along(cycle, f); b.drive(`rider down the cycleway ${Math.round(f * 100)} %`, x, y, h); }
   }
-  const landCover = (x, y) => (heightAt(x, y) > 250 ? 60 : heightAt(x, y) > 150 ? 20 : y < -350 ? 40 : 10);
+  // Snow and ice (BeamNG 0.41's ground models SNOW, SNOW_PACKED, ICE; added 2026-12-15, no scene had any):
+  //   the summit's cap is permanent snow in the land cover (class 70 above 330 m): the ground Snow, white in the base
+  //     texture; the ridge road and the pass's last metres run into it: packed snow under them and snow laid over the
+  //     asphalt with a ploughed bank along each edge, only inside the cap;
+  //   a mapped glacier on the second peak, where the land cover is bare rock: Snow all the same;
+  //   a winter road over it (winter_road=yes, no surface): a road of packed snow, whole;
+  //   on the flat east: a road tagged surface=snow, and an ice road (ice_road=yes): ice, the slipperiest ground.
+  {
+    b.area(800, 830, 200, 140, { natural: 'glacier', name: 'Glacier on the second peak' });
+    const winter = run(680, 830, 920, 830, 20);
+    way(winter, { highway: 'track', winter_road: 'yes', name: 'Winter road over the glacier' });
+    const snowRoad = run(700, -250, 950, -250, 20);
+    way(snowRoad, { highway: 'unclassified', surface: 'snow', name: 'Snow road' });
+    const iceRoad = run(700, -150, 950, -150, 20);
+    way(iceRoad, { highway: 'unclassified', ice_road: 'yes', name: 'Ice road' });
+    way(run(700, -250, 700, -150, 20), { highway: 'unclassified', name: 'Lane between the snow and ice roads' });
+    label('snow cap (land cover): Snow ground, ridge road under snow with ploughed banks', MTN.x, MTN.y, [120, 0]);
+    label('where the ridge road leaves the snow: asphalt again', MTN.x - 185, MTN.y + 43, [40, 0]);
+    label('mapped glacier on bare rock: Snow; a winter road across it', 800, 830, [90, 0]);
+    label('snow road (surface=snow)', 825, -250, [30, 90]); label('ice road (ice_road=yes)', 825, -150, [30, 90]);
+    for (const [name, line] of [['winter road over the glacier', winter], ['snow road', snowRoad], ['ice road', iceRoad]]) {
+      for (const f of [0.1, 0.6]) { const [x, y, h] = b.along(line, f); b.drive(`driver along the ${name} ${f * 100} %`, x, y, h); }
+    }
+  }
+  const landCover = (x, y) => (heightAt(x, y) > 330 ? 70 : heightAt(x, y) > 250 ? 60 : heightAt(x, y) > 150 ? 20 : y < -350 ? 40 : 10);
   return { b, size: SIZE, heightAt, landCover, meta: { exportOptions: { levelPaths: true } } };
 }
 

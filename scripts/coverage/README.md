@@ -63,7 +63,10 @@ python3 scripts/coverage/addLabels.py <level.zip> test_<suite>_na_east
   it) beside a footway mapped as a tunnel on flat ground (no lid over it: left out, as before).
 - **terrain**: a 350 m mountain with a switchback pass, a steep ridge road, a steep street grid, roads across
   rolling hills, a valley road along a river, and paths on a rough tilted field (a footway along the contour, a
-  cycleway down the slope, a path through a street, a dirt trail). This level is exported with "Level the ground
+  cycleway down the slope, a path through a street, a dirt trail), and snow and ice (2026-12-15, the game's 0.41
+  ground models): a snow cap on the summit from the land cover (Snow ground; the ridge road under snow with
+  ploughed banks, on packed snow, only inside the cap), a mapped glacier on bare rock with a winter road across
+  it, a road tagged `surface=snow` and an ice road. This level is exported with "Level the ground
   under paths" on (`exportOptions` in its meta.json, read by `exportArea.mjs`): the ground under each path is
   smooth along it and level across it, the field beside it keeps its bumps. `EXPORT_OPTS='{"levelPaths":false}'`
   gives the same level with the paths on the ground as surveyed.

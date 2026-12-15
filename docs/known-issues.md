@@ -272,6 +272,13 @@ back on a fresh session, the saved log tail is `scratch/coverage/crash_log_tail.
   `core_modmanager.deactivateMod('<name>')`, then `activateMod('<name>')`; check `readFile` returns the file, then
   `freeroam_freeroam.startFreeroam('/levels/<name>/main.level.json')` (after `returnToMainMenu()` the menu stays drawn
   over the level until `guihooks.trigger('ChangeState', {state = 'play'})`).
+- **Shorter (2026-12-15), and it recovered a load already stuck this way:** while another level (or none) is
+  loaded, `FS:unmount('/mods/<name>.zip')`, replace the zip (`.zip.part`, then `mv`), `FS:mount('/mods/<name>.zip')`,
+  check `FS:fileSize` and `FS:fileExists('/levels/<name>/main/items.level.json')`, then `startFreeroam`. Never
+  replace the zip of the level that is loaded.
+- **0.41.0 shipped without its mesh cache** (the user, 2026-12-15, from BeamNG's QA on Discord: "we forgot to
+  include for this update"): official levels import their COLLADA files on first load (264 s into North Cascades
+  reported). A long first load of an official level is that, not MapNG; a patch is expected.
 - **Also (2026-12-11): the game's UI dead after a load.** The camera or the UI was touched (`setFreeCamera`,
   `ui_visibility`, a screenshot) while `core_gamestate.loading()` was still true: the load finished but the UI (CEF)
   stayed blank from then on, level after level, and the next loads hung at the loading screen. **Rule:** nothing but
@@ -710,3 +717,38 @@ a cache-size change).
   lanes:backward; lanes on a one-way) gets no arrows; the log names the ways ("N approach(es) left without arrows,
   their turn lanes not as many ..."), so the tags can be put right. Roads test level scene Y;
   tests/junctionMarkings.test.mjs.
+
+## "Missing Terrain texture: /" in the log, coloured specks in one ground material up close
+
+- **Seen:** 2026-12-15, the first Snow terrain material: about 90 lines of `TerrainCellMaterial| Missing Terrain
+  texture: /` per level load.
+- **Cause:** a TerrainMaterial with empty texture slots. The game packs all fifteen (ao, baseColor, height, normal,
+  roughness; each Base, Detail, Macro) for every material, used or not: a strength of 0 does not excuse a slot.
+- **Fix:** fill every slot with a real PNG under `/assets/materials/terrain/...` (a dds-only texture is no good for a
+  TerrainMaterial), strengths at 0 where it should not show. tests/snowGround.test.mjs checks the winter materials.
+
+## Snow (or any ground painted late) speckled with pastel colours up close
+
+- **Seen:** 2026-12-15, Kaunertal: the snowfield beside the road grey-white with peach and mauve specks.
+- **Cause:** the snow was painted into the base texture before the satellite's detail was blended in, and the image
+  was of some summer: its grain and colour over the snow were the rocks and the building site under it.
+- **Fix:** the snow is painted after the satellite detail (osmTexture.js, the Game-texture generator). Test exports
+  cache the base texture as `scratch/levelprobe/data/<area>/gametex.png`: delete it after changing the painter.
+
+## An ice road is pink
+
+- **Seen:** 2026-12-15, the terrain test level's ice road, mauve-pink from above.
+- **Cause:** the only shared ice texture, Gridmap's `m_gm_ice`, has a flat mauve-grey base colour made for its
+  test pads.
+- **Fix:** `mapng_road_ice` takes the shared snow ground's near-white colour tinted ice blue, smooth and slightly
+  mirror-like, with Gridmap's ice normal map (beamngRoadStyles.js UNPAVED_ROAD_MATERIALS.ice).
+
+## The texture has snow where the ground material is rock (or the other way round)
+
+- **Seen:** 2026-12-15, Kaunertal: half the base texture white, 1 % of the ground Snow.
+- **Cause:** three passes each asked "is this snow?" their own way: the material layer paints mapped areas (scree,
+  bare rock) first and lets the land cover fill what is left; the texture and the roads asked the land cover alone.
+- **Fix:** one rule: the smallest mapped area round a place decides (a glacier is snow, any other area with a ground
+  of its own is not), and unmapped ground follows the land cover's smoothed snow edge
+  (osmTerrainMaterials.js buildSnowGround; the texture's paintLandCoverSnow holds mapped areas back the same way).
+  Draw both with `scratch/bng041/terplot.py <zip> <out.png>` (material layer left, base texture right).

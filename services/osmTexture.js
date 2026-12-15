@@ -4,12 +4,16 @@ import { blendStrip } from './satelliteDetailStrip.js';
 import { buildRoadNetwork, getEffectiveRoadLayer, mergeLinearRoadSegments } from "./roadNetwork.js";
 import { racewayHalfWidth, estimateRoadCrossSection, buildUrbanRoadClassifier, isOneWayRoad, withoutAssumedParking } from "./roadWidth.js";
 import { readGameTextureBlend, gameTextureBlendStrength, readGameTextureGround } from './gameTextureBlend.js';
-import { WC, steepRockFrom } from "./worldCover.js";
+import { WC, steepRockFrom, snowShareAt, hasLandCoverSnow, SNOW_SHARE_MIN } from "./worldCover.js";
 import { fastHypot } from './fastMath.js';
 import { placeRoadFeatures } from './placedRoads.js';
 import { unpavedSurface } from './plazas.js';
 import { surfaceLotRings, inAnyRing, isSurfaceLot } from './carParks.js';
 import { laneWidthsAlong } from './lanePlacement.js';
+import { areaMatIndex, SNOW_MAT } from './osmTerrainMaterials.js';
+import { winterSurface } from './beamngRoadStyles.js';
+
+const WINTER_ROAD = { snow: '#d9dee5', ice: '#b9ccd8' };
 
 // Colors aligned to OSM Carto style definitions
 // Source: https://github.com/gravitystorm/openstreetmap-carto (landcover.mss / water.mss)
@@ -27,7 +31,7 @@ const COLORS = {
   water: "#667f86",
   wetland: "#7b8d6a",
   swamp: "#687d5f",
-  glacier: "#858e8e",
+  glacier: "#e3e8ee",
   mud: "#8a847d",
 
   // Bare / earth (OSM Carto)
@@ -1096,6 +1100,10 @@ const getRoadPavementColor = (road) => {
   // (by the surface where it says one: a grass track green, a sand road sandy, gravel grey; every unpaved road was the
   // same brown, and the road's own decal over it barely showed: coverage level, 2026-11-24)
   const sur = String(tags.surface ?? "").toLowerCase();
+  // (a road of snow or ice: the white the game's snow road decal has, the pale blue-grey of its ice. Dark under a
+  // white decal, it showed as a dark line from a distance, where the decal fades.)
+  const winter = winterSurface(tags);
+  if (winter) return winter === 'ice' ? WINTER_ROAD.ice : WINTER_ROAD.snow;
   if (sur === "grass") return COLORS.grass;
   if (sur === "sand") return COLORS.sand;
   if (sur === "gravel" || sur === "fine_gravel" || sur === "compacted" || sur === "pebblestone") return COLORS.quarry;
@@ -1899,7 +1907,8 @@ const renderFeaturesToCanvas = (
         // Real sidewalks are ~1.2 m; wider strokes outline every street.
         ctx.lineWidth = 1.2 * SCALE_FACTOR;
       } else if (["footway", "path", "track"].includes(highway)) {
-        ctx.strokeStyle = COLORS.track;
+        const winter = winterSurface(f.tags || {});
+        ctx.strokeStyle = winter ? WINTER_ROAD[winter] : COLORS.track;
         ctx.lineWidth = 1.5 * SCALE_FACTOR;
       } else if (highway === "cycleway" && (!f.tags?.surface || /^(asphalt|paved|chipseal)$/.test(String(f.tags.surface).trim().toLowerCase()))) {
         // (a cycle path: the road's asphalt at the width its surface is drawn (beamngPedestrian.js FOOTPATH_WIDTH_M,
@@ -2130,7 +2139,7 @@ export const GAME_COLORS = {
   forest: "#3f4627", scrub: "#605d37", heath: "#66603f", grass: "#525a31", orchard: "#4b5a2e", farmland: "#7e7361",
   // (a lake's bed under its water: silt and stone, a little darker and greyer than a river's mud)
   lakeBed: "#56544d",
-  water: "#5a544a", wetland: "#4a5430", swamp: "#3f4627", glacier: "#9aa3a5", mud: "#5e5446",
+  water: "#5a544a", wetland: "#4a5430", swamp: "#3f4627", glacier: "#e6eaef", mud: "#5e5446",
   bare: "#8f8676", sand: "#9d8d6f", dirt: "#7e7361", quarry: "#847a69",
   residential: "#555c35", commercial: "#62615c", industrial: "#5d5c58", retail: "#66655f",
   education: "#565e34", military: "#5e5c46", cemetery: "#4f5a30", sport: "#4d5c2e",
@@ -2626,57 +2635,77 @@ export function paintSteepRock(ctx, canvas, terrainData) {
 }
 
 // Permanent snow and glaciers: where ESA WorldCover (read while generating:
-// terrainData.landCover) has snow and ice within a cell, and the satellite
-// image itself is snow-white there (its 10 m cells painted alone came out
-// as white squares, and a 2021 snowfield can be summer gravel in the
-// imagery). The shape is the image's; the land cover keeps white roofs, salt
-// and sand from turning to snow.
+// terrainData.landCover) has snow and ice, to an edge smoothed between its
+// 10 m cells (the cells painted alone came out as white squares).
 const SNOW = [[238, 241, 245], [228, 233, 239], [245, 247, 249], [220, 226, 233]];
 export function paintLandCoverSnow(ctx, canvas, terrainData, satellite) {
   const lc = terrainData?.landCover;
-  if (!lc?.grid || lc.grid.length !== lc.n * lc.n || !(satellite?.width > 0)) return 0;
+  if (!lc?.grid || lc.grid.length !== lc.n * lc.n) return 0;
   const { grid, n } = lc;
-  const snowNear = (r, c) => {
-    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-      const rr = r + dr; const cc = c + dc;
-      if (rr >= 0 && cc >= 0 && rr < n && cc < n && grid[rr * n + cc] === 70) return true;
-    }
-    return false;
-  };
-  const hash = (x, y) => { let k = (x * 374761393 + y * 668265263) | 0; k = Math.imul(k ^ (k >>> 13), 1274126177); return ((k ^ (k >>> 16)) >>> 0) / 4294967296; };
-  let painted = 0;
-  const STRIP = 256;
-  const tmp = document.createElement("canvas");
-  tmp.width = canvas.width;
-  const tctx = tmp.getContext("2d", { willReadFrequently: true });
-  for (let y0 = 0; y0 < canvas.height; y0 += STRIP) {
-    const rows = Math.min(STRIP, canvas.height - y0);
-    const r0 = Math.max(0, Math.floor((y0 / canvas.height) * n) - 1); const r1 = Math.min(n - 1, Math.floor(((y0 + rows) / canvas.height) * n) + 1);
-    let any = false;
-    for (let r = r0; r <= r1 && !any; r++) for (let c = 0; c < n; c++) if (grid[r * n + c] === 70) { any = true; break; }
-    if (!any) continue;
-    tmp.height = rows;
-    tctx.drawImage(satellite, 0, (y0 / canvas.height) * satellite.height, satellite.width, (rows / canvas.height) * satellite.height, 0, 0, canvas.width, rows);
-    const sat = tctx.getImageData(0, 0, canvas.width, rows).data;
-    const img = ctx.getImageData(0, y0, canvas.width, rows);
-    const d = img.data; let changed = false;
-    for (let ty = 0; ty < rows; ty++) {
-      const r = Math.min(n - 1, Math.floor(((y0 + ty + 0.5) / canvas.height) * n));
-      for (let tx = 0; tx < canvas.width; tx++) {
-        if (!snowNear(r, Math.min(n - 1, Math.floor(((tx + 0.5) / canvas.width) * n)))) continue;
-        const i = (ty * canvas.width + tx) * 4;
-        const sr = sat[i], sg = sat[i + 1], sb = sat[i + 2];
-        const lum = 0.3 * sr + 0.59 * sg + 0.11 * sb;
-        if (lum < 196 || Math.max(sr, sg, sb) - Math.min(sr, sg, sb) > 34) continue;   // not snow-white in the image
-        const c = SNOW[Math.floor(hash(tx, y0 + ty) * SNOW.length)];
-        d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
-        changed = true; painted++;
+  // Snow-white inside the snow's edge, the same edge the ground's Snow material is painted to (worldCover.js
+  // snowShareAt), so the look and the ground model agree. (Until the game had a snow ground, 0.41, this pass also
+  // asked the satellite image to be snow-white there: a summer image left a snowfield gravel. The ground is Snow
+  // there now whatever the image's season, so the paint is too.)
+  {
+    if (!hasLandCoverSnow(lc)) return 0;
+    // A mapped area keeps its own ground under the land cover's snow, as it does in the material layer (an OSM area
+    // is painted before the land cover fills what is left: osmTerrainMaterials.js buildOSMLayerMap): mapped scree and
+    // bare rock stay rock though the 2021 land cover had snow lying on them (Kaunertal: half the map white, on ground
+    // the material layer had as rock). Largest first, the smaller area on top; a mapped glacier is snow.
+    let held = null; const MW = Math.min(1024, canvas.width); const MH = Math.min(1024, canvas.height);
+    const b = terrainData?.bounds;
+    if (b && typeof document !== 'undefined') {
+      const list = [];
+      for (const f of terrainData.osmFeatures || []) {
+        if (f.type === 'road' || f.type === 'cliff' || !(f.geometry?.length >= 3)) continue;
+        const m = areaMatIndex(f);
+        if (m < 0) continue;
+        let a2 = 0; const g = f.geometry;
+        for (let i = 0, j = g.length - 1; i < g.length; j = i++) a2 += g[j].lng * g[i].lat - g[i].lng * g[j].lat;
+        list.push({ f, snow: m === SNOW_MAT, area: Math.abs(a2) });
+      }
+      if (list.length) {
+        list.sort((p, q) => q.area - p.area);
+        const mc = document.createElement('canvas'); mc.width = MW; mc.height = MH;
+        const mx = mc.getContext('2d'); mx.fillStyle = '#808080'; mx.fillRect(0, 0, MW, MH);
+        for (const { f, snow } of list) {
+          mx.fillStyle = snow ? '#ffffff' : '#000000';
+          mx.beginPath();
+          for (const ring of [f.geometry, ...(f.holes || [])]) ring.forEach((p, i) => { const q = frameUV(b, p.lat, p.lng); if (i) mx.lineTo(q.u * MW, q.v * MH); else mx.moveTo(q.u * MW, q.v * MH); });
+          mx.fill('evenodd');
+        }
+        const d = mx.getImageData(0, 0, MW, MH).data; mc.width = 0;
+        held = new Uint8Array(MW * MH);   // 1: a mapped area that is not snow
+        for (let i = 0; i < MW * MH; i++) held[i] = d[i * 4] < 64 ? 1 : 0;
       }
     }
-    if (changed) ctx.putImageData(img, 0, y0);
+    const hashN = (x, y) => { let k = (x * 374761393 + y * 668265263) | 0; k = Math.imul(k ^ (k >>> 13), 1274126177); return ((k ^ (k >>> 16)) >>> 0) / 4294967296; };
+    const W = terrainData.width; const hm = terrainData.heightMap?.length === W * W ? terrainData.heightMap : null;
+    const mpp = Number(terrainData.processingMetersPerPixel) > 0 ? Number(terrainData.processingMetersPerPixel) : 1;
+    let count = 0; const ROWS = 256;
+    for (let y0 = 0; y0 < canvas.height; y0 += ROWS) {
+      const rows = Math.min(ROWS, canvas.height - y0);
+      let img = null;
+      for (let ty = 0; ty < rows; ty++) {
+        const fr = ((y0 + ty + 0.5) / canvas.height) * n;
+        for (let tx = 0; tx < canvas.width; tx++) {
+          if (snowShareAt(grid, n, fr, ((tx + 0.5) / canvas.width) * n) < SNOW_SHARE_MIN) continue;
+          if (held && held[Math.min(MH - 1, Math.floor(((y0 + ty + 0.5) / canvas.height) * MH)) * MW + Math.min(MW - 1, Math.floor(((tx + 0.5) / canvas.width) * MW))]) continue;
+          // (ground over 50 degrees holds no snow: rock, as the material is. osmTerrainMaterials.js SNOW_MAX_GRADIENT2)
+          if (hm) {
+            const hx = Math.min(W - 2, Math.max(1, Math.floor(((tx + 0.5) / canvas.width) * W))); const hy = Math.min(W - 2, Math.max(1, W - 1 - Math.floor(((y0 + ty + 0.5) / canvas.height) * W)));
+            const k = hy * W + hx; const gx = (hm[k + 1] - hm[k - 1]) / (2 * mpp); const gz = (hm[k + W] - hm[k - W]) / (2 * mpp);
+            if (gx * gx + gz * gz > 1.42) continue;
+          }
+          img ||= ctx.getImageData(0, y0, canvas.width, rows);
+          const i = (ty * canvas.width + tx) * 4; const c = SNOW[Math.floor(hashN(tx, y0 + ty) * SNOW.length)];
+          img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; count++;
+        }
+      }
+      if (img) ctx.putImageData(img, 0, y0);
+    }
+    return count / (canvas.width * canvas.height);
   }
-  tmp.width = 0;
-  return painted / (canvas.width * canvas.height);
 }
 
 // The satellite's detail laid over a painted texture: each pixel scaled by
@@ -2899,10 +2928,7 @@ export const generateGameTexture = async (terrainData, options = {}) => {
 
   const steep = paintSteepRock(ctx, canvas, terrainData);
   if (steep) console.log(`[Game Texture] Steep ground (over ~45°) painted as rock: ${(steep * 100).toFixed(1)}% of the texture.`);
-  const snow = paintLandCoverSnow(ctx, canvas, terrainData, ground?.image || options.satelliteCanvas || null);
-  if (snow) console.log(`[Game Texture] Snow and ice (ESA WorldCover) painted: ${(snow * 100).toFixed(1)}% of the texture.`);
-
-  // (after the rock and snow, before the water, which is the image already)
+  // (after the rock, before the water, which is the image already)
   // the satellite's fine detail and a little of its colour over the flat
   // classes (Fizz_Mechanic: "a blend of satellite details and the game's
   // texture"): ground with paths, rocks and tufts, still game colours
@@ -2921,6 +2947,11 @@ export const generateGameTexture = async (terrainData, options = {}) => {
     const k = await addSatelliteDetail(ctx, canvas, ground.image, { detail: options.detailStrength, tint: options.tintStrength, classes: ground, strength: gameTextureBlendStrength(blend), spare });
     console.log(k ? `[Game Texture] Satellite detail blended in at ${blend} % (detail ${k.detail.toFixed(2)}, colour ${k.tint.toFixed(2)}).` : `[Game Texture] Satellite detail off (${blend} %): the game's colours only.`);
   }
+  // (the snow after the satellite's detail, not before it: the image is of some summer, and its grain and colour over
+  // the snow were the rocks and the building site under it, pastel specks in the white up close: Kaunertal in the
+  // game, 2026-12-15. The snow keeps its own grain.)
+  const snow = paintLandCoverSnow(ctx, canvas, terrainData, ground?.image || options.satelliteCanvas || null);
+  console.log(snow ? `[Game Texture] Snow and ice (ESA WorldCover) painted over the satellite's detail: ${(snow * 100).toFixed(1)}% of the texture.` : '[Game Texture] Snow and ice: none in the land cover here, none painted.');
 
   // Water: the satellite's own pixels, not a paint (players disliked blue,
   // and a creek looks like the creek). Mapped water (areas, and streams at

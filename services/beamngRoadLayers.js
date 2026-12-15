@@ -9,7 +9,7 @@ import { fastHypot } from './fastMath.js';
 import { generatePersistentId, hashString, sanitizeBeamNGObjectName } from './beamngExportBase.js';
 import {
   UNPAVED_SURFACES, parsePositiveInt, isReverseOneWayRoad, MAJOR_ROAD_MARKINGS, GLOBAL_DECAL_MATERIALS,
-  shouldUseLaneMarkings, shouldUseGrassEdgeBlend, pavingOf, CONCRETE_SURFACES, ROAD_TEMPLATES, unpavedLook,
+  shouldUseLaneMarkings, shouldUseGrassEdgeBlend, pavingOf, CONCRETE_SURFACES, ROAD_TEMPLATES, unpavedLook, winterSurface, SNOW_COVER_LAYERS,
   SURFACE_TEXTURE_LENGTH, pavingStrips, PAVING_MATERIALS, pavingLook, AI_PATH_LAYER, getSurfaceRenderPriority,
 } from './beamngRoadStyles.js';
 import { laneLineShares, offsetNodes } from './beamngWidthTapers.js';
@@ -329,8 +329,10 @@ const EDGE_TEXTURE_CLEAR_SHARE = 1 / 16;
 export const edgeBlendOverlap = (width) => ASPHALT_RIM_FADE_M + EDGE_TEXTURE_CLEAR_SHARE * width + 0.05;
 
 export function getLayeredRoadDecals(centerNodes, highway, tags, styleHalfWidth, parentName, options = {}) {
-  const isUnpaved = UNPAVED_SURFACES.has(tags.surface) || highway === 'track';
-  const laneMarkingsEnabled = shouldUseLaneMarkings(highway, tags);
+  // (a winter road or an ice road with no surface=*: snow or ice all the same, beamngRoadStyles.js winterSurface)
+  const winter = winterSurface(tags);
+  const isUnpaved = UNPAVED_SURFACES.has(tags.surface) || highway === 'track' || !!winter;
+  const laneMarkingsEnabled = !winter && shouldUseLaneMarkings(highway, tags);
   const grassEdgeBlendEnabled = shouldUseGrassEdgeBlend(highway, tags);
   const majorRoad = MAJOR_ROAD_MARKINGS.has(highway);
   const startTrim = options.startTrim || { center: 0, pos: 0, neg: 0 };
@@ -372,7 +374,7 @@ export function getLayeredRoadDecals(centerNodes, highway, tags, styleHalfWidth,
   }).flatMap((layer) => {
     // (an unpaved road by its surface; gravel's stones as a layer over it)
     if (layer.name === 'dirt') {
-      const look = unpavedLook(tags.surface);
+      const look = unpavedLook(winter || tags.surface);
       return [{ ...layer, material: look.material },
         ...(look.overlay ? [{ ...layer, name: 'dirt_overlay', material: look.overlay, widthScale: (layer.widthScale || 1) * 0.85, renderPriority: Math.max(1, (layer.renderPriority || 14) - 1), textureLength: (layer.textureLength || SURFACE_TEXTURE_LENGTH.dirt) / 2, drivability: undefined }] : [])];
     }
@@ -406,6 +408,10 @@ export function getLayeredRoadDecals(centerNodes, highway, tags, styleHalfWidth,
     })
       .map((layer) => ({ ...layer, offset: layer.offset + laneShift })));
   }
+  // (a paved road through permanent snow: the snow laid over it and a ploughed bank along its edges, only over the
+  // nodes in the snow: options.snowNodes, one flag a centre node. A road of snow or ice by its tags is that whole.)
+  const snowNodes = !isUnpaved && options.snowNodes?.length === centerNodes.length && options.snowNodes.some(Boolean) ? options.snowNodes : null;
+  if (snowNodes) layers.push(...SNOW_COVER_LAYERS);
   const decals = [];
 
   for (const layer of layers) {
@@ -440,6 +446,23 @@ export function getLayeredRoadDecals(centerNodes, highway, tags, styleHalfWidth,
           : options.halfAt && options.offsetAt
             ? offsetNodes(centerNodes, (k) => options.offsetAt(k, offset), width)
             : offsetNodes(centerNodes, offset, width);
+    if (layer.snowRun) {
+      // each run of nodes in the snow its own decal (two nodes or more), faded 3 m where the snow begins and ends
+      // along the road, not where the road's piece does
+      for (let k = 0; k < snowNodes.length; k++) {
+        if (!snowNodes[k]) continue;
+        let e = k; while (e + 1 < snowNodes.length && snowNodes[e + 1]) e++;
+        if (e > k) {
+          const run = makeRoadDecal(baseNodes.slice(k, e + 1), 'Layer', parentName, {
+            material: layer.material, renderPriority: layer.renderPriority, breakAngle: layer.breakAngle, textureLength: layer.textureLength,
+            startEndFade: [k > 0 ? 3 : 0, e < snowNodes.length - 1 ? 3 : 0],
+          });
+          if (run) { Object.defineProperty(run, '__layer', { value: layer.name, enumerable: false }); decals.push(run); }
+        }
+        k = e;
+      }
+      continue;
+    }
     const shouldTrimAtJunction = layer.name.startsWith('line_') || layer.name.startsWith('edge_');
     let trimStartM = 0;
     let trimEndM = 0;

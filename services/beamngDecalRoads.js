@@ -45,6 +45,7 @@ import {
   distanceToLine,
 } from './beamngExportBase.js';
 import { exportState, ROAD_NODE_SPACING_M } from './beamngExportState.js';
+import { buildSnowGround } from './osmTerrainMaterials.js';
 import {
   isReverseOneWayRoad, GLOBAL_DECAL_MATERIALS, PAVING_MATERIALS, pavingLook, shouldGenerateDecalRoads, HIGHWAY_STYLE,
   DEFAULT_ROAD_STYLE, getDecalRoadNavMetadata, UNPAVED_ROAD_MATERIALS, ROAD_SKIP, getDecalMergeStyleKey,
@@ -1331,6 +1332,10 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Carriageway splits: ${moved} station(s) of the road graph moved with the drawn branches (the ground is shaped under them).`);
   }
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Carriageway splits: ${splits.points.length ? `${splits.points.length} two-way road(s) dividing into (or joining from) two one-way carriageways, drawn as one road carrying on (no junction trim; each branch starts as its share of the road, eased onto its own line and width over its run; per branch: run m / width at the split m / lanes moved toward the seam m: ${[...splits.plans.entries()].map(([k, pl]) => `${drivableRoads[k]?.sourceFeature?.tags?.name || '?'} ${Math.round(pl.L)}/${(2 * (pl.s0 ?? pl.h)).toFixed(1)}/${(pl.laneIn || 0).toFixed(2)}`).slice(0, 24).join(', ')})` : 'none'}.`);
+  // (where the ground is permanent snow, osmTerrainMaterials.js buildSnowGround: the roads through it get the snow laid
+  // over them)
+  const snowLand = buildSnowGround(terrainData, terrainData.width * squareSize);
+  const snowStat = { roads: 0, nodes: 0 };
   for (let segIndex = 0; segIndex < drivableRoads.length; segIndex++) {
     if (segIndex % 200 === 199) yield;
     const segmentFeature = drivableRoads[segIndex];
@@ -1562,6 +1567,14 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
           endTrim: i === clippedSegments.length - 1 ? endTrimProfile : { center: 0, pos: 0, neg: 0 },
           isRoadStart: i === 0,
           isRoadEnd: i === clippedSegments.length - 1,
+          // (the nodes in permanent snow, on the ground: the snow over the road and its ploughed banks there. None on a
+          // bridge's deck or in a tunnel.)
+          ...(snowLand && !bridgePart && !tunnels.bySeg.has(segIndex) ? (() => {
+            const flags = centerNodes.map((nd) => snowLand(nd[0], nd[1]));
+            const n = flags.filter(Boolean).length;
+            if (n) { snowStat.roads++; snowStat.nodes += n; }
+            return n ? { snowNodes: flags } : {};
+          })() : {}),
           navMetadata: getDecalRoadNavMetadata(highway, renderTags, {
             leftHandTraffic,
             givesWay: geometryHasGiveWay(segmentFeature.geometry, giveWayKeys),
@@ -1630,6 +1643,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
     }
   }
 
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Snow on roads: ${snowLand ? `${snowStat.roads} road piece(s) with snow laid over them and ploughed banks along their edges, over ${snowStat.nodes} node(s) inside the permanent snow (the land cover's, or a mapped glacier); bridges' decks and tunnels left clear` : 'no permanent snow in the land cover and no mapped glacier here, none laid'}. Roads of snow or ice by their tags (surface=snow / ice, winter_road, ice_road) are that whole.`);
   yield;
   // Cul-de-sacs (services/turningCircles.js): a mapped turning circle or loop at a street's dead end, a round bulb of
   // the street's own surface. Its ring is a carriageway of its own, kept apart from the streets (no markings, no

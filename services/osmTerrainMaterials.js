@@ -19,7 +19,8 @@ import { placeRoadFeatures } from './placedRoads.js';
 import { frameUV, isTurned } from './mapFrame.js';
 import { getEffectiveRoadLayer } from './roadNetwork.js';
 import { CURB_ONLY_M, sidewalkSides } from './beamngSidewalks.js';
-import { osmRockAllowed, steepRockFrom } from './worldCover.js';
+import { osmRockAllowed, steepRockFrom, snowShareAt, hasLandCoverSnow, SNOW_SHARE_MIN } from './worldCover.js';
+import { winterSurface } from './beamngRoadStyles.js';
 import { railHalfWidth, railKindOf, undergroundRailIds } from './railways.js';
 import { fastHypot } from './fastMath.js';
 import { stepWidth } from './stepFlights.js';
@@ -27,7 +28,13 @@ import { stepWidth } from './stepFlights.js';
 // ── Material names ─────────────────────────────────────────────────────────
 // Index 0 = DefaultMaterial (satellite base), 1–9 = BeamNG-referenced materials
 // (9 Lawn: mown grass of parks, greens and cemeteries, under short cover only).
-const MATERIAL_NAMES_LIST = ['DefaultMaterial', 'Grass', 'Dirt', 'BeachSand', 'ROCK', 'asphalt', 'GRAVEL', 'Concrete', 'DirtGrass', 'Lawn'];
+// 10 Snow: permanent snow and ice (the game's SNOW ground model, 0.41), where the land cover or a mapped glacier has it.
+// 11 SnowPacked, 12 Ice: under a road of packed snow or ice (ground models SNOW_PACKED, ICE): the tyres' grip there.
+const MATERIAL_NAMES_LIST = ['DefaultMaterial', 'Grass', 'Dirt', 'BeachSand', 'ROCK', 'asphalt', 'GRAVEL', 'Concrete', 'DirtGrass', 'Lawn', 'Snow', 'SnowPacked', 'Ice'];
+export const SNOW_MAT = 10;
+export const SNOW_PACKED_MAT = 11;
+export const ICE_MAT = 12;
+const SNOW_MAX_GRADIENT2 = 1.42;   // (tan 50 degrees, squared: steeper ground holds no snow, it is rock)
 
 // Ordered name list for the .ter material slot array and external consumers.
 export const MATERIAL_NAMES = MATERIAL_NAMES_LIST;
@@ -36,7 +43,7 @@ export const MATERIAL_NAMES = MATERIAL_NAMES_LIST;
 // These are copied from real BeamNG terrain material definitions. During export
 // we keep the detail/macro slots intact and only rewrite the base slots so they
 // point at the generated terrain base in the exported level.
-const REFERENCE_MATERIALS = [
+export const REFERENCE_MATERIALS = [
   {
     internalName: 'Grass',
     template: {
@@ -393,6 +400,100 @@ const REFERENCE_MATERIALS = [
 // west_coast's grass2) in every region: parks and greens are watered.
 REFERENCE_MATERIALS.push({ internalName: 'Lawn', template: { ...REFERENCE_MATERIALS[0].template } });
 
+// Snow: the game's own snow ground since 0.41 (North Cascades, levels/snowy_mountain `snow`: ground model SNOW, deep
+// snow with drag). Its strengths and distances as there. The textures from the game's shared /assets only: that level's
+// own snow textures sit in its folder, and a TerrainMaterial must not reach into another level's folder (see
+// resolveReferenceMaterialsForBiome). The snow's sparkle and grain (normal, roughness) are the shared snow detail the
+// level itself uses; the colour is the base texture's, painted snow-white there (osmTexture.js paintLandCoverSnow).
+REFERENCE_MATERIALS.push({
+  internalName: 'Snow',
+  template: {
+    class: 'TerrainMaterial',
+    annotation: 'SNOW',
+    aoBaseTex: '/levels/east_coast_usa/art/terrains/t_terrain_base_ao.png',
+    aoBaseTexSize: 2048,
+    baseColorBaseTex: '/levels/east_coast_usa/art/terrains/t_terrain_base_b.png',
+    baseColorBaseTexSize: 2048,
+    // (every texture slot filled, with real PNGs from the shared /assets: an empty slot logs "Missing Terrain
+    // texture: /" for each and leaves coloured specks in the snow up close (seen in game, 2026-12-15). The colour
+    // slots are at strength 0; the macro is the shared sand's soft dunes, as drifts.)
+    aoDetailStrength: [0, 0],
+    aoDetailTex: '/assets/materials/terrain/asphalt/t_asphalt_02/t_asphalt_02_ao.png',
+    aoMacroStrength: [0.5, 0],
+    aoMacroTex: '/assets/materials/terrain/sand/t_macro_sand/t_macro_sand_ao.png',
+    aoMacroTexSize: 120,
+    baseColorDetailStrength: [0, 0],
+    baseColorDetailTex: '/assets/materials/terrain/asphalt/t_asphalt_02/t_asphalt_02_b.png',
+    baseColorMacroStrength: [0, 0],
+    baseColorMacroTex: '/assets/materials/terrain/sand/t_macro_sand/t_macro_sand_b.png',
+    baseColorMacroTexSize: 120,
+    detailDistances: [0, 0, 25, 40],
+    groundmodelName: 'SNOW',
+    heightDetailTex: '/assets/materials/terrain/asphalt/t_asphalt_02/t_asphalt_02_h.png',
+    heightMacroTex: '/assets/materials/terrain/sand/t_macro_sand/t_macro_sand_h.png',
+    heightMacroTexSize: 120,
+    normalMacroStrength: [0.5, 0.300000012],
+    normalMacroTex: '/assets/materials/terrain/sand/t_macro_sand/t_macro_sand_nm.png',
+    normalMacroTexSize: 120,
+    roughnessMacroStrength: [0, 0],
+    roughnessMacroTex: '/assets/materials/terrain/sand/t_macro_sand/t_macro_sand_r.png',
+    roughnessMacroTexSize: 120,
+    heightBaseTex: '/levels/east_coast_usa/art/terrains/t_terrain_base_h.png',
+    heightBaseTexSize: 2048,
+    normalBaseTex: '/levels/east_coast_usa/art/terrains/t_terrain_base_nm.png',
+    normalBaseTexSize: 2048,
+    normalDetailStrength: [0.300000012, 0],
+    normalDetailTex: '/assets/materials/decalroad/snow/t_snow_detail/t_snow_details_nm.png',
+    roughnessBaseTex: '/levels/east_coast_usa/art/terrains/t_terrain_base_r.png',
+    roughnessBaseTexSize: 2048,
+    roughnessDetailStrength: [1, 0],
+    roughnessDetailTex: '/assets/materials/decalroad/snow/t_snow_detail/t_snow_details_r.png',
+  },
+});
+
+// SnowPacked and Ice: the ground under a road of packed snow or ice. North Cascades' `snow_packed` (its asphalt
+// detail from the shared /assets, ground model SNOW_PACKED: "packed snow roads, no depth effect" in the game's
+// groundmodels.json); Ice the same ground with the ICE ground model (that level's own ice textures sit in its
+// folder). What the road looks like is its decal's (beamngRoadStyles.js UNPAVED_ROAD_MATERIALS snow, ice).
+const SNOW_PACKED_TEMPLATE = {
+  class: 'TerrainMaterial',
+  annotation: 'ASPHALT',
+  aoBaseTex: '/levels/east_coast_usa/art/terrains/t_terrain_base_ao.png',
+  aoBaseTexSize: 2048,
+  aoDetailTex: '/assets/materials/terrain/asphalt/t_asphalt_02/t_asphalt_02_ao.png',
+  aoMacroTex: '/assets/materials/terrain/asphalt/macro_asphalt/t_macro_asphalt_ao.png',
+  aoMacroTexSize: 40,
+  baseColorBaseTex: '/levels/east_coast_usa/art/terrains/t_terrain_base_b.png',
+  baseColorBaseTexSize: 2048,
+  baseColorDetailStrength: [0.5, 0.25],
+  baseColorDetailTex: '/assets/materials/terrain/asphalt/t_asphalt_02/t_sm_asphalt_02_b.png',
+  baseColorMacroTex: '/assets/materials/terrain/asphalt/macro_asphalt/t_sm_macro_asphalt_b.png',
+  baseColorMacroTexSize: 40,
+  groundmodelName: 'SNOW_PACKED',
+  heightBaseTex: '/levels/east_coast_usa/art/terrains/t_terrain_base_h.png',
+  heightBaseTexSize: 2048,
+  heightDetailTex: '/assets/materials/terrain/asphalt/t_asphalt_02/t_asphalt_02_h.png',
+  heightMacroTex: '/assets/materials/terrain/asphalt/macro_asphalt/t_macro_asphalt_h.png',
+  heightMacroTexSize: 40,
+  macroDistances: [0, 10, 100, 3000],
+  normalBaseTex: '/levels/east_coast_usa/art/terrains/t_terrain_base_nm.png',
+  normalBaseTexSize: 2048,
+  normalDetailStrength: [0.5, 0.150000006],
+  normalDetailTex: '/assets/materials/terrain/asphalt/t_asphalt_02/t_asphalt_02_nm.png',
+  normalMacroStrength: [0.200000003, 0.200000003],
+  normalMacroTex: '/assets/materials/terrain/asphalt/macro_asphalt/t_macro_asphalt_nm.png',
+  normalMacroTexSize: 40,
+  roughnessBaseTex: '/levels/east_coast_usa/art/terrains/t_terrain_base_r.png',
+  roughnessBaseTexSize: 2048,
+  roughnessDetailStrength: [0.5, 0.150000006],
+  roughnessDetailTex: '/assets/materials/terrain/asphalt/t_asphalt_02/t_sm_asphalt_02_r.png',
+  roughnessMacroStrength: [0.5, 0.5],
+  roughnessMacroTex: '/assets/materials/terrain/asphalt/macro_asphalt/t_macro_asphalt_r.png',
+  roughnessMacroTexSize: 40,
+};
+REFERENCE_MATERIALS.push({ internalName: 'SnowPacked', template: SNOW_PACKED_TEMPLATE });
+REFERENCE_MATERIALS.push({ internalName: 'Ice', template: { ...SNOW_PACKED_TEMPLATE, groundmodelName: 'ICE' } });
+
 function normalizeLevelName(value) {
   return String(value || '').toLowerCase();
 }
@@ -609,6 +710,8 @@ export function areaMatIndex(feature) {
   if (nat === 'sand' || nat === 'beach' || nat === 'dune') return 3;
   if (nat === 'bare_rock' || nat === 'rock' || nat === 'scree' || nat === 'cliff') return 4;
   if (nat === 'shingle') return 4;
+  // (a mapped glacier: snow and ice, the game's SNOW ground since 0.41. It fell through to the land cover before.)
+  if (nat === 'glacier') return SNOW_MAT;
   if (nat === 'mud') return 2;
   if (nat === 'water' || nat === 'wetland') return -1;
 
@@ -743,6 +846,7 @@ export function buildOSMLayerMap(terrainData, worldSize, vegetationMask = null, 
     // (water: bare ground under it, which the satellite's greenery (1b) may
     // not turn to grass: grass and weeds grew across the seabed)
     byClass[80] = 0;
+    const anySnow = hasLandCoverSnow(lc); let snowPx = 0; let snowSteep = 0; let snowEdge = 0;
     let filled = 0;
     for (let y = 0; y < size; y++) {
       const gy = Math.min(n - 1, Math.floor(((size - 1 - y) / size) * n)) * n;   // (north-up)
@@ -752,6 +856,22 @@ export function buildOSMLayerMap(terrainData, worldSize, vegetationMask = null, 
         if (layerMap[k] !== 0) continue;
         const cls = grid[gy + Math.min(n - 1, Math.floor((x / size) * n))];
         let m = byClass[cls];
+        // (permanent snow and ice: Snow inside the snow's edge (worldCover.js snowShareAt, smooth between the 10 m
+        // cells), rock where the ground is too steep to hold it, over 50 degrees. Water stays water.)
+        if (anySnow && cls !== 80) {
+          const share = snowShareAt(grid, n, ((size - 1 - y + 0.5) / size) * n, ((x + 0.5) / size) * n);
+          if (share >= SNOW_SHARE_MIN) {
+            m = SNOW_MAT;
+            if (hmLc && x > 0 && y > 0 && x < size - 1 && y < size - 1) {
+              const gx = (hmLc[k + 1] - hmLc[k - 1]) / (2 * metersPerPixel); const gz = (hmLc[k + size] - hmLc[k - size]) / (2 * metersPerPixel);
+              if (gx * gx + gz * gz > SNOW_MAX_GRADIENT2) { m = 4; snowSteep++; }
+            }
+            if (m === SNOW_MAT) snowPx++;
+            layerMap[k] = m; filled++;
+            continue;
+          }
+          if (cls === 70) { m = 4; snowEdge++; }   // (a snow cell outside the smoothed edge: the rock beside it)
+        }
         if (m < 0) continue;
         if (cls === 80) { (noGreen ||= new Uint8Array(size * size))[k] = 1; continue; }
         // (bare ground on a slope: scree and rock)
@@ -763,6 +883,9 @@ export function buildOSMLayerMap(terrainData, worldSize, vegetationMask = null, 
       }
     }
     if (filled) console.log(`[OSM Materials] Land cover (ESA WorldCover) on unmapped ground: ${(filled / (size * size) * 100).toFixed(1)}% of the terrain.`);
+    console.log(anySnow
+      ? `[OSM Materials] Permanent snow and ice (ESA WorldCover): ${(snowPx / (size * size) * 100).toFixed(2)}% of the terrain painted Snow (ground model SNOW); ${snowSteep} px too steep to hold snow (over 50 degrees) and ${snowEdge} px outside the smoothed snow edge left rock.`
+      : '[OSM Materials] Permanent snow and ice: none in the land cover here, no Snow painted from it (a mapped glacier still is).');
   }
 
   // 1b. Ground no OSM area covers stays DefaultMaterial, where no grass
@@ -950,10 +1073,56 @@ const RAIL_VERGE_M = 1.0;
  * where the ground would grow grass. In three passes over all roads, so no
  * road's verge or sidewalk covers another's carriageway.
  */
+/**
+ * Where the ground is permanent snow, for the roads over it: (x, y) in level metres -> true, or null when the map has
+ * none (most maps: nothing is built). The rule the material layer and the base texture are painted by: the smallest
+ * mapped area round the place decides (a glacier is snow, any other area with a ground of its own is not), and where
+ * no area is mapped the land cover's snow edge does (worldCover.js snowShareAt). Roads asked the land cover alone at
+ * first and got snow laid over them across mapped scree, on ground that is rock (Kaunertal, 2026-12-15).
+ */
+export function buildSnowGround(terrainData, worldSize) {
+  const lc = hasLandCoverSnow(terrainData?.landCover) ? terrainData.landCover : null;
+  const { width: size, bounds, osmFeatures = [] } = terrainData || {};
+  const areas = [];
+  let glaciers = 0;
+  for (const f of osmFeatures) {
+    if (f.type === 'road' || f.type === 'cliff' || !(f.geometry?.length >= 3)) continue;
+    const m = areaMatIndex(f);
+    if (m < 0) continue;
+    if (m === SNOW_MAT) glaciers++;
+    areas.push({ f, snow: m === SNOW_MAT });
+  }
+  if (!lc && !glaciers) return null;
+  const toXY = (pt) => { const q = geoToTerrainPx(pt.lat, pt.lng, bounds, size); return [(q.px / size - 0.5) * worldSize, (q.py / size - 0.5) * worldSize]; };
+  const polys = areas.map(({ f, snow }) => {
+    const ring = f.geometry.map(toXY);
+    let a = 0; let x0 = Infinity; let x1 = -Infinity; let y0 = Infinity; let y1 = -Infinity;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      a += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+      if (ring[i][0] < x0) x0 = ring[i][0]; if (ring[i][0] > x1) x1 = ring[i][0]; if (ring[i][1] < y0) y0 = ring[i][1]; if (ring[i][1] > y1) y1 = ring[i][1];
+    }
+    return { ring, snow, area: Math.abs(a), x0, x1, y0, y1 };
+  }).sort((p, q) => p.area - q.area);
+  const inside = (ring, x, y) => {
+    let c = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      if ((ring[i][1] > y) !== (ring[j][1] > y) && x < ((ring[j][0] - ring[i][0]) * (y - ring[i][1])) / (ring[j][1] - ring[i][1]) + ring[i][0]) c = !c;
+    }
+    return c;
+  };
+  return (x, y) => {
+    for (const p of polys) if (x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1 && inside(p.ring, x, y)) return p.snow;
+    return !!lc && snowShareAt(lc.grid, lc.n, (0.5 - y / worldSize) * lc.n, (x / worldSize + 0.5) * lc.n) >= SNOW_SHARE_MIN;
+  };
+}
+
 // The ground under a road by its surface where it says one, else its class's: an unpaved road sat on asphalt (its
 // colour under the half-transparent decal, and the tyres' feel). 1 Grass, 2 Dirt, 3 Sand, 5 asphalt, 6 Gravel,
 // 7 Concrete, 9 Lawn (coverage level, 2026-11-24).
 export function roadGroundMat(tags = {}, classMat = 5) {
+  // (a road of ice or packed snow: surface=ice / snow, ice_road=yes, winter_road=yes)
+  const winter = winterSurface(tags);
+  if (winter) return winter === 'ice' ? ICE_MAT : SNOW_PACKED_MAT;
   const s = String(tags.surface ?? '').trim().toLowerCase();
   if (!s) return classMat;
   // (Lawn, not Grass: on Grass the long field grass grew over the track and hid it; a grass track is a mown strip)
@@ -970,6 +1139,7 @@ export function roadGroundMat(tags = {}, classMat = 5) {
 // breakwater, 3 m for a groyne, as the export stands them up). They grew grass (coverage level, 2026-11-24).
 const MOLE_WIDTH_M = { breakwater: 8, groyne: 3 };
 const ROCK = 4;
+
 function paintMoles(layerMap, terrainData, worldSize) {
   const { width: size, bounds, osmFeatures = [] } = terrainData;
   const mpp = worldSize / size;
@@ -986,7 +1156,7 @@ function paintMoles(layerMap, terrainData, worldSize) {
   }
 }
 
-function paintRoadFootprints(layerMap, terrainData, worldSize) {
+export function paintRoadFootprints(layerMap, terrainData, worldSize) {
   const { width: size, bounds, osmFeatures = [] } = terrainData;
   const metersPerPixel = worldSize / size;
   const toPx = (lat, lng) => geoToTerrainPx(lat, lng, bounds, size);
@@ -1061,12 +1231,22 @@ function paintRoadFootprints(layerMap, terrainData, worldSize) {
   }
   console.log(`[Terrain Materials] Cycle paths: ${asphaltPaths} with asphalt painted under them at their width (untagged, or surface=asphalt / paved); the rest in their own surface=*.`);
   console.log(`[Terrain Materials] Road ground: ${movedRoads} road(s) painted where the export builds them (placement tags: moved off the mapped line, transitions joined to their neighbours); the rest on their mapped line.`);
-  const paint = (road, halfM, mat, onlyOver = null) => {
+  // A road through permanent snow (buildSnowGround: where the ground's Snow is painted) is packed
+  // snow there, whatever it is paved with: segment by segment, so the grip changes where the snow begins. Paths and
+  // steps too. A road of ice by its tags stays ice.
+  const lcSnow = buildSnowGround(terrainData, worldSize);
+  let snowSegs = 0; let snowRoads = 0;
+  const inSnow = (a, b) => lcSnow((((a.px + b.px) / 2) / size - 0.5) * worldSize, (((a.py + b.py) / 2) / size - 0.5) * worldSize);
+  const paint = (road, halfM, mat, onlyOver = null, surface = false) => {
     const halfPx = Math.max(1, halfM / metersPerPixel);
     const { pts } = road;
+    let any = false;
     for (let i = 0; i < pts.length - 1; i++) {
-      rasterizeSegment(layerMap, size, pts[i].px, pts[i].py, pts[i + 1].px, pts[i + 1].py, halfPx, mat, onlyOver);
+      const snowy = surface && lcSnow && mat !== ICE_MAT && mat !== SNOW_PACKED_MAT && inSnow(pts[i], pts[i + 1]);
+      if (snowy) { snowSegs++; any = true; }
+      rasterizeSegment(layerMap, size, pts[i].px, pts[i].py, pts[i + 1].px, pts[i + 1].py, halfPx, snowy ? SNOW_PACKED_MAT : mat, onlyOver);
     }
+    if (any) snowRoads++;
   };
   for (const sq of squares) rasterizePolygon(layerMap, size, sq.ring, sq.mat);
   // railways on the ground (services/railways.js): gravel under the track bed
@@ -1083,7 +1263,9 @@ function paintRoadFootprints(layerMap, terrainData, worldSize) {
   }
   for (const road of roads) paint(road, road.halfWidthM + road.sidewalkM + ROAD_VERGE_M, 6, GRASS_GROWING);
   for (const road of roads) if (road.sidewalkM > 0) paint(road, road.halfWidthM + road.sidewalkM, 7);
-  for (const road of roads) paint(road, road.halfWidthM, road.style.mat);
+  for (const road of roads) paint(road, road.halfWidthM, road.style.mat, null, true);
+  const winterRoads = roads.filter((r) => r.style.mat === ICE_MAT || r.style.mat === SNOW_PACKED_MAT);
+  console.log(`[Terrain Materials] Winter roads: ${winterRoads.filter((r) => r.style.mat === ICE_MAT).length} of ice and ${winterRoads.filter((r) => r.style.mat === SNOW_PACKED_MAT).length} of packed snow by their tags (surface=ice / snow, ice_road, winter_road); ${lcSnow ? `${snowRoads} road(s) on packed snow over ${snowSegs} segment(s) inside the permanent snow` : 'no permanent snow in the land cover and no mapped glacier here, none packed snow from them'}. Ground models ICE and SNOW_PACKED.`);
 }
 
 // ── Image-based layer map builder ──────────────────────────────────────────

@@ -245,3 +245,46 @@ export function openWaterAtEdge(landCover, worldSize, minRunM = 200) {
     return !!east[r];
   };
 }
+
+/**
+ * Permanent snow and ice at a place: the share of WorldCover's snow class (70) round it, between the four nearest
+ * 10 m cells (0 to 1). `fr`, `fc`: the place in cells, rows from the north, 0 at the first cell's near edge (a pixel's
+ * (y + 0.5) / height * n). Snow is where the share is 0.5 or more: an edge that runs smooth between the cells (each
+ * cell taken whole, the snow's edge came out in 10 m squares). One rule for the ground's material, its paint and the
+ * roads over it, so they agree.
+ */
+export const SNOW_SHARE_MIN = 0.5;
+export function snowShareAt(grid, n, fr, fc) {
+  // (the middle and four places three quarters of a cell round it: between the four nearest cells alone the edge
+  // still ran along the cells' sides, in steps)
+  const c0 = snowShare4(grid, n, fr, fc);
+  const r = 0.75;
+  const ring = snowShare4(grid, n, fr - r, fc) + snowShare4(grid, n, fr + r, fc) + snowShare4(grid, n, fr, fc - r) + snowShare4(grid, n, fr, fc + r);
+  return c0 === 0 && ring === 0 ? 0 : 0.5 * c0 + 0.125 * ring;
+}
+function snowShare4(grid, n, fr, fc) {
+  const r = fr - 0.5; const c = fc - 0.5;
+  const r0 = Math.max(0, Math.min(n - 1, Math.floor(r))); const c0 = Math.max(0, Math.min(n - 1, Math.floor(c)));
+  const r1 = Math.min(n - 1, r0 + 1); const c1 = Math.min(n - 1, c0 + 1);
+  const a = grid[r0 * n + c0] === 70; const b = grid[r0 * n + c1] === 70; const d = grid[r1 * n + c0] === 70; const e = grid[r1 * n + c1] === 70;
+  if (!a && !b && !d && !e) return 0;
+  if (a && b && d && e) return 1;
+  const tr = Math.max(0, Math.min(1, r - r0)); const tc = Math.max(0, Math.min(1, c - c0));
+  return (a ? (1 - tr) * (1 - tc) : 0) + (b ? (1 - tr) * tc : 0) + (d ? tr * (1 - tc) : 0) + (e ? tr * tc : 0);
+}
+
+/** Does the land cover hold any permanent snow at all? (most maps: none, and every snow pass is skipped) */
+export function hasLandCoverSnow(landCover) {
+  const g = landCover?.grid;
+  if (!g || g.length !== landCover.n * landCover.n) return false;
+  if (landCover._hasSnow === undefined) { let any = false; for (let i = 0; i < g.length; i++) if (g[i] === 70) { any = true; break; } landCover._hasSnow = any; }
+  return landCover._hasSnow;
+}
+
+/** Permanent snow at a world place (x east, y north from the map's middle), by the rule above. */
+export function snowAtWorld(landCover, worldSize, x, y) {
+  if (!hasLandCoverSnow(landCover)) return false;
+  const n = landCover.n;
+  const wx = typeof worldSize === 'object' ? worldSize.x : worldSize; const wy = typeof worldSize === 'object' ? worldSize.y : worldSize;
+  return snowShareAt(landCover.grid, n, (0.5 - y / wy) * n, (x / wx + 0.5) * n) >= SNOW_SHARE_MIN;
+}

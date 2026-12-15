@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-12-14 (dev ahead of main; **0.3.10 is Latest**, published 2026-12-04 01:42 UTC)
+Last reviewed: 2026-12-15 (dev ahead of main; **0.3.10 is Latest**, published 2026-12-04 01:42 UTC)
 
 The short "now" board: current work, what waits on someone, and checks owed on shipped work. The other tracking
 files: `refs/output/backlog.md` holds everything wanted later, by area; `refs/output/releases.md` what shipped;
@@ -9,6 +9,39 @@ these files; they are never copied.
 
 **"H > X"** below means `refs/output/history.md`, section "Moved from open items, 2026-11-25", sub-section X. That
 is where each item's full text, numbers and file names now live.
+
+## Now: in step with BeamNG 0.41 (the user, 2026-12-15)
+
+The game went to 0.41 (North Cascades, level `snowy_mountain`: snow and ice ground models, baked Hero Roads, 202 new
+shared models). The user's order: the six changes below in this order, **and the new shared models mapped into
+exports**. Findings in refs/output/beamng-master-reference.md section 14; probes in `scratch/bng041/` (scene.py,
+terplot.py); test area `snow_kaunertal` (a glacier road), terrain test level scenes for snow and ice.
+
+1. **Snow and ice ground: done on dev, seen in the game.** Permanent snow (land cover) and mapped glaciers are the
+   Snow terrain material (ground model SNOW); ground over 50 degrees stays rock; one snow edge for the material, the
+   texture and the roads (docs/known-issues.md, four entries of 2026-12-15).
+2. **Snowy and icy roads: done on dev, seen in the game.** Packed snow under a road through snow, snow laid over it
+   with ploughed banks (decals over the shared textures); `surface=snow / ice`, `winter_road`, `ice_road` built whole.
+   Open: bridge decks and tunnels are left clear (a deck's grip is its mesh material's: with step 3); the snow's
+   edge is hard, in 10 m steps smoothed; not driven yet (grip felt from the seat).
+3. **Hero Roads as the official level lays them out: not started.** Groups `hero_roads/<name - uuid>`, decals over
+   the mesh with `overObjects`, fewer DecalRoads underneath, `_snow / _ice / _wet` mesh material variants and
+   surface stamps from the level script (services/heroRoadsLua.js).
+4. **The new shared models into the catalogue and the exports: not started.** 56 signs (`s_signage_*`), guard rails
+   (`s_grail_ref_*`), power poles and lines, fuel pumps, chargers and their prefabs, floodlights, three bridge kits,
+   snow stakes, rural props. `data/game-model-catalogue.json`, `data/osm-tag-library.json`,
+   `refs/output/tag-library/`; each looked at in the game first.
+5. **A conifer biome (Pacific Northwest, alpine): not started.** The Douglas firs are in the level's own folder.
+6. **Roadside drains and overhang lips along cut slopes: not started.**
+
+- **Owed after the game update:** the audit ran clean (1,641 official paths, 0 missing); the generators
+  (`scripts/build-texture-link-targets.py`, the terrain material library) not re-run yet.
+- **My own choice, to confirm:** the snow paint no longer asks the satellite image to be white there (a summer image
+  left a snowfield gravel while the ground under the tyres was snow).
+- **0.41.0 has no mesh cache** (BeamNG's QA, 2026-12-15): first loads of official levels are minutes long until
+  their patch.
+- **Test levels:** the terrain level has new scenes (snow cap, glacier, winter, snow and ice roads): the official
+  set is due a re-upload with scenes Q to Y of the roads level (ask first).
 
 ## Start here (a new session, 2026-11-30)
 

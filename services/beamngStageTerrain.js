@@ -6,7 +6,8 @@ import { isTurned } from './mapFrame.js';
 import JSZip from 'jszip';
 import { createZipCompressor } from './zipCompress.js';
 import { exportTer } from './exportTer.js';
-import { buildTerrainMaterials } from './osmTerrainMaterials.js';
+import { buildTerrainMaterials, buildSnowGround } from './osmTerrainMaterials.js';
+import { winterSurface } from './beamngRoadStyles.js';
 import { planPools, poolFootprints, squareOpens } from './pools.js';
 import { planFountains, fountainFootprints } from './fountains.js';
 import { planPitches, pitchFootprints } from './sportsFields.js';
@@ -436,24 +437,31 @@ export async function exportTerrainFile(ex) {
     const n = exportTerrainData.width;
     const UNPAVED = new Set(['unpaved', 'gravel', 'fine_gravel', 'dirt', 'earth', 'ground', 'grass', 'sand', 'mud', 'compacted', 'pebblestone', 'woodchips']);
     let painted = 0;
+    // (a road of snow or ice by its tags keeps the painter's ground, SnowPacked or Ice; a paved road is packed snow, not
+    // asphalt, over the segments in permanent snow: osmTerrainMaterials.js buildSnowGround, the rule the painter used)
+    const snowPackedLayer = (pbrResult?.materialNames || []).indexOf('SnowPacked');
+    const snowGround = snowPackedLayer >= 0 ? buildSnowGround(exportTerrainData, n * squareSize) : null;
+    let snowPainted = 0;
     for (const cw of groundWithRings) {
-      if (UNPAVED.has(String(cw.tags?.surface || '').toLowerCase()) || cw.highway === 'track' || cw.highway === 'path') continue;
+      if (UNPAVED.has(String(cw.tags?.surface || '').toLowerCase()) || cw.highway === 'track' || cw.highway === 'path' || winterSurface(cw.tags || {})) continue;
       const nodes = cw.nodes || []; const reach = (cw.half || 3) + ROAD_LAYER_MARGIN_M;
       for (let i = 0; i + 1 < nodes.length; i++) {
         const [ax, ay] = nodes[i]; const [bx, by] = nodes[i + 1];
         const L = fastHypot(bx - ax, by - ay);
         if (L < 1e-6) continue;
         const ux = (bx - ax) / L; const uy = (by - ay) / L;
+        const layer = snowGround && snowGround((ax + bx) / 2, (ay + by) / 2) ? snowPackedLayer : asphaltLayer;
         for (let s = 0; s <= L; s += squareSize / 2) {
           for (let d = -reach; d <= reach; d += squareSize / 2) {
             const x = ax + ux * s - uy * d; const y = ay + uy * s + ux * d;
             const c = Math.round(x / squareSize + n / 2); const r = Math.round(y / squareSize + n / 2);
-            if (c >= 0 && c < n && r >= 0 && r < n && terLayerMap[r * n + c] !== asphaltLayer) { terLayerMap[r * n + c] = asphaltLayer; painted++; }
+            if (c >= 0 && c < n && r >= 0 && r < n && terLayerMap[r * n + c] !== layer) { terLayerMap[r * n + c] = layer; painted++; if (layer === snowPackedLayer) snowPainted++; }
           }
         }
       }
     }
     if (pbrResult) pbrResult.roadLayerPixels = painted;
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Road ground to the drawn edge: ${painted} square(s) painted under paved roads, ${snowPainted} of them packed snow (roads through permanent snow); roads of snow or ice by their tags keep the ground the painter gave them.`);
   }
   const tunnelHoles = decalRoads.tunnels?.holes || [];
   if (tunnelHoles.length > 0) {
