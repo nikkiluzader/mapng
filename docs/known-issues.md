@@ -770,3 +770,18 @@ a cache-size change).
 - **Cause:** a tag in `refs/output/tag-library/use/final.json` may not hold a space; and tags that OSM does not have
   (`man_made=snow_pole`, `hazard=side_road`) must not be invented: check the wiki first (Key:hazard lists the values).
 - **Fix:** correct the tags in `use/final.json`, then `build_organizer.py` and `node scripts/tag-library/from-catalogue.mjs`.
+
+## The app stops answering on the street map in a large window
+
+- **Seen:** 2026-12-15 (mcct, a 21:9 screen, 0.3.11 desktop): choosing an area was laggy, then the window froze for
+  minutes; again after a restart. Reproduced in the web build at 3440 x 1380 over Poland: one zoom step in from the
+  country view and the page answered nothing for over seven minutes.
+- **Cause:** MapNG's own street map is drawn in the page (protomaps-leaflet). The renderer keeps the placed labels of
+  16 tiles per zoom and drops the farthest tile's when a 17th is laid out. A large window shows 80 tiles and more:
+  laying out one drops another still on screen, a label over a tile edge has that one drawn again, it is laid out
+  again and drops a third, without end, on the main thread (the paused stack: layout > onTilesInvalidated >
+  rerenderTile > renderTile > layout).
+- **Fix:** services/ownBaseMap.js gives the layer room for every tile the screen can show, with a ring, twice
+  (`labelledTilesFor`, `roomForLabels`); a test checks the renderer still takes the count there. Check with
+  `BYPASS=... W=3440 H=1380 node scratch/verify-pw/lag_street.mjs` (zooms and drags over Poland with the CPU slowed
+  four times; before: "page not answering", after: longest task 0.25 s).
