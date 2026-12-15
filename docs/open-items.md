@@ -282,6 +282,18 @@ is where each item's full text, numbers and file names now live.
   piece meets a narrow one). Next: ask Toma for the spot (or the camera position) and the export it was taken in. Plots and
   tools: scratch/reports/toma1213/ (marks.py top view of roads and lines, signs.png); their zip in the session
   scratchpad only.
+- **Toma's "big report", 2026-12-14** (answering "is this the right export?"; level v_kr_v_s_pr, 8192 at 0.5 m in 16
+  chunks, zip 245 MB + report + kaunas.osm on the message; "confirmed to be in this export"; each shot comes with a
+  map shot marking the place; copies in the session scratchpad d1214, sheet_a/b/c.jpg). Not looked into yet:
+  - *The knots:* an edge line running across all lanes of a carriageway and round its ends in a box (shot a1), at
+    a place where the asphalt changes shade (a road piece's end).
+  - *Rows of grey triangles across the whole carriageway* for some 50 m by a bus stop (a3): a marking or decal
+    drawn as a sawtooth pattern.
+  - *A double solid centre line through a turn arrow* (b1).
+  - *Two sidewalk areas placed by hand not built* (b3): bare ground where paving should join a paved strip.
+  - *Centre line missing* over a stretch where the double line should carry on (c1, c3; c4 has it drawn in red),
+    with lane lines converging in a point there. "More or less in the same place" as the knots.
+  - Also said: on bigger exports "black splotches on the texture and a bunch of road decals don't appear".
 - **Road mode: "No way along the roads to there"** (glitter_shitter 2026-12-13, desktop 0.3.11-dev.4, Araku Valley
   road, India): not reproduced (scratch/verify-pw/e2e_road_araku.mjs routes along that road before and after).
   On dev b1d27785: a box read again routes over its own roads, a wider read when no way is found, and a message of
