@@ -577,3 +577,22 @@ a cache-size change).
 - **Also:** a click more than 250 m from any drivable road said "No way along the roads"; it now says there is no
   drivable road near (error_noRoadNear). The log line "[Road mode] no way: ..." gives both distances.
 
+## Painted lines running across the road at a piece's end ("knots")
+
+- **Seen:** thecoachtoma, Discord 2026-12-13 and 12-14, Kaunas (their own OSM file with placement and lane-width
+  tags): at the end of a road piece an edge line runs across all the lanes, or overshoots the end, crosses and comes
+  back; a patch of bare ground at the joint. 15 bent lines in their 8192 level (v_kr_v_s_pr).
+- **Recognise it:** in the level's DecalRoads, a line (m_line_white...) whose last or first node is mirrored to the
+  other side of its road: a turn of 90 degrees or more at the end (scratch/reports/toma1213/bends.py lists them;
+  marks.py draws a box).
+- **Cause:** a piece's centre line can end in two nodes a few centimetres apart, the last a hair behind the one
+  before. Three places read the direction from that pair alone: offsetNodes (every line beside the road), the move
+  of a placed way's nodes off its mapped line, and the end carried past a joint for a placed piece (up to 4 m, then
+  carried back up the road). 
+- **Fix:** services/beamngWidthTapers.js steadyDirAt (the direction from nodes at least 0.3 m apart), used in all
+  three. Toma's map rebuilt: 15 bent lines down to 3 (scratch/reports/toma1213/k54_cmp.jpg).
+- **Left:** V. Krėvės pr. piece 24's edge line steps back 0.14 m where the road narrows 4 m in 3 m; Pramonės pr.
+  piece 95's edge lines turn 48 and 65 degrees at a taper. Not looked at.
+- **Test areas:** toma_full (the whole map, flat ground), toma_chunk11; scratch/reports/toma1213/crop.py cuts a
+  smaller area from a bigger one. The 512 px zip of 2026-12-13 (pramon_s_pr) does not have the knots.
+

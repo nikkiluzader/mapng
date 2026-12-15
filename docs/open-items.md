@@ -285,8 +285,9 @@ is where each item's full text, numbers and file names now live.
 - **Toma's "big report", 2026-12-14** (answering "is this the right export?"; level v_kr_v_s_pr, 8192 at 0.5 m in 16
   chunks, zip 245 MB + report + kaunas.osm on the message; "confirmed to be in this export"; each shot comes with a
   map shot marking the place; copies in the session scratchpad d1214, sheet_a/b/c.jpg). Not looked into yet:
-  - *The knots:* an edge line running across all lanes of a carriageway and round its ends in a box (shot a1), at
-    a place where the asphalt changes shade (a road piece's end).
+  - *The knots:* **fixed on dev 2026-12-14** (docs/known-issues.md, "Painted lines running across the road"):
+    15 bent lines in their level, 3 left in a rebuild of their map (two small ones at tapers, not looked at). Not
+    seen in the game yet; no scene in the test levels yet (owed).
   - *Rows of grey triangles across the whole carriageway* for some 50 m by a bus stop (a3): a marking or decal
     drawn as a sawtooth pattern.
   - *A double solid centre line through a turn arrow* (b1).

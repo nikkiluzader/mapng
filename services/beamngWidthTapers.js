@@ -251,6 +251,25 @@ export function findWidthTapers(ways, { crossedAt = null, onMapped = null } = {}
   return out;
 }
 
+const OFFSET_DIR_MIN_M = 0.3;   // nodes closer than this to a node do not give its direction (steadyDirAt)
+/**
+ * A line's direction at node i ([dx, dy], not unit length), from the nodes before and after it that lie at least
+ * OFFSET_DIR_MIN_M away. A piece's line can end in two nodes a few centimetres apart, the second a hair behind the
+ * first (an end moved onto its joint; a resampled line's last step). Read from that pair alone the direction is noise
+ * or points backwards: a line laid beside the road turned over to the far side there, a placed way's end was moved the
+ * wrong way, and an end carried on past its joint was carried back up the road instead, each edge line then running
+ * across all the lanes (thecoachtoma, Discord 2026-12-13 and 12-14, Kaunas: "knots").
+ */
+export function steadyDirAt(nodes, i) {
+  const far = (k) => fastHypot(nodes[k][0] - nodes[i][0], nodes[k][1] - nodes[i][1]) >= OFFSET_DIR_MIN_M;
+  let a = i; while (a > 0 && !far(a)) a--;
+  let b = i; while (b < nodes.length - 1 && !far(b)) b++;
+  if (!far(a)) a = i;
+  if (!far(b)) b = i;
+  // (every node within reach: the neighbours as they are)
+  if (a === b) { a = Math.max(0, i - 1); b = Math.min(nodes.length - 1, i + 1); }
+  return [nodes[b][0] - nodes[a][0], nodes[b][1] - nodes[a][1]];
+}
 export function offsetNodes(nodes, offsetArg, halfWidthArg) {
   if (nodes.length < 2) return [];
   const out = [];
@@ -259,11 +278,8 @@ export function offsetNodes(nodes, offsetArg, halfWidthArg) {
   const halfOf = typeof halfWidthArg === 'function' ? halfWidthArg : () => halfWidthArg;
   for (let i = 0; i < nodes.length; i++) {
     const offset = offsetOf(i); const halfWidth = halfOf(i);
-    const prev = nodes[Math.max(0, i - 1)];
-    const next = nodes[Math.min(nodes.length - 1, i + 1)];
-    const dx = next[0] - prev[0];
-    const dy = next[1] - prev[1];
-
+    // (the line's direction here read from nodes far enough apart: steadyDirAt)
+    const [dx, dy] = steadyDirAt(nodes, i);
     const len = fastHypot(dx, dy);
     const nx = len > 1e-6 ? -dy / len : 0;
     const ny = len > 1e-6 ? dx / len : 0;

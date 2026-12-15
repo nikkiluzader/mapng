@@ -51,7 +51,7 @@ import {
   buildStableDecalHalfWidthMap, hasWidthTags, getDecalWidthCorridorKey, getMergedRoadRenderTags,
   getEndpointTrimProfile,
 } from './beamngRoadStyles.js';
-import { laneLineShares, sharesFromAcross, findWidthTapers, mappedLaneWidthEnds } from './beamngWidthTapers.js';
+import { laneLineShares, sharesFromAcross, findWidthTapers, mappedLaneWidthEnds, steadyDirAt } from './beamngWidthTapers.js';
 import { clipGeometryToMargin, easeTightNodes, resampleGeometryToSpacing, chunkPolyline } from './beamngRoadNodes.js';
 import {
   isBridgeRoad, getMarkingStyle, EDGE_LINE_INSET_M, markingLaneCounts, acrossCounts, getLayeredRoadDecals,
@@ -1469,10 +1469,12 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
           const orig = centerNodes.map((nd) => [nd[0], nd[1]]);
           centerNodes.forEach((nd, k) => {
             if (!moves[k]) return;
-            const a = orig[Math.max(0, k - 1)]; const b = orig[Math.min(orig.length - 1, k + 1)];
-            const L = fastHypot(b[0] - a[0], b[1] - a[1]) || 1;
-            nd[0] = Math.round((orig[k][0] - ((b[1] - a[1]) / L) * moves[k]) * 1000) / 1000;
-            nd[1] = Math.round((orig[k][1] + ((b[0] - a[0]) / L) * moves[k]) * 1000) / 1000;
+            // (the line's direction from nodes far enough apart: two end nodes a few cm apart gave a direction of
+            // noise, and the end was moved the wrong way: beamngWidthTapers.js steadyDirAt)
+            const [ddx, ddy] = steadyDirAt(orig, k);
+            const L = fastHypot(ddx, ddy) || 1;
+            nd[0] = Math.round((orig[k][0] - (ddy / L) * moves[k]) * 1000) / 1000;
+            nd[1] = Math.round((orig[k][1] + (ddx / L) * moves[k]) * 1000) / 1000;
             // (a node on the ground at the ground's height where it now stands: on a slope with the terrain left
             // untouched it kept its old height and stood off the ground)
             if (!bridges.bySeg.get(segIndex) && !tunnels.bySeg.has(segIndex)) nd[2] = Math.round((getTerrainHeightAtWorldXY(nd[0], nd[1], terrainData, squareSize) + 0.1) * 1000) / 1000;
@@ -1491,21 +1493,20 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
         if (!placed && !placements.has(other.k)) continue;
         // (this piece's end as drawn, after its move off the line: an offset easing in over the end turns its last
         // stretch and its square end face with it, 5 degrees at the Savanoriu pr. joint, a 1 m wedge across 12 m)
-        const e0 = atStart ? centerNodes[0] : centerNodes[centerNodes.length - 1];
-        const e1 = atStart ? centerNodes[1] : centerNodes[centerNodes.length - 2];
-        const eL = fastHypot(e0[0] - e1[0], e0[1] - e1[1]) || 1;
-        const mine = [(e0[0] - e1[0]) / eL, (e0[1] - e1[1]) / eL]; const theirs = endDir(other.k, other.atStart);
+        // (outward at this end, from nodes far enough apart: the last two can lie a few cm apart, the last a hair
+        // behind, and the end was then carried 4 m back up the road: steadyDirAt)
+        const eAt = atStart ? 0 : centerNodes.length - 1;
+        const eD = steadyDirAt(centerNodes, eAt); const eL = fastHypot(eD[0], eD[1]) || 1;
+        const mine = atStart ? [-eD[0] / eL, -eD[1] / eL] : [eD[0] / eL, eD[1] / eL]; const theirs = endDir(other.k, other.atStart);
         if (!theirs) continue;
         // (straight on, the two outward directions oppose: the bend is how far they are from that)
         const cosB = Math.max(-1, Math.min(1, -(mine[0] * theirs[0] + mine[1] * theirs[1])));
         const bend = Math.acos(cosB);
         if (bend < 0.02) continue;
         const nd = atStart ? centerNodes[0] : centerNodes[centerNodes.length - 1];
-        const nx = atStart ? centerNodes[1] : centerNodes[centerNodes.length - 2];
         const off = placed ? Math.abs(placementAt(placed, nd[0], nd[1])) : 0;
         const reach = Math.min(4, (nd[3] + off) * Math.tan(bend / 2) + 0.3);
-        const L = fastHypot(nd[0] - nx[0], nd[1] - nx[1]) || 1;
-        const ext = [Math.round((nd[0] + ((nd[0] - nx[0]) / L) * reach) * 1000) / 1000, Math.round((nd[1] + ((nd[1] - nx[1]) / L) * reach) * 1000) / 1000, nd[2], nd[3]];
+        const ext = [Math.round((nd[0] + mine[0] * reach) * 1000) / 1000, Math.round((nd[1] + mine[1] * reach) * 1000) / 1000, nd[2], nd[3]];
         if (atStart) { centerNodes.unshift(ext); if (halfAt) halfAt.unshift(halfAt[0]); } else { centerNodes.push(ext); if (halfAt) halfAt.push(halfAt[halfAt.length - 1]); }
       }
       const bridgePart = bridges.bySeg.get(segIndex);
