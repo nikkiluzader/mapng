@@ -1,6 +1,9 @@
 # MapNG open items
 
-Last reviewed: 2026-12-15 (dev ahead of main; **0.3.10 is Latest**, published 2026-12-04 01:42 UTC)
+Last reviewed: 2026-12-15 (main = dev at bdd5b476; **0.3.11 is Latest**, published 2026-12-15 17:23 UTC)
+
+**Owed after 0.3.11:** the official test-level set re-uploaded (ask first); the Windows installer and portable
+build not run; the catalogue backups refreshed after the user's look through the organiser; snow and ice not driven.
 
 The short "now" board: current work, what waits on someone, and checks owed on shipped work. The other tracking
 files: `refs/output/backlog.md` holds everything wanted later, by area; `refs/output/releases.md` what shipped;
