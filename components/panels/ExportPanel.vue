@@ -1392,7 +1392,7 @@ const exportInputs = computed(() => JSON.stringify({
   baseTexture: beamNGBaseTexture.value, pbr: beamNGPbrSource.value, roads: beamNGRoadType.value,
   backdrop: beamNGBackdropSource.value, gpxz: beamNGBackdropSource.value === 'gpxz' ? String(props.gpxzApiKey || '').length : 0,
   buildings: beamNGIncludeBuildings.value, water: beamNGIncludeWater.value, trees: beamNGIncludeTrees.value,
-  forest: beamNGForestDensity.value, rocks: beamNGIncludeRocks.value, caps: beamNGSafeCaps.value, parking: beamNGAssumeParking.value, followSurvey: beamNGFollowSurvey.value, levelPaths: beamNGLevelPaths.value, winter: beamNGWinterWonderland.value, decalWalks: beamNGDecalSidewalks.value, roadSurface: beamNGRoadSurface.value, curb: beamNGCurbHeight.value, treeKinds: beamNGTreeKindsOff.value.join(','), treeSwaps: beamNGTreeSwaps.value.join(','), treeModels: beamNGTreeModelsOff.value.join(','),
+  forest: beamNGForestDensity.value, rocks: beamNGIncludeRocks.value, caps: beamNGSafeCaps.value, parking: beamNGAssumeParking.value, followSurvey: beamNGFollowSurvey.value, levelPaths: beamNGLevelPaths.value, winter: beamNGWinterWonderland.value, winterIce: setup.winterIcyRoads.value, winterSnow: setup.winterSnowfall.value, decalWalks: beamNGDecalSidewalks.value, roadSurface: beamNGRoadSurface.value, curb: beamNGCurbHeight.value, treeKinds: beamNGTreeKindsOff.value.join(','), treeSwaps: beamNGTreeSwaps.value.join(','), treeModels: beamNGTreeModelsOff.value.join(','),
   view: beamNGViewDistance.value,
   bridges: beamNGIncludeBridges.value, tunnels: beamNGIncludeTunnels.value, lidar: beamNGLidarDecks.value,
   sea: beamNGSeaLevelOffset.value,
@@ -2469,6 +2469,8 @@ const handleBeamNGLevelExport = async ({ keepCheck = false } = {}) => {
       roadsFollowSurvey: advanced ? beamNGFollowSurvey.value : true,
       levelPaths: advanced && beamNGLevelPaths.value,
       winterWonderland: beamNGWinterWonderland.value === true,
+      winterIcyRoads: setup.winterIcyRoads.value !== false,
+      winterSnowfall: setup.winterSnowfall.value !== false,
       bundleOsm: advanced ? beamNGBundleOsm.value : true,
       groundAsModels: advanced && beamNGGroundModels.value,
       // (a square map over 2048: in chunks or as one grid, Setup > Build big maps in chunks)
@@ -2520,6 +2522,8 @@ const handleBeamNGLevelExport = async ({ keepCheck = false } = {}) => {
       roadsFollowSurvey: advanced ? beamNGFollowSurvey.value : true,
       levelPaths: advanced && beamNGLevelPaths.value,
       winterWonderland: beamNGWinterWonderland.value === true,
+      winterIcyRoads: setup.winterIcyRoads.value !== false,
+      winterSnowfall: setup.winterSnowfall.value !== false,
       bundleOsm: advanced ? beamNGBundleOsm.value : true,
       groundAsModels: advanced && beamNGGroundModels.value,
       // (a square map over 2048: in chunks or as one grid, Setup > Build big maps in chunks)

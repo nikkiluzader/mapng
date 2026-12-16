@@ -21,7 +21,8 @@ is where each item's full text, numbers and file names now live.
   roads); ice on bridge decks and on roads within 14 m of mapped water; lakes, ponds, reservoirs and basins frozen
   into ice sheets to drive on (rivers and the sea open); every tree a fir, every bush a fir bush; the game's
   Christmas lights on eaves, parapets and half the trees near a road (on each fir's own outline, from the lowest
-  branches); a decorated tree with presents on squares and in parks, snowmen, one Santa; the game's own snowfall.
+  branches); a decorated tree with presents on squares and in parks, snowmen, one Santa; the game's own snowfall. Two switches of its own under it, both on by default: Icy roads, Snowfall
+  (the user, 2026-12-15).
   Code: `services/winterWonderland.js` and the steps that read it; tests `tests/winterWonderland.test.mjs`;
   test level `scripts/coverage/winterScene.mjs` (`node scripts/coverage/testLevels.mjs winter`, area
   `test_winter_na_east`, which turns the extra on by itself); top view `scripts/coverage/plot_winter.py <zip> <png>`;

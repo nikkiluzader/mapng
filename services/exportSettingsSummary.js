@@ -46,6 +46,8 @@ export function summarizeExportSettings(opts = {}, ctx = {}) {
     ...(opts.levelPaths === true ? [toggle('levelPaths', true)] : []),
     // (only when switched on: Setup > Extras)
     ...(opts.winterWonderland === true ? [toggle('winterWonderland', true)] : []),
+    ...(opts.winterWonderland === true && opts.winterIcyRoads === false ? [toggle('winterIcyRoads', false)] : []),
+    ...(opts.winterWonderland === true && opts.winterSnowfall === false ? [toggle('winterSnowfall', false)] : []),
     // (only when switched off: no map data in the level for bug reports)
     ...(opts.bundleOsm === false ? [toggle('bundleOsm', false)] : []),
     // (a map over one chunk's size: built in chunks or as one grid, as the export was asked)

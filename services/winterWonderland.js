@@ -10,6 +10,10 @@ import { geoToTerrainPx } from './osmTerrainMaterials.js';
 
 /** Is the extra switched on? Read from the export options, and from the terrain data the export stamps it on. */
 export const isWinter = (x) => x?.winterWonderland === true;
+// (its two parts with a switch of their own, both on unless switched off: ice on bridge decks and on roads beside
+// water; the falling snow. Asked for by the user, 2026-12-15. Frozen lakes are not "icy roads": they stay.)
+export const winterIcyRoads = (x) => isWinter(x) && x?.winterIcyRoads !== false;
+export const winterSnowfall = (x) => isWinter(x) && x?.winterSnowfall !== false;
 
 // ── The light strings ────────────────────────────────────────────────────────────────────────────────────────────────
 // The game's Christmas lights are flat 1 m strips over one row each of a shared 512 px texture, and the game no
@@ -187,7 +191,7 @@ const UNDERGROUND = (tags = {}) => String(tags.tunnel || '').toLowerCase() === '
  * stats (optional) is filled with what was read.
  */
 export function buildIceNearWater(terrainData, worldSize, stats = null) {
-  if (!isWinter(terrainData)) return null;
+  if (!winterIcyRoads(terrainData)) return null;
   const { width: size, bounds, osmFeatures = [] } = terrainData || {};
   if (!(size > 0) || !bounds || !(worldSize > 0)) return null;
   const n = Math.max(8, Math.ceil(worldSize / ICE_CELL_M));

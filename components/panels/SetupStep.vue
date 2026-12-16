@@ -186,6 +186,11 @@
     <SettingSection v-if="showLevel" id="mapng-sec-setup-extras" :title="t('setup.extras')" :icon="CandyCane" storage-key="mapng_ui_sec_setup_extras">
       <SettingCard>
         <SettingRow check v-model="setup.winterWonderland.value" data-testid="winter-wonderland" :label="t('exportPanel.ui.winterWonderland')" :more="t('exportPanel.ui.winterWonderlandHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')" />
+        <!-- (its parts, each with a switch: shown while the extra is on) -->
+        <template v-if="setup.winterWonderland.value">
+          <SettingRow check v-model="setup.winterIcyRoads.value" data-testid="winter-icy-roads" :label="t('exportPanel.ui.winterIcyRoads')" :more="t('exportPanel.ui.winterIcyRoadsHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')" />
+          <SettingRow check v-model="setup.winterSnowfall.value" data-testid="winter-snowfall" :label="t('exportPanel.ui.winterSnowfall')" :more="t('exportPanel.ui.winterSnowfallHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')" />
+        </template>
       </SettingCard>
     </SettingSection>
 

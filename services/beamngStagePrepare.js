@@ -208,7 +208,8 @@ export async function exportTerrainFrame(ex) {
     : foundationInput;
   // Winter Wonderland (Setup > Extras, winterWonderland.js): stamped on the terrain data, which every step reads
   if (options.winterWonderland === true) {
-    exportTerrainData = { ...exportTerrainData, winterWonderland: true };
+    exportTerrainData = { ...exportTerrainData, winterWonderland: true, winterIcyRoads: options.winterIcyRoads !== false };
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland's own switches: icy roads ${options.winterIcyRoads !== false ? 'on' : 'off (no ice on bridge decks or on roads beside water; frozen lakes stay)'}, snowfall ${options.winterSnowfall !== false ? 'on' : 'off (no falling snow)'}.`);
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland is on: snow over all ground and roads, ice on bridge decks and on roads beside water, firs for every tree, strings of lights on eaves, parapets and some trees. The level needs BeamNG 0.41 or newer (its snow and ice ground).`);
   }
   // A chunk beside finished neighbours starts on their ground: its heights are eased toward the neighbours' final

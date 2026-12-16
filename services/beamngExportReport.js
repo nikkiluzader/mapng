@@ -960,6 +960,7 @@ export function buildBeamNGExportReport({
     `- Include rocks: ${formatBool(options?.includeRocks)}`,
     `- Street parking assumed where none is mapped: ${formatBool(options?.assumeParking === true)}`,
     `- Winter Wonderland (Setup > Extras: snow over everything, ice on bridges and beside water, firs, Christmas lights; needs BeamNG 0.41): ${formatBool(options?.winterWonderland === true)}`,
+    ...(options?.winterWonderland === true ? [`- Winter Wonderland, icy roads (bridge decks, roads beside water): ${formatBool(options?.winterIcyRoads !== false)}`, `- Winter Wonderland, snowfall: ${formatBool(options?.winterSnowfall !== false)}`] : []),
     `- Ground levelled under footpaths and cycleways: ${options?.levelPaths === true ? (options?.shapeTerrain === false || options?.shapeExtras === false ? 'asked for, not done (terrain shaping for sidewalks, lakes and car parks is off)' : 'Yes') : 'No'}`,
     `- Map data bundled for bug reports (in export_report.json): ${formatBool(options?.bundleOsm !== false)}`,
     `- Roads follow the lidar survey's slope: ${originalTerrainData?.coarseElevation ? 'no (coarse elevation here: class grades)' : options?.roadsFollowSurvey !== false ? 'every road but motorways and trunk roads, 35% at most' : 'tertiary roads and smaller, 35% at most; main roads keep their class grade (switched off)'}`,

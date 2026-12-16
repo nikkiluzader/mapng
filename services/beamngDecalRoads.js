@@ -1,7 +1,7 @@
 // The level's DecalRoads, built step by step: every road's pieces, layers, paint and AI path, roads onto
 // dams, the node spacing a big level needs, tunnel footprints, short gaps bridged and drag strips.
 // Moved out of exportBeamNGLevel.js unchanged.
-import { isWinter, buildIceNearWater, ICE_NEAR_WATER_M } from './winterWonderland.js';
+import { isWinter, buildIceNearWater, ICE_NEAR_WATER_M, winterIcyRoads } from './winterWonderland.js';
 import { levelLatLng } from './mapFrame.js';
 import { planDams, damAt } from './dams.js';
 import {
@@ -1339,6 +1339,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
   const snowStat = { roads: 0, nodes: 0 };
   // (Winter Wonderland, winterWonderland.js: ice over every bridge's deck and over the roads beside mapped water)
   const winterOn = isWinter(terrainData);
+  const iceOn = winterIcyRoads(terrainData);
   const iceWater = {};
   const iceNear = winterOn ? buildIceNearWater(terrainData, terrainData.width * squareSize, iceWater) : null;
   const iceStat = { bridges: 0, roads: 0, nodes: 0 };
@@ -1584,7 +1585,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
             if (n) { snowStat.roads++; snowStat.nodes += n; }
             return n ? { snowNodes: flags, snowWhole: winterOn } : {};
           })() : {}),
-          ...(winterOn && !tunnels.bySeg.has(segIndex) ? (() => {
+          ...(iceOn && !tunnels.bySeg.has(segIndex) ? (() => {
             const flags = onBridge ? centerNodes.map(() => true) : iceNear ? centerNodes.map((nd) => iceNear(nd[0], nd[1])) : null;
             const n = flags ? flags.filter(Boolean).length : 0;
             if (n) { if (onBridge) iceStat.bridges++; else iceStat.roads++; iceStat.nodes += n; }
@@ -1658,7 +1659,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
     }
   }
 
-  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland, ice on roads: ${winterOn
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland, ice on roads: ${!iceOn && winterOn ? 'switched off (Setup > Extras > Icy roads); ' : ''}${winterOn
     ? `${iceStat.bridges} road piece(s) on bridge decks iced whole, ${iceStat.roads} piece(s) on the ground iced where they run within ${ICE_NEAR_WATER_M} m of mapped water (${iceWater.areas ?? 0} water area(s), ${iceWater.lines ?? 0} waterway(s) read; underground ones left out), ${iceStat.nodes} node(s) in all; tunnels left clear; a road of snow or ice by its tags keeps its own surface`
     : 'the extra is off, none laid'}.`);
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Snow on roads: ${snowLand ? `${snowStat.roads} road piece(s) with snow laid over them and ploughed banks along their edges, over ${snowStat.nodes} node(s) inside the permanent snow (the land cover's, or a mapped glacier); bridges' decks and tunnels left clear` : 'no permanent snow in the land cover and no mapped glacier here, none laid'}. Roads of snow or ice by their tags (surface=snow / ice, winter_road, ice_road) are that whole.`);

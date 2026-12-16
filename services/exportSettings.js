@@ -40,6 +40,8 @@ export function exportSettingsFor(options = {}) {
     mapng_beamNGFollowSurvey: String(options.roadsFollowSurvey !== false),   // (on unless switched off)
     mapng_beamNGLevelPaths: String(options.levelPaths === true),   // (off unless switched on)
     mapng_beamNGWinterWonderland: String(options.winterWonderland === true),   // (an extra: off unless switched on)
+    mapng_beamNGWinterIcyRoads: String(options.winterIcyRoads !== false),   // (its parts: on unless switched off)
+    mapng_beamNGWinterSnowfall: String(options.winterSnowfall !== false),
     mapng_beamNGBundleOsm: String(options.bundleOsm !== false),   // (on unless switched off)
     mapng_beamNGDecalSidewalks: String(options.sidewalkStyle === 'decal'),
     mapng_beamNGCurbHeight: ['standard', 'low', 'flush'].includes(options.curbHeight) ? options.curbHeight : 'standard',

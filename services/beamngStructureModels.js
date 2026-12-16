@@ -107,7 +107,7 @@ export function getBridgeMaterialDefs() {
  * at the bridge's centre: visual mesh + a Colmesh-1 collision copy.
  * Returns [{ key, origin: [x, y, z], data, triangles }].
  */
-export async function generateBridgeDAEs(decks, groundAt, roadLines, groundRoads = [], tops = [], { onDeck = null, winter = false } = {}) {
+export async function generateBridgeDAEs(decks, groundAt, roadLines, groundRoads = [], tops = [], { onDeck = null, winter = false, ice = winter } = {}) {
   const out = [];
   // (Winter Wonderland: every deck's top ice, and the parapets' tops kept for the strings of lights)
   const parapetTops = []; let icedDecks = 0;
@@ -190,7 +190,7 @@ export async function generateBridgeDAEs(decks, groundAt, roadLines, groundRoads
     const unpavedDeck = roadParts.length > 0 && roadParts.every((p) => p.osm?.highway === 'track' || UNPAVED_SURFACES.has(String(p.osm?.surface || '').toLowerCase()));
     if (unpavedDeck) unpavedDecks++;
     // (a railway's deck is not iced: its top is under the ballast)
-    const iced = winter && roadParts.length > 0;
+    const iced = winter && ice && roadParts.length > 0;
     if (iced) icedDecks++;
     const deckData = toDae(g.top, origin, iced ? BRIDGE_ICE_MATERIAL : unpavedDeck ? BRIDGE_DIRT_MATERIAL : BRIDGE_MATERIAL);
     if (winter) for (const seg of g.parapetTops || []) { if (!owns || owns((seg[0][0] + seg[1][0]) / 2, (seg[0][1] + seg[1][1]) / 2)) parapetTops.push({ deck: i, seg }); }

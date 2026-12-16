@@ -37,6 +37,9 @@ const FIELDS = [
   ['levelPaths', 'mapng_beamNGLevelPaths', (r) => r === 'true', String],
   // (Setup > Extras: the whole map under snow, firs, Christmas lights; services/winterWonderland.js)
   ['winterWonderland', 'mapng_beamNGWinterWonderland', (r) => r === 'true', String],
+  // (its parts, on unless switched off)
+  ['winterIcyRoads', 'mapng_beamNGWinterIcyRoads', (r) => r !== 'false', String],
+  ['winterSnowfall', 'mapng_beamNGWinterSnowfall', (r) => r !== 'false', String],
   ['lidarDecks', 'mapng_beamNGLidarDecks', (r) => r !== 'false', String],
   // (the backdrop: chosen in Setup and remembered; its tiles download right after Generate, services/exportData.js)
   ['backdropSource', 'mapng_beamNGBackdropSource', (r) => r || (get('mapng_beamNGIncludeBackdrop') === 'true' ? 'global30m' : 'off'), String],

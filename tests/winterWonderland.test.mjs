@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  isWinter, buildIceNearWater, ICE_NEAR_WATER_M, lightStrip, eaveSwag, treeLightStrips, parapetLightStrips,
+  isWinter, winterIcyRoads, winterSnowfall, buildIceNearWater, ICE_NEAR_WATER_M, lightStrip, eaveSwag, treeLightStrips, parapetLightStrips,
   LIGHT_ROWS, LIGHT_SWAGS, LIGHT_PERIOD_M, getWinterLightMaterialDefs, XMAS_LIGHTS_MATERIAL, XMAS_LIGHTS_TEXTURE,
   FIR_OUTLINES, waterFreezes, iceSheetQuads, buildSnowfallObject, planWinterDecor, getWinterMaterialDefs, getWinterDecorMaterialDefs,
   DECOR_SHAPES, snowOverSurfaceDefs, LAKE_ICE_MATERIAL,
@@ -179,4 +179,19 @@ test('sidewalks and squares: their materials written as trodden snow, names kept
   const out = snowOverSurfaceDefs(defs, ['slab', 'missing']);
   assert.equal(out.snowed, 1); assert.equal(out.slab.name, 'slab'); assert.equal(out.slab.groundType, 'SNOW_PACKED'); assert.ok(out.slab.Stages[0].baseColorMap.includes('/snow/'));
   assert.equal(out.curb.Stages[0].baseColorMap, 'c'); assert.equal(defs.slab.groundType, 'CONCRETE', 'the input untouched');
+});
+
+test('its own switches: icy roads and snowfall, on unless switched off, nothing without the extra', () => {
+  assert.equal(winterIcyRoads({ winterWonderland: true }), true); assert.equal(winterSnowfall({ winterWonderland: true }), true);
+  assert.equal(winterIcyRoads({ winterWonderland: true, winterIcyRoads: false }), false); assert.equal(winterSnowfall({ winterWonderland: true, winterSnowfall: false }), false);
+  assert.equal(winterIcyRoads({ winterIcyRoads: true }), false); assert.equal(winterSnowfall({ winterSnowfall: true }), false);
+  assert.equal(buildIceNearWater(terrain({ winterWonderland: true, winterIcyRoads: false, osmFeatures: [lake] }), 1000), null, 'no ice beside the lake');
+  assert.equal(exportSettingsFor({ winterWonderland: true, winterIcyRoads: false }).mapng_beamNGWinterIcyRoads, 'false');
+  assert.equal(exportSettingsFor({}).mapng_beamNGWinterSnowfall, 'true');
+  const rows = describeSessionConfig({ advancedMode: false, export: { winterWonderland: true, winterIcyRoads: false, winterSnowfall: true } }).map((r) => r.label);
+  assert.ok(rows.includes('config.winterIcyRoads')); assert.ok(!rows.includes('config.winterSnowfall'), 'only what was switched off');
+  for (const lang of ['en', 'de', 'es', 'fr', 'it', 'pl', 'ru']) {
+    const d = JSON.parse(readFileSync(new URL(`../locales/${lang}.json`, import.meta.url), 'utf8'));
+    for (const k of ['winterIcyRoads', 'winterSnowfall']) for (const v of [d.exportPanel.ui[k], d.exportPanel.ui[`${k}Hint`], d.config[k], d.exportSettings[k]]) assert.ok(typeof v === 'string' && v.length > 2, `${lang} ${k}`);
+  }
 });
