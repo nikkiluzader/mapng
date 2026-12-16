@@ -71,6 +71,8 @@ The Windows build is code-signed from the version after 0.3.2 on (publisher **Ni
 
 ## What's New
 
+**MapNG 0.3.12** ([update page](https://mapng.com/updates/0.3.12/)): Winter Wonderland, an export extra (Setup > Extras) that puts any map under snow, with icy bridges, frozen lakes, firs, Christmas lights, decorated trees and falling snow; and a fix for the app freezing on the street map in a very wide window
+
 **MapNG 0.3.11** ([update page](https://mapng.com/updates/0.3.11/)): real snow and ice ground and snowy roads for BeamNG 0.41, big maps built in chunks, footpath underpasses, centre lines as mapped, sidewalks that join the road, new North American signs, and a long list of road and tunnel fixes
 
 **MapNG 0.3.10** ([update page](https://mapng.com/updates/0.3.10/)): a Setup step, houses and churches that differ, an optional building texture pack, traffic and pedestrian signals placed by rules, ground painted as mapped, car parks as one surface, 3D grass on model ground
