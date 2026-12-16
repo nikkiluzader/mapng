@@ -11,7 +11,8 @@
       "roads": "Drogi: pasy, skrzyżowania, ronda, przejścia, nawierzchnie",
       "structures": "Budowle: każdy typ mostu i tunelu",
       "terrain": "Teren: przełęcz, strome ulice, rzeka w dolinie",
-      "sidewalks": "Chodniki: każdy znacznik chodnika, narożnik, przejście, ścieżka, plac, schody i droga rowerowa"
+      "sidewalks": "Chodniki: każdy znacznik chodnika, narożnik, przejście, ścieżka, plac, schody i droga rowerowa",
+      "winter": "Zima: Winter Wonderland ze śniegiem, lodem, zamarzniętymi jeziorami, światełkami i ozdobami świątecznymi (wymaga BeamNG 0.41)"
     }
   },
   "common": {

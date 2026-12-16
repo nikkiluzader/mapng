@@ -11,7 +11,8 @@
       "roads": "Routes : voies, carrefours, giratoires, passages, revêtements",
       "structures": "Ouvrages : chaque type de pont et de tunnel",
       "terrain": "Relief : un col, des rues en pente, une rivière dans une vallée",
-      "sidewalks": "Trottoirs : chaque balise de trottoir, angle, passage, chemin piéton, place, escalier et piste cyclable"
+      "sidewalks": "Trottoirs : chaque balise de trottoir, angle, passage, chemin piéton, place, escalier et piste cyclable",
+      "winter": "Hiver : Winter Wonderland, avec neige, glace, lacs gelés, guirlandes et décorations de Noël (nécessite BeamNG 0.41)"
     }
   },
   "common": {

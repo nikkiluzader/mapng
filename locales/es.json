@@ -11,7 +11,8 @@
       "roads": "Carreteras: carriles, cruces, rotondas, pasos, firmes",
       "structures": "Estructuras: cada tipo de puente y túnel",
       "terrain": "Terreno: un puerto de montaña, calles empinadas, un río en un valle",
-      "sidewalks": "Aceras: cada etiqueta de acera, esquina, paso, sendero, plaza, escalera y carril bici"
+      "sidewalks": "Aceras: cada etiqueta de acera, esquina, paso, sendero, plaza, escalera y carril bici",
+      "winter": "Invierno: Winter Wonderland, con nieve, hielo, lagos helados, luces y adornos navideños (requiere BeamNG 0.41)"
     }
   },
   "common": {

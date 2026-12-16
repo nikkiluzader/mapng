@@ -11,7 +11,8 @@
       "roads": "Straßen: Fahrstreifen, Kreuzungen, Kreisverkehre, Übergänge, Beläge",
       "structures": "Bauwerke: jeder Brückentyp und Tunnel",
       "terrain": "Gelände: ein Pass, steile Straßen, ein Fluss im Tal",
-      "sidewalks": "Gehwege: jeder Gehweg-Tag, jede Ecke, jeder Übergang, Fußweg, Platz, jede Treppe und jeder Radweg"
+      "sidewalks": "Gehwege: jeder Gehweg-Tag, jede Ecke, jeder Übergang, Fußweg, Platz, jede Treppe und jeder Radweg",
+      "winter": "Winter: Winterwunderland mit Schnee, Eis, zugefrorenen Seen, Lichterketten und Weihnachtsdeko (benötigt BeamNG 0.41)"
     }
   },
   "common": {

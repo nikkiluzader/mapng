@@ -28,7 +28,11 @@ is where each item's full text, numbers and file names now live.
   `test_winter_na_east`, which turns the extra on by itself); top view `scripts/coverage/plot_winter.py <zip> <png>`;
   draft page `public/updates/0.3.12/`.
 - **Open on it:**
-  - the winter test level is not in the uploaded official set (ask before re-uploading);
+  - the winter test level is in the official set since 2026-12-15 (manifest `2026-12-15b`, kind `winter`); the web
+    list shows it once the app's change (the `winter` kind and its name in 7 languages) is on main;
+  - checked end to end in the packed Linux app and the unpacked Windows build (`scratch/verify-pw/e2e_desktop_winter.mjs`,
+    `e2e_win_winter.mjs`: the switches, an export with all on, one with icy roads and snowfall off; screenshots in
+    `scratch/winter/desktop`); the 2D and 3D previews do not show the snow;
   - ice and snow not driven (grip not felt), frame rate not measured; St. Augustine has 9,570 decal roads with the
     extra on, about 350 more than without;
   - a texture pack's own roof sets keep their look (no snow on them);

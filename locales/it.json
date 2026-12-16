@@ -11,7 +11,8 @@
       "roads": "Strade: corsie, incroci, rotonde, attraversamenti, pavimentazioni",
       "structures": "Strutture: ogni tipo di ponte e galleria",
       "terrain": "Terreno: un passo di montagna, strade ripide, un fiume in una valle",
-      "sidewalks": "Marciapiedi: ogni tag di marciapiede, angolo, attraversamento, sentiero, piazza, scala e pista ciclabile"
+      "sidewalks": "Marciapiedi: ogni tag di marciapiede, angolo, attraversamento, sentiero, piazza, scala e pista ciclabile",
+      "winter": "Inverno: Winter Wonderland, con neve, ghiaccio, laghi ghiacciati, luci e addobbi natalizi (richiede BeamNG 0.41)"
     }
   },
   "common": {
