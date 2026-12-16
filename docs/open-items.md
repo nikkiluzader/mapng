@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-12-15 (main = dev at 6d742330; **0.3.12** published 2026-12-15, Winter Wonderland)
+Last reviewed: 2026-12-16 (main at 6d742330 = 0.3.12; dev ahead: the turned-chunks fix for mcct)
 
 **Owed after 0.3.11:** the Windows installer and portable
 build not run; the catalogue backups refreshed after the user's look through the organiser; snow and ice not driven.
@@ -48,12 +48,18 @@ is where each item's full text, numbers and file names now live.
   street map's renderer never settled its labels on a window of more than 16 tiles (docs/known-issues.md, last entry;
   check: scratch/verify-pw/lag_street.mjs). Open: mcct says other map layers lagged too, not reproduced (satellite and
   topo at 3440 px: no slow frame); wants a patch release or a test build, and his word that it is gone.
-- **His 8192 level in 16 chunks (NMT Poland): no trees, no decal roads, no signs, plain buildings, flat-looking
-  ground. Not reproduced, cause unknown.** His export report lists 4,130 road pieces and about a million object
-  lines, so the level holds them. Ruled out: the 16-chunk merge (an 8192 level at Pilchowice built the desktop way,
-  pool and chunks on disk: 3,649 roads and 836,788 forest items load and are drawn, far from the centre too); files
-  past 4 GB in the zip (a test level padded to 4.8 GB reads and lists whole). Needed from him: the level zip, or the
-  game's log from loading it, and his game version.
+- **His 8192 level in 16 chunks: found 2026-12-16, fixed on dev, not released.** His area was turned 90 degrees, and a
+  chunk of a turned map lost the turn: map data laid north-up over turned ground (docs/known-issues.md, last entry;
+  his report in refs/mcct/export_report.json). Checked: unit test, 4096 before / after against the one-grid export
+  (89 m -> 0.00 m), his setup in the desktop app at 8192 (road nodes more than 2 m off the ground 0.3 %), in game on
+  the 4096 level (reservoir in its basin behind the dam, river in its valley), smoke sweep 147 cells clean. Owed: a
+  release or test build for him (ask first), a turned and chunked scene in the test levels, an in-game look at 8192.
+- **"I selected OSM and it makes satellite ground textures" (mcct 2026-12-16): not reproduced.** His options say
+  `baseTexture: osm`; the same setup in the desktop app (8192, turned, OSM) gives the OSM texture. The export fell back
+  to the satellite picture without a word when the asked-for texture was missing; it now says so in the log
+  (`[Base texture] Asked for ...`). To ask him: was it a fresh Generate or Update / Modify of a level from before, and
+  which Ground texture the Export step showed. scratch/verify-pw/e2e_desktop_update_texture.mjs (the Update path) did
+  not get as far as an update: unfinished.
 - **Seen on the way, open:**
   - his report: 9 road ends at chunk seams not at one height, the worst 31.09 m on a driveway by a dam
     (`dr_service_driveway_205177826`, chunks 1_1 / 1_2): two chunks solved the dam differently;

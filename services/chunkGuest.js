@@ -124,7 +124,7 @@ export async function openChunkGuest({ backend, exportChunk, log = () => {} }) {
   };
   // (rows of the full width, as services/chunkLayout.js squareChunkLayout gives a square map's chunks)
   const layout = g.layout.map((c) => { const runs = new Array(c.size); for (let y = 0; y < c.size; y++) runs[y] = [y, 0, c.size]; return { ...c, runs }; });
-  const L = levelLattice(g.center, g.mpp, g.W, g.W);
+  const L = levelLattice(g.center, g.mpp, g.W, g.W, g.map?.bounds?.angle && g.map?.bounds?.frame ? g.map.bounds.angle : 0);
   const waterFor = chunkWaterFor({ waterMeta: g.water, tdMin: g.tdMin });
   const ctx = {
     L, chunks: layout, mpp: g.mpp, W: g.W, H: g.W, center: g.center, levelName: g.levelName, options, terrain: true, signal: null,

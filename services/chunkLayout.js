@@ -7,7 +7,7 @@
 // Each chunk is generated and exported on its own square grid (the square path works unchanged), with the footprint
 // clipped to it; its core says what it keeps (ground, objects); the overlap round the core gives every edit that
 // reaches the core's edge (road cuts, smoothing) the same ground on both sides.
-import { metresPerDegree } from './mapFrame.js';
+import { metresPerDegree, frameBounds, frameLatLngAt, normAngle, windowBounds } from './mapFrame.js';
 import { shapeRows } from './batchShape.js';
 
 export const CHUNK_PX = 2048;
@@ -118,12 +118,25 @@ export const chunkOwnerKey = (x, y, size = CHUNK_PX, overlap = OVERLAP_PX) => `$
  * (Until 2026-11-23 the lattice used a flat 111,320 m per degree, up to 0.67 % off, and a chunk's rows were sampled one
  * square north of where they were read.)
  */
-export function levelLattice(center, mpp, W, H) {
+export function levelLattice(center, mpp, W, H, angle = 0) {
+  // A turned level (a single square map, services/squareChunks.js): the same squares along the map's own axes. A
+  // chunk is a turned map about its own centre that measures by the level's metres per degree (mapFrame.js
+  // windowBounds); where the merge moves it (chunkOffsetM) is in the level's axes either way.
+  const turned = normAngle(angle) ? frameBounds(center, W * mpp, H * mpp, angle) : null;
+  if (turned) {
+    return {
+      bounds: turned,
+      chunkBounds: (c) => windowBounds(turned, W, H, c.x0, c.y0, c.size),
+      chunkCenter: (c) => frameLatLngAt(turned, (c.x0 + c.size / 2) / W, (c.y0 + c.size / 2) / H),
+      chunkOffsetM: (c) => ({ x: (c.x0 + c.size / 2 - W / 2) * mpp, y: (H / 2 - (c.y0 + c.size / 2)) * mpp }),
+    };
+  }
   const k = metresPerDegree(center.lat);
   const dlat = mpp / k.lat; const dlng = mpp / k.lng;
   const latOf = (gy) => center.lat + (H / 2 - gy) * dlat; const lngOf = (gx) => center.lng + (gx - W / 2) * dlng;
   return {
     latOf, lngOf, dlat, dlng,
+    bounds: { north: latOf(0), south: latOf(H), west: lngOf(0), east: lngOf(W) },
     /** A chunk's bounds and centre for Generate (fetchTerrainData targetBounds). */
     chunkBounds: (c) => ({ north: latOf(c.y0), south: latOf(c.y0 + c.size), west: lngOf(c.x0), east: lngOf(c.x0 + c.size) }),
     chunkCenter: (c) => ({ lat: latOf(c.y0 + c.size / 2), lng: lngOf(c.x0 + c.size / 2) }),

@@ -5,6 +5,7 @@
 import { cropHeightmap, adjustBounds } from './cropTerrain.js';
 import { squareChunkLayout, SQUARE_CORE_PX, SQUARE_MARGIN_PX } from './chunkLayout.js';
 import { exportChunked } from './chunkedExport.js';
+import { isTurned } from './mapFrame.js';
 import { computeSquareSize } from './beamngExportBase.js';
 import { getTerrainTextureBlob, fitBaseTexture, heightmapPngFromStored } from './beamngLevelImages.js';
 import { makeAoBlob, makeNormalBlob, makeRoughnessBlob } from './osmTerrainMaterials.js';
@@ -331,6 +332,8 @@ export async function exportSquareInChunks({ JSZip, td, center, levelName, expor
   const overlap = 2 * (margin ?? SQUARE_MARGIN_PX);
   return exportChunked({
     JSZip, W, H: W, center, mpp, levelName, options, levelInfo, onProgress, log, signal, sink, layout, terrain, overlap,
+    // (a turned map: its chunks along its own axes)
+    angle: isTurned(td.bounds) ? td.bounds.angle : 0,
     work, finishedKeys, pool: helpers,
     // (the level's own terrain for its report: the whole map's, not the first chunk's)
     reportTerrain: { bounds: td.bounds, minHeight: Number(td.minHeight), maxHeight: Number(td.maxHeight), mpp },

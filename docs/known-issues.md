@@ -812,3 +812,25 @@ a cache-size change).
   empty (`candycane`): use the model's other variant.
 - **Check:** `python3 scripts/coverage/check_coverage.py <zip> <region>` lists models with undefined materials.
 
+## A turned map built in chunks: roads, water and buildings a quarter turn off the ground
+
+- **Seen:** mcct, Discord 2026-12-16, desktop 0.3.11 and 0.3.12: an 8192 map (16 chunks) with the area turned 90
+  degrees on the 2D map. In game: trenches cut across hillsides, sheets of water lying on slopes, a lake as a patch of
+  squares, roads through the air, "the export still isn't working at all". The same place north-up exported well,
+  which is why it was not reproduced on 2026-12-15 (the report was read without the turn). The export report gives it
+  away: `terrain.bounds.angle` (90) in export_report.json, "Turned" in the report text.
+- **Cause:** a chunk is cut from the finished map (services/squareChunks.js). Its heights were the turned map's, but
+  its bounds came from `adjustBounds`, which gave the north-up lines of the box round the map and dropped
+  `angle` / `frame`. Every chunk then laid its roads, water and buildings north-up over ground that was turned: on the
+  check area the road nodes were a median 89 m from where the one-grid export puts them. Turning was built for one
+  grid in 0.3.8; chunks for square maps came later and no check ran the two together.
+- **Fix:** `windowBounds` in services/mapFrame.js: a window of a turned map is a turned map about its own centre,
+  measuring by the whole map's metres per degree (`frame.kLat`), so its squares are the map's exactly;
+  `adjustBounds` and the chunk lattice (`levelLattice(..., angle)`) use it. Crops and lidar deck windows of a turned
+  map go the same way.
+- **Check:** tests/squareChunks.test.mjs (a chunk's squares on the map's, three angles);
+  `ANGLE=90 node scratch/chunk1ter/ab.mjs app 4096 <lat> <lng> <tag>` against the same with `single`, compared by
+  scratch/mcct/compare_nodes.py (0.00 m after the fix); scratch/mcct/roads_on_ground.py draws roads and water over the
+  level's own ground (pictures scratch/mcct/t90_before.png, t90_after.png);
+  scratch/verify-pw/e2e_desktop_turned_chunks.mjs runs it in the desktop app at 8192.
+

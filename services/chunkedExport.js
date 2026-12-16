@@ -128,8 +128,8 @@ export async function produceChunk(ctx, c, finished, { onProgress = () => {} } =
  * cache: the export never downloads); exportChunk(terrainData, center, options) -> the export's result (blob,
  * finalHeights, finalMinHeight); options: the export's options for every chunk.
  */
-export async function exportChunked({ JSZip, footprint, W, H, center, mpp, levelName, generateChunk, exportChunk, options = {}, size = CHUNK_PX, overlap = OVERLAP_PX, levelInfo = null, onProgress = () => {}, log = () => {}, signal = null, sink = null, layout = null, terrain = null, work = null, finishedKeys = null, onChunkSaved = null, reportTerrain = null, pool = null }) {
-  const L = levelLattice(center, mpp, W, H);
+export async function exportChunked({ JSZip, footprint, W, H, center, mpp, levelName, generateChunk, exportChunk, options = {}, size = CHUNK_PX, overlap = OVERLAP_PX, levelInfo = null, onProgress = () => {}, log = () => {}, signal = null, sink = null, layout = null, terrain = null, angle = 0, work = null, finishedKeys = null, onChunkSaved = null, reportTerrain = null, pool = null }) {
+  const L = levelLattice(center, mpp, W, H, angle);
   // (layout: chunks laid out by the caller, a square map's (services/chunkLayout.js squareChunkLayout), cut from the
   // finished map by generateChunk; terrain: the level gets one real terrain from every chunk's core
   // (services/chunkMerge.js terrain mode), so each chunk exports its ground as terrain, not models)
@@ -143,7 +143,8 @@ export async function exportChunked({ JSZip, footprint, W, H, center, mpp, level
   // without one, a JSZip returned as before)
   const own = sink ? null : new JSZip();
   const out = sink || { put: (p, d) => { own.file(p, d); }, has: (p) => !!own.file(p) };
-  const bounds = { north: L.latOf(0), south: L.latOf(H), west: L.lngOf(0), east: L.lngOf(W) };
+  const bounds = L.bounds;
+  if (bounds.angle) log(`a turned level (${bounds.angle} degrees): every chunk is cut and laid out along the level's own axes`);
   const merger = createChunkMerger(out, levelName, { log: say, bounds, levelInfo, sizeM: [W * mpp, H * mpp], terrain });
   // (work: the chunk store (services/chunkWork.js): every finished chunk kept on disk, and the ones a run that
   // stopped had finished (finishedKeys) read back from it, not exported again)

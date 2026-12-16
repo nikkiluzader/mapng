@@ -187,12 +187,22 @@ export async function getTerrainTextureBlob(terrainData, textureType = 'hybrid')
       if (terrainData.osmTextureBlob) return terrainData.osmTextureBlob;
       if (terrainData.osmTextureUrl) return await urlToPngBlob(terrainData.osmTextureUrl);
     }
-  } catch (_) {}
+  } catch (err) {
+    console.warn(`[Base texture] The ${textureType} texture could not be made or read: ${err?.message || err}`);
+  }
 
   // Fallback: try plain satellite, then grey placeholder
+  // (said in the log: until 2026-12-16 a level asked for with the OSM texture could come out with the satellite
+  // picture and nothing said why, mcct's report)
+  const why = `the map holds no ${textureType} texture (${Array.isArray(terrainData.osmFeatures) && terrainData.osmFeatures.length ? 'painting it now did not give one' : 'and no map data to paint it from'})`;
   if (terrainData.satelliteTextureUrl) {
-    try { return await urlToPngBlob(terrainData.satelliteTextureUrl); } catch (_) {}
+    try {
+      const blob = await urlToPngBlob(terrainData.satelliteTextureUrl);
+      console.warn(`[Base texture] Asked for ${textureType}: ${why}; the satellite picture is used instead.`);
+      return blob;
+    } catch (err) { console.warn(`[Base texture] The satellite picture could not be read either: ${err?.message || err}`); }
   }
+  console.warn(`[Base texture] Asked for ${textureType}: ${why}, and no satellite picture; a plain grey texture is used.`);
   const canvas = document.createElement('canvas');
   canvas.width = 64;
   canvas.height = 64;

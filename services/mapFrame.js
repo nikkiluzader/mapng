@@ -24,6 +24,11 @@
 // north/south/east/west are then the north-up box round the turned square (what to fetch), and positions are linear
 // in metres along the map's own axes, from the centre, by the centre's metres per degree, the same rule as above. With
 // no angle every function here is the unturned one exactly.
+//
+// A part of a turned map (a chunk of a level built in pieces, a crop: `windowBounds`) is a turned map of its own whose
+// frame also carries `kLat`: the latitude whose metres per degree it measures by, the whole map's centre. With it the
+// part's squares are the whole map's squares exactly; by its own centre's they would drift off them toward its edges
+// (0.6 m at the edge of a 2 km chunk 3 km north of the centre of a map at latitude 51).
 
 const A = 6378137;                 // WGS84 semi-major axis, metres
 const E2 = 0.00669437999014;       // WGS84 first eccentricity squared
@@ -79,7 +84,7 @@ export const mapWidthMetres = (b) => (isTurned(b) ? b.frame.wM : (b.east - b.wes
  */
 export function frameUV(bounds, lat, lng) {
   if (!isTurned(bounds)) return { u: (lng - bounds.west) / lngSpanOf(bounds), v: (bounds.north - lat) / (bounds.north - bounds.south) };
-  const f = bounds.frame; const k = metresPerDegree(f.lat); const t = bounds.angle * RAD;
+  const f = bounds.frame; const k = metresPerDegree(f.kLat ?? f.lat); const t = bounds.angle * RAD;
   let dl = lng - f.lng; if (dl > 180) dl -= 360; if (dl < -180) dl += 360;
   const x = dl * k.lng; const y = (lat - f.lat) * k.lat;
   // (the map's own right and up: right = (cos t, -sin t), up = (sin t, cos t) in east, north)
@@ -89,10 +94,33 @@ export function frameUV(bounds, lat, lng) {
 /** The reverse: the point at fractions (u, v) of the map, as { lat, lng }. */
 export function frameLatLngAt(bounds, u, v) {
   if (!isTurned(bounds)) return { lat: bounds.north - v * (bounds.north - bounds.south), lng: bounds.west + u * lngSpanOf(bounds) };
-  const f = bounds.frame; const k = metresPerDegree(f.lat); const t = bounds.angle * RAD;
+  const f = bounds.frame; const k = metresPerDegree(f.kLat ?? f.lat); const t = bounds.angle * RAD;
   const xr = (u - 0.5) * f.wM; const yu = (0.5 - v) * f.hM;
   const x = xr * Math.cos(t) + yu * Math.sin(t); const y = -xr * Math.sin(t) + yu * Math.cos(t);
   return { lat: f.lat + y / k.lat, lng: f.lng + x / k.lng };
+}
+
+/**
+ * The bounds of a window of a map: `size` squares from (x0, y0) (squares east and south of its north-west corner) of
+ * its W x H grid. A north-up map: the lines round those squares. A turned map: a turned map of that size about the
+ * window's own centre, measuring by the whole map's metres per degree (frame.kLat), so that the window's square
+ * (i, j) is the map's (x0 + i, y0 + j) exactly. (Until 2026-12-16 a window of a turned map got the north-up lines of
+ * the box round the map: its ground was the turned map's, its map data laid north-up over it.)
+ */
+export function windowBounds(bounds, W, H, x0, y0, sizeW, sizeH = sizeW) {
+  if (!isTurned(bounds)) {
+    const lngPerPx = lngSpanOf(bounds) / W; const latPerPx = (bounds.north - bounds.south) / H;
+    return { west: bounds.west + x0 * lngPerPx, east: bounds.west + (x0 + sizeW) * lngPerPx, north: bounds.north - y0 * latPerPx, south: bounds.north - (y0 + sizeH) * latPerPx };
+  }
+  const f = bounds.frame; const kLat = f.kLat ?? f.lat; const k = metresPerDegree(kLat);
+  const c = frameLatLngAt(bounds, (x0 + sizeW / 2) / W, (y0 + sizeH / 2) / H);
+  const wM = (f.wM * sizeW) / W; const hM = (f.hM * sizeH) / H;
+  const t = bounds.angle * RAD; const cs = Math.abs(Math.cos(t)); const sn = Math.abs(Math.sin(t));
+  const hx = (wM / 2) * cs + (hM / 2) * sn; const hy = (wM / 2) * sn + (hM / 2) * cs;
+  return {
+    north: c.lat + hy / k.lat, south: c.lat - hy / k.lat, west: c.lng - hx / k.lng, east: c.lng + hx / k.lng,
+    angle: bounds.angle, frame: { lat: c.lat, lng: c.lng, wM, hM, kLat },
+  };
 }
 
 /** A point `x` metres east and `y` metres north of `center`, in the frame's own (linear) terms: { lat, lng }. */

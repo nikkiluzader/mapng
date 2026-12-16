@@ -1,3 +1,4 @@
+import { windowBounds } from "./mapFrame.js";
 /**
  * Crops a terrainData object to its center exportCropSize × exportCropSize area.
  * Returns the original terrainData unchanged if exportCropSize is not set.
@@ -58,15 +59,9 @@ export function cropHeightmap(heightMap, origWidth, origHeight, startX, startY, 
   return out;
 }
 
+/** The bounds of a square window of a map (turned or not): services/mapFrame.js windowBounds. */
 export function adjustBounds(bounds, origWidth, origHeight, startX, startY, cropSize) {
-  const lngPerPx = (bounds.east  - bounds.west)  / origWidth;
-  const latPerPx = (bounds.north - bounds.south) / origHeight;
-  return {
-    west:  bounds.west  + startX          * lngPerPx,
-    east:  bounds.west  + (startX + cropSize) * lngPerPx,
-    north: bounds.north - startY          * latPerPx,
-    south: bounds.north - (startY + cropSize) * latPerPx,
-  };
+  return windowBounds(bounds, origWidth, origHeight, startX, startY, cropSize);
 }
 
 function pointInBounds(pt, bounds) {
