@@ -206,6 +206,11 @@ export async function exportTerrainFrame(ex) {
   let exportTerrainData = includeBuildings && shapeExtras
     ? await gradeGarageFootprints(foundationInput, isGarageFeature, { yieldFn: yield_ })
     : foundationInput;
+  // Winter Wonderland (Setup > Extras, winterWonderland.js): stamped on the terrain data, which every step reads
+  if (options.winterWonderland === true) {
+    exportTerrainData = { ...exportTerrainData, winterWonderland: true };
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland is on: snow over all ground and roads, ice on bridge decks and on roads beside water, firs for every tree, strings of lights on eaves, parapets and some trees. The level needs BeamNG 0.41 or newer (its snow and ice ground).`);
+  }
   // A chunk beside finished neighbours starts on their ground: its heights are eased toward the neighbours' final
   // heights along the shared edges before anything is built, so its roads, sidewalks, buildings and every other
   // generated model are made on the ground the seam will have. (The blend after the terrain steps, below, then only

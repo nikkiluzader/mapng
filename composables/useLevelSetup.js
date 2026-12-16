@@ -35,6 +35,8 @@ const FIELDS = [
   ['followSurvey', 'mapng_beamNGFollowSurvey', (r) => r !== 'false', String],
   // (off unless switched on: the ground levelled under footpaths and cycleways, services/pathGround.js)
   ['levelPaths', 'mapng_beamNGLevelPaths', (r) => r === 'true', String],
+  // (Setup > Extras: the whole map under snow, firs, Christmas lights; services/winterWonderland.js)
+  ['winterWonderland', 'mapng_beamNGWinterWonderland', (r) => r === 'true', String],
   ['lidarDecks', 'mapng_beamNGLidarDecks', (r) => r !== 'false', String],
   // (the backdrop: chosen in Setup and remembered; its tiles download right after Generate, services/exportData.js)
   ['backdropSource', 'mapng_beamNGBackdropSource', (r) => r || (get('mapng_beamNGIncludeBackdrop') === 'true' ? 'global30m' : 'off'), String],

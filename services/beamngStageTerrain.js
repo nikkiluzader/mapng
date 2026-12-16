@@ -2,6 +2,7 @@
 // the level's thumbnail.
 // Stages of the level export (runBeamNGLevelExport in exportBeamNGLevel.js runs them in order). Each takes
 // what it needs from the export's shared object and leaves on it what later stages need.
+import { isWinter, buildIceNearWater, snowOverTexture, WINTER_TEXTURE_MAX_PX } from './winterWonderland.js';
 import { isTurned } from './mapFrame.js';
 import JSZip from 'jszip';
 import { createZipCompressor } from './zipCompress.js';
@@ -73,6 +74,14 @@ export async function exportBaseTexture(ex) {
   });
   ex.texBlob = fittedTexture.blob;
   const terrainBaseTexSize = fittedTexture.size;
+  // Winter Wonderland (winterWonderland.js): the picture under snow, before a shape's outside is painted out
+  if (isWinter(exportTerrainData) && ex.texBlob) {
+    try {
+      const snowed = await snowOverTexture(ex.texBlob, terrainBaseTexSize);
+      if (snowed?.blob) { ex.texBlob = snowed.blob; console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland: the base texture (the ground seen from afar, and the minimap) put under snow at ${terrainBaseTexSize} px: its colours taken out, four fifths of the way to snow white, roads and roofs left a shade darker.`); }
+      else console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland: the base texture left as it is (${terrainBaseTexSize > WINTER_TEXTURE_MAX_PX ? `at ${terrainBaseTexSize} px it is over the ${WINTER_TEXTURE_MAX_PX} px this step paints` : 'no canvas to paint it on'}); the ground's materials are snow all the same.`);
+    } catch (error) { console.warn(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland: the base texture could not be put under snow:`, error); }
+  }
   // (a shaped level: outside its footprint the texture, which is the minimap's picture too, is painted out)
   if (footprint?.rows && ex.texBlob) {
     try {
@@ -176,7 +185,7 @@ export async function exportTerrainMaterials(ex) {
   const materialBays = parkingSpots.filter((sp) => sp.ground && !sp.ground.inLot).map((sp) => sp.ground);
   const materialsKey = effectivePbrSource !== 'none' && stepCode
     ? stepHash('materials', STEP_CACHE_VERSION, stepCode, terrainFingerprint(exportTerrainData), worldSize, levelName, jsonOf(biome), terrainBaseTexSize,
-      effectivePbrSource, ArrayBuffer.isView(vegetationMask) ? vegetationMask : (vegetationMask?.data || vegetationMask?.mask || jsonOf(vegetationMask ?? null)), jsonOf(materialBays), jsonOf(exportTerrainData.openTunnelRoads))
+      effectivePbrSource, ArrayBuffer.isView(vegetationMask) ? vegetationMask : (vegetationMask?.data || vegetationMask?.mask || jsonOf(vegetationMask ?? null)), jsonOf(materialBays), jsonOf(exportTerrainData.openTunnelRoads), isWinter(exportTerrainData) ? 'winter' : '')
     : null;
   const { value: pbrResult, reused: materialsReused } = effectivePbrSource !== 'none'
     ? await cachedStep(options.stepCache || null, materialsKey, () => buildTerrainMaterials(exportTerrainData, worldSize, levelName, biome, terrainBaseTexSize, {
@@ -442,6 +451,11 @@ export async function exportTerrainFile(ex) {
     const snowPackedLayer = (pbrResult?.materialNames || []).indexOf('SnowPacked');
     const snowGround = snowPackedLayer >= 0 ? buildSnowGround(exportTerrainData, n * squareSize) : null;
     let snowPainted = 0;
+    // (Winter Wonderland: Ice under the roads beside mapped water, the grip of the ice drawn over them,
+    // winterWonderland.js buildIceNearWater, the rule the road decals go by)
+    const iceLayer = (pbrResult?.materialNames || []).indexOf('Ice');
+    const iceNear = iceLayer >= 0 ? buildIceNearWater(exportTerrainData, n * squareSize) : null;
+    let icePainted = 0;
     for (const cw of groundWithRings) {
       if (UNPAVED.has(String(cw.tags?.surface || '').toLowerCase()) || cw.highway === 'track' || cw.highway === 'path' || winterSurface(cw.tags || {})) continue;
       const nodes = cw.nodes || []; const reach = (cw.half || 3) + ROAD_LAYER_MARGIN_M;
@@ -450,18 +464,18 @@ export async function exportTerrainFile(ex) {
         const L = fastHypot(bx - ax, by - ay);
         if (L < 1e-6) continue;
         const ux = (bx - ax) / L; const uy = (by - ay) / L;
-        const layer = snowGround && snowGround((ax + bx) / 2, (ay + by) / 2) ? snowPackedLayer : asphaltLayer;
+        const layer = iceNear && iceNear((ax + bx) / 2, (ay + by) / 2) ? iceLayer : snowGround && snowGround((ax + bx) / 2, (ay + by) / 2) ? snowPackedLayer : asphaltLayer;
         for (let s = 0; s <= L; s += squareSize / 2) {
           for (let d = -reach; d <= reach; d += squareSize / 2) {
             const x = ax + ux * s - uy * d; const y = ay + uy * s + ux * d;
             const c = Math.round(x / squareSize + n / 2); const r = Math.round(y / squareSize + n / 2);
-            if (c >= 0 && c < n && r >= 0 && r < n && terLayerMap[r * n + c] !== layer) { terLayerMap[r * n + c] = layer; painted++; if (layer === snowPackedLayer) snowPainted++; }
+            if (c >= 0 && c < n && r >= 0 && r < n && terLayerMap[r * n + c] !== layer) { terLayerMap[r * n + c] = layer; painted++; if (layer === snowPackedLayer) snowPainted++; else if (layer === iceLayer) icePainted++; }
           }
         }
       }
     }
     if (pbrResult) pbrResult.roadLayerPixels = painted;
-    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Road ground to the drawn edge: ${painted} square(s) painted under paved roads, ${snowPainted} of them packed snow (roads through permanent snow); roads of snow or ice by their tags keep the ground the painter gave them.`);
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Road ground to the drawn edge: ${painted} square(s) painted under paved roads, ${snowPainted} of them packed snow (roads through permanent snow, or every road with Winter Wonderland on), ${icePainted} ice (Winter Wonderland: roads beside mapped water); roads of snow or ice by their tags keep the ground the painter gave them.`);
   }
   const tunnelHoles = decalRoads.tunnels?.holes || [];
   if (tunnelHoles.length > 0) {

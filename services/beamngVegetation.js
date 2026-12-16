@@ -377,7 +377,8 @@ export const UNDERWATER_ROAD_M = 25;
 // them. Only a chunk's edge and a shaped level's footprint (no ground there) still take them out.
 export const MAPPED_TREE_PLACEMENTS = new WeakSet();
 
-export async function buildForestPlacements(terrainData, squareSize, { includeTrees, includeRocks, treeMix = null, water = null, forestDensity = 'normal', treeKindsOff = [], treeSwaps = [], treeModelsOff = [] }, biome, tick = async () => {}) {
+export async function buildForestPlacements(terrainData, squareSize, { includeTrees, includeRocks, treeMix = null, water = null, forestDensity = 'normal', treeKindsOff = [], treeSwaps = [], treeModelsOff = [], winter = false }, biome, tick = async () => {}) {
+  let winterFirs = 0;
   // (Fine-tuning's tree choices: kinds left out are drawn again as the others, a kind swapped is the other, single models left out)
   const kindsOff = new Set(sanitizeTreeKindsOff(treeKindsOff));
   const kindSwaps = treeSwapMap(treeSwaps);
@@ -548,6 +549,9 @@ export async function buildForestPlacements(terrainData, squareSize, { includeTr
     const ownSpecies = (type, tags, seed) => (treeItemHeight(type) != null && fitMappedSize([{ type, height: treeItemHeight(type) }], tags))
       || { type, scale: 0.85 + 0.3 * seededRandom(hashString(`${seed}:s`)) };
     const pickTree = ({ kind, tags, point, urban, area, seed, elevation = null }) => {
+      // (Winter Wonderland, winterWonderland.js: every tree a fir, whatever is mapped or grows here; where it stands
+      // and its mapped size are kept)
+      if (winter && kind === 'tree') { winterFirs++; return chooseTreeItem('conifer', { tags, lat: point.lat, lon: point.lng, seed, extra: signature('conifer'), modelsOff }); }
       const hint = treeHintFromTags(tags);
       // exact species the biome ships (Italy: olive, cypress)
       if (kind === 'tree' && (hint === 'olive' || hint === 'cypress')) {
@@ -869,6 +873,7 @@ export async function buildForestPlacements(terrainData, squareSize, { includeTr
   if (landCover) placementsByType.landCover = landCover;
   if (underwater.dropped || underwater.kept) placementsByType.underwater = underwater;
   placementsByType.mappedTrees = mappedTrees;
+  console.log(`[BeamNG Export Service] Winter Wonderland, trees: ${winter ? `${winterFirs} tree(s) chosen as firs (the conifer group, every tree: mapped species and the local mix set aside; places and mapped sizes kept); bushes keep their kind` : 'the extra is off, the trees keep their kinds'}.`);
   console.log(`[BeamNG Export Service] Mapped trees (natural=tree points): ${mappedTrees.placed} built where they are mapped${mappedTrees.onOpenGround ? ` (${mappedTrees.onOpenGround} on a court, pitch or pool, kept: mapped trees always stand)` : ''}${mappedTrees.noModel ? `; ${mappedTrees.noModel} with no model in this biome` : ''}; ${mappedTrees.sized} sized from their mapped height or crown diameter (height=*, diameter_crown=*)${mappedTrees.sizeClamped ? `, ${mappedTrees.sizeClamped} held at half or 1.6 times their model, the nearest a model of their kind comes` : ''}, the rest a model of their kind at random.`);
   return placementsByType;
 }

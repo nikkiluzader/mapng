@@ -44,6 +44,8 @@ export function summarizeExportSettings(opts = {}, ctx = {}) {
     ...(opts.roadsFollowSurvey === false ? [toggle('followSurvey', false)] : []),
     // (only when switched on: the ground levelled under footpaths and cycleways)
     ...(opts.levelPaths === true ? [toggle('levelPaths', true)] : []),
+    // (only when switched on: Setup > Extras)
+    ...(opts.winterWonderland === true ? [toggle('winterWonderland', true)] : []),
     // (only when switched off: no map data in the level for bug reports)
     ...(opts.bundleOsm === false ? [toggle('bundleOsm', false)] : []),
     // (a map over one chunk's size: built in chunks or as one grid, as the export was asked)

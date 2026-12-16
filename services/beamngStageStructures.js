@@ -1,6 +1,7 @@
 // Bridges, railways and tunnels solved with the ground, and the spawn point.
 // Stages of the level export (runBeamNGLevelExport in exportBeamNGLevel.js runs them in order). Each takes
 // what it needs from the export's shared object and leaves on it what later stages need.
+import { isWinter } from './winterWonderland.js';
 import { damAt, damTopGeometry, assignDamAxes, settleDamEnds } from './dams.js';
 import { levelCrossingBarriers } from './levelCrossingBarriers.js';
 import { findBridgeTowers, towerHouseTags } from './bridgeTowers.js';
@@ -500,7 +501,7 @@ export async function exportStructures(ex) {
     groundCarriageways.map((cw) => ({ xy: cw.nodes.map((nd) => [nd[0], nd[1]]), z: cw.nodes.map((nd) => nd[2]), half: cw.half })),
     // dams' crest tops (their walls are in the building tiles)
     (decalRoads.structureGraph?.dams || []).map((d) => damTopGeometry(d)),
-    { onDeck: async (i, n) => { roadPart('bridgeModels', { done: i, n, share: (0.385 * i) / Math.max(1, n) }); await yield_(); } },
+    { winter: isWinter(options), onDeck: async (i, n) => { roadPart('bridgeModels', { done: i, n, share: (0.385 * i) / Math.max(1, n) }); await yield_(); } },
   );
   if (bridgeDecks.length > 0) {
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Bridges: ${bridgeDecks.length} deck(s), ${decalRoads.bridges?.ramps ?? 0} approach embankment(s), ${bridgeDaes.reduce((n, d) => n + d.triangles, 0)} triangles, one object per bridge.`);

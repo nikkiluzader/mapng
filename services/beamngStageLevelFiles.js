@@ -2,6 +2,7 @@
 // zip they are compressed into.
 // Stages of the level export (runBeamNGLevelExport in exportBeamNGLevel.js runs them in order). Each takes
 // what it needs from the export's shared object and leaves on it what later stages need.
+import { getWinterLightMaterialDefs } from './winterWonderland.js';
 import JSZip from 'jszip';
 import { precompressZipEntries } from './zipCompress.js';
 import { getBuildingMaterialDefs, FACADE_EMISSIVE_FILE } from './beamngBuildings.js';
@@ -611,6 +612,11 @@ export async function exportLevelScript(ex) {
       zip.file(`${base}/map_assets/custom_assets/power_lines/wires_${key}.dae`, await toZipBinary(data));
     }
     zip.file(`${base}/map_assets/custom_assets/power_lines/main.materials.json`, JSON.stringify(getPowerWireMaterialDefs(), null, 2));
+  }
+  if (ex.winterLightDaes?.length > 0) {
+    zip.folder(`${base}/map_assets/custom_assets/winter`);
+    for (const { key, data } of ex.winterLightDaes) zip.file(`${base}/map_assets/custom_assets/winter/lights_${key}.dae`, await toZipBinary(data));
+    zip.file(`${base}/map_assets/custom_assets/winter/main.materials.json`, JSON.stringify(getWinterLightMaterialDefs(), null, 2));
   }
   const backdropDaeData = await toZipBinary(backdropDaeBlob);
   const terrainTextureData = await toZipBinary(ex.texBlob);

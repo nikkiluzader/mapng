@@ -74,6 +74,7 @@ export const EXPORT_FIELDS = [
   ['bundleOsm', 'mapng_beamNGBundleOsm', 'bool', true],
   ['groundModels', 'mapng_beamNGGroundModels', 'bool', false],   // (experimental: the ground as models, no TerrainBlock)   // (on: the map data in the level for bug reports, exportBeamNGLevel.js addSourceData)
   ['chunkMode', 'mapng_beamNGChunkMode', ['auto', 'always', 'never'], 'auto'],   // (big square maps in chunks: services/chunkLayout.js buildInChunks)
+  ['winterWonderland', 'mapng_beamNGWinterWonderland', 'bool', false],   // (Setup > Extras: snow, firs and Christmas lights, services/winterWonderland.js)
   ['levelPaths', 'mapng_beamNGLevelPaths', 'bool', false],   // (on: the ground levelled under footpaths and cycleways, services/pathGround.js)
   ['followSurvey', 'mapng_beamNGFollowSurvey', 'bool', true],   // (on: every road at the lidar survey's slope; off: tertiary and smaller only, structures/profileSolve.js)
   ['assumeParking', 'mapng_beamNGAssumeParking', 'bool', false],   // (on: a parking lane each side of town streets with no parking tags, services/roadWidth.js)
@@ -103,7 +104,7 @@ const LIST_KINDS = { contentList: sanitizeContentOff, tagList: sanitizeExcludeTa
 /** Whether a field holds a list (stored as JSON; not counted in the settings stats). */
 export const isListField = ([, , kind]) => Object.hasOwn(LIST_KINDS, kind);
 // (not counted in the settings stats: public/data.html lists every counted setting)
-const NOT_COUNTED = new Set(['pavedAreasRounded', 'gameTextureGround', 'buildingTextures', 'fallbackSource', 'contentOff', 'excludeTags', 'basicPreset', 'viewDistance', 'assumeParking', 'followSurvey', 'levelPaths', 'bundleOsm', 'groundModels', 'chunkMode', 'decalSidewalks', 'curbHeight']);
+const NOT_COUNTED = new Set(['winterWonderland', 'pavedAreasRounded', 'gameTextureGround', 'buildingTextures', 'fallbackSource', 'contentOff', 'excludeTags', 'basicPreset', 'viewDistance', 'assumeParking', 'followSurvey', 'levelPaths', 'bundleOsm', 'groundModels', 'chunkMode', 'decalSidewalks', 'curbHeight']);
 export const isCountedField = (field) => !NOT_COUNTED.has(field[0]) && !isListField(field);
 
 /** Data-part settings kept outside the run configuration: [name, key, kind, default]. */
@@ -335,7 +336,7 @@ export function sanitizeSessionConfig(config) {
 
 // (the fields of a config that have a row of their own in the dialog; the rest are counted)
 const OTHER_TOP_FIELDS = ['zoom', 'gapFillSource', 'fallbackSource', 'elevationUnitOverride', 'overtureBuildings', 'workflow'];
-const DESCRIBED_EXPORT_FIELDS = new Set(['baseTexture', 'buildings', 'water', 'trees', 'rocks', 'roads', 'basicPreset', 'contentOff', 'excludeTags', 'forestDensity', 'assumeParking', 'followSurvey', 'levelPaths', 'bundleOsm', 'decalSidewalks', 'curbHeight', 'chunkMode', 'viewDistance', 'bridges', 'tunnels', 'measuredBridgeHeights', 'terrainEdits', 'shapeRoads', 'shapeBridges', 'shapeOverpasses', 'shapeTunnels', 'shapeExtras', 'shapeDetail', 'backdrop', 'safeCaps', 'roadSurface']);
+const DESCRIBED_EXPORT_FIELDS = new Set(['winterWonderland', 'baseTexture', 'buildings', 'water', 'trees', 'rocks', 'roads', 'basicPreset', 'contentOff', 'excludeTags', 'forestDensity', 'assumeParking', 'followSurvey', 'levelPaths', 'bundleOsm', 'decalSidewalks', 'curbHeight', 'chunkMode', 'viewDistance', 'bridges', 'tunnels', 'measuredBridgeHeights', 'terrainEdits', 'shapeRoads', 'shapeBridges', 'shapeOverpasses', 'shapeTunnels', 'shapeExtras', 'shapeDetail', 'backdrop', 'safeCaps', 'roadSurface']);
 
 /**
  * Rows [{ section, label, value, warn? }] describing a config, with label and
@@ -400,6 +401,7 @@ export function describeSessionConfig(config, { hasGpxzKey = false } = {}) {
     if (advanced && e.assumeParking === true) add('export', 'config.assumeParking', { valueKey: 'config.on' });
     if (advanced && e.followSurvey === false) add('export', 'config.followSurvey', { valueKey: 'config.off' });
     if (advanced && e.levelPaths === true) add('export', 'config.levelPaths', { valueKey: 'config.on' });
+    if (e.winterWonderland === true) add('export', 'config.winterWonderland', { valueKey: 'config.on' });
     if (advanced && e.bundleOsm === false) add('export', 'config.bundleOsm', { valueKey: 'config.off' });
     if (advanced && e.decalSidewalks === true) add('export', 'config.decalSidewalks', { valueKey: 'config.on' });
     if (advanced && e.decalSidewalks !== true && e.curbHeight && e.curbHeight !== 'standard') add('export', 'config.curbHeight', { valueKey: `exportPanel.ui.curbHeight_${e.curbHeight}` });

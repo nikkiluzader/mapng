@@ -27,6 +27,9 @@ export const BRIDGE_STONE_MATERIAL = 'mapng_bridge_stone';
 // the top of a deck that carries an unpaved road (a track, a gravel lane): compacted earth, not bare concrete
 export const BRIDGE_DIRT_MATERIAL = 'mapng_bridge_dirt';
 
+// the top of a deck under ice (Winter Wonderland, winterWonderland.js): a bridge freezes before the road does
+export const BRIDGE_ICE_MATERIAL = 'mapng_bridge_ice';
+
 const steelMaterial = (paint) => `mapng_bridge_steel_${paint || 'grey'}`;
 
 /** Bridge concrete material (BeamNG's shared plain concrete). */
@@ -57,6 +60,17 @@ export function getBridgeMaterialDefs() {
         baseColorMap: '/assets/materials/tileable/soil/m_dirt/t_gm_dirt_d.dds',
         normalMap: '/assets/materials/tileable/soil/m_dirt/t_gm_dirt_n.dds',
         roughnessFactor: 0.95,
+      }, {}, {}, {}],
+      translucentBlendOp: 'None',
+    },
+    // ice on a deck (Winter Wonderland): the look of the ice road's decal (beamngRoadStyles.js), with the ice ground's
+    // grip. A model's surface takes its grip from its material, as the terrain takes it from its layer.
+    [BRIDGE_ICE_MATERIAL]: {
+      name: BRIDGE_ICE_MATERIAL, mapTo: BRIDGE_ICE_MATERIAL, class: 'Material', version: 1.5, annotation: 'ASPHALT', groundType: 'ICE',
+      Stages: [{
+        baseColorFactor: [0.72, 0.84, 0.93, 1], baseColorMap: '/assets/materials/tileable/snow/t_snow_ground/t_snow_ground_b.color.png',
+        metallicFactor: 0.15, normalMap: '/assets/materials/tileable/soil/m_gm_ice/t_gm_ice_nm.normal.png', normalMapStrength: 0.4,
+        roughnessFactor: 0.18,
       }, {}, {}, {}],
       translucentBlendOp: 'None',
     },
@@ -93,8 +107,10 @@ export function getBridgeMaterialDefs() {
  * at the bridge's centre: visual mesh + a Colmesh-1 collision copy.
  * Returns [{ key, origin: [x, y, z], data, triangles }].
  */
-export async function generateBridgeDAEs(decks, groundAt, roadLines, groundRoads = [], tops = [], { onDeck = null } = {}) {
+export async function generateBridgeDAEs(decks, groundAt, roadLines, groundRoads = [], tops = [], { onDeck = null, winter = false } = {}) {
   const out = [];
+  // (Winter Wonderland: every deck's top ice, and the parapets' tops kept for the strings of lights)
+  const parapetTops = []; let icedDecks = 0;
   let unpavedDecks = 0;
   // one Collada shape (visual mesh + a Colmesh-1 collision copy), origin-relative
   // A chunk builds the triangles whose middle is in its core and leaves the rest to its neighbours: a viaduct across a
@@ -173,7 +189,11 @@ export async function generateBridgeDAEs(decks, groundAt, roadLines, groundRoads
     const roadParts = deck.parts.filter((p) => !p.rail);
     const unpavedDeck = roadParts.length > 0 && roadParts.every((p) => p.osm?.highway === 'track' || UNPAVED_SURFACES.has(String(p.osm?.surface || '').toLowerCase()));
     if (unpavedDeck) unpavedDecks++;
-    const deckData = toDae(g.top, origin, unpavedDeck ? BRIDGE_DIRT_MATERIAL : BRIDGE_MATERIAL);
+    // (a railway's deck is not iced: its top is under the ballast)
+    const iced = winter && roadParts.length > 0;
+    if (iced) icedDecks++;
+    const deckData = toDae(g.top, origin, iced ? BRIDGE_ICE_MATERIAL : unpavedDeck ? BRIDGE_DIRT_MATERIAL : BRIDGE_MATERIAL);
+    if (winter) for (const seg of g.parapetTops || []) { if (!owns || owns((seg[0][0] + seg[1][0]) / 2, (seg[0][1] + seg[1][1]) / 2)) parapetTops.push({ deck: i, seg }); }
     const extras = [];
     // its tower houses' piers (bridgeTowers.js)
     if (deck.towers?.length) {
@@ -202,6 +222,8 @@ export async function generateBridgeDAEs(decks, groundAt, roadLines, groundRoads
     if (deckData) out.push({ key: `dam${String(i + 1).padStart(2, '0')}`, origin, data: null, deckData, extras: [], style: null, triangles: n / 3 });
   });
   if (owns) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunk: bridge models keep the triangles whose middle is in its core: ${trianglesKept} kept, ${trianglesLeft} left to the neighbouring chunks (${modelsLeft} model part(s) left whole).`);
+  if (winter) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland: ${icedDecks} of ${decks.length} bridge deck(s) iced over (ground model ICE; a railway's deck is not), ${parapetTops.length} stretch(es) of parapet kept for strings of lights.`);
+  out.parapetTops = parapetTops;
   if (decks.length) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Bridge deck tops: ${unpavedDecks} of ${decks.length} under an unpaved road (compacted earth); the rest concrete under their road's surface.`);
   return out;
 }

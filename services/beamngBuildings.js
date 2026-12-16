@@ -28,6 +28,7 @@
  * (metres, Z up) with one geometry group per material; their material names
  * match getBuildingMaterialDefs().
  */
+import { xmasLightStage, XMAS_LIGHT_FLAGS, eaveSwag, LIGHT_SWAGS, LIGHT_SWAG_NAMES, EAVE_LIGHT_SHARE, EAVE_LIGHT_MAX_PERIMETER_M } from './winterWonderland.js';
 import { box as detailBox, streetIndex, passageOpenings, tubeOpenings, passageCrossings, passageInside, parapet, stringCourse, shopfronts, entrance, garageDoors, hotelCanopy, hangingSign, CANOPY_COLOURS, PUB_SIGN_COLOURS, PUB_FASCIAS, chimney, roofPlant, churchTower, mosque, silo, naveRect, PARAPET, BATTLEMENTS, battlements, salientCorners, sentryBox, cornerTower, fortGate, castleCorners, mappedTower } from './buildingDetails.js';
 import { roofParts } from './roofParts.js';
 import { skeletonRoof, gableEnds } from './roofSkeleton.js';
@@ -80,6 +81,10 @@ export const BUILDING_MATERIALS = {
   metalwall: 'mapng_bld_metalwall',
   panel: 'mapng_bld_panel',
   roofFlat: 'mapng_bld_roof_flat',
+  // (strings of Christmas lights along the eaves, Winter Wonderland: winterWonderland.js)
+  xmasLights: 'mapng_bld_xmas_lights',
+  // (snow lying on the roofs, Winter Wonderland)
+  roofSnow: 'mapng_bld_roof_snow',
   roofSlate: 'mapng_bld_roof_slate',
   roofShingle: 'mapng_bld_roof_shingle',
   roofMetal: 'mapng_bld_roof_metal',
@@ -189,6 +194,8 @@ const MATERIAL_STAGES = {
   roofTin: pbr(`${TILE}/metal/m_si_metal_roof`, 't_si_metal_roof', { metallic: true }),
   marbleCut: pbr(`${TILE}/stone/m_marble_cut`, 't_marble_cut'),
   glass: { baseColorFactor: [0.8, 0.9, 0.88, 1], opacityFactor: 0.28, roughnessFactor: 0.08, metallicFactor: 0 },
+  xmasLights: xmasLightStage(),
+  roofSnow: pbr(`${TILE}/snow/t_snow_ground`, 't_snow_ground'),
   smoothConcrete: pbr(`${TILE}/concrete/m_concrete_floor_polish`, 't_concrete_smooth_large'),
   ...FOUNTAIN_MATERIAL_STAGES,
   ...POOL_MATERIAL_STAGES,
@@ -220,6 +227,7 @@ export function getBuildingMaterialDefs({ facadeEmissiveMap = null } = {}) {
       ...(key === 'fountainSpray' ? { translucent: true, translucentBlendOp: 'Add', translucentZWrite: false, doubleSided: true, castShadows: false } : {}),
       // (fences and nets: cut out by their opacity, both sides drawn)
       ...(SPORTS_MATERIAL_FLAGS[key] || {}),
+      ...(key === 'xmasLights' ? XMAS_LIGHT_FLAGS : {}),
     };
   }
   return defs;
@@ -246,6 +254,11 @@ const ROOF_UV_BY_MAT = {
 // The optional texture pack's sets of this build (services/buildingTexturePack.js; set by buildTexturedBuildings: each
 // thread builds one level at a time) and a pack material's own size.
 let packSets = null;
+// Winter Wonderland (winterWonderland.js): snow lies on every roof. Set for the length of one buildTexturedBuildings
+// call; the builder below then writes a roof material's faces as snow, untinted.
+let winterRoofs = false;
+const SNOW_ROOF_TINT = [0.97, 0.98, 1];
+const isRoofMat = (mat) => typeof mat === 'string' && mat.startsWith('roof') && mat !== 'roofSnow';
 const packUvM = (mat) => (packSets && isPackKey(mat) ? packSets[packIdOf(mat)]?.metresPerRepeat : null);
 const roofUvM = (mat) => packUvM(mat) || ROOF_UV_BY_MAT[mat] || ROOF_UV_M;
 const wallUvM = (mat) => packUvM(mat) || SIDING_UV_M;
@@ -1014,6 +1027,7 @@ class MeshBuilder {
   }
 
   tri(mat, a, b, c, ua, ub, uc, col) {
+    if (winterRoofs && isRoofMat(mat)) { mat = 'roofSnow'; col = SNOW_ROOF_TINT; }
     const p = this.part(mat);
     const base = p.pos.length / 3;
     p.pos.push(...a, ...b, ...c);
@@ -1028,6 +1042,7 @@ class MeshBuilder {
    * ran to gigabytes for a city).
    */
   quad(mat, a, b, c, d, ua, ub, uc, ud, col) {
+    if (winterRoofs && isRoofMat(mat)) { mat = 'roofSnow'; col = SNOW_ROOF_TINT; }
     const p = this.part(mat);
     const base = p.pos.length / 3;
     p.pos.push(...a, ...b, ...c, ...d);
@@ -1927,8 +1942,9 @@ export function ringOwned(spec, ring) {
   return px >= spec.core[0] && px < spec.core[2] && py >= spec.core[1] && py < spec.core[3];
 }
 const DWELLING_CLASSES = new Set(['house', 'residential', 'apartments', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'cabin', 'hotel', 'dormitory', 'farm', 'hut', 'static_caravan']);
-export function buildTexturedBuildings(features, project, { maxBuildings = 20000, tileM = BUILDING_TILE_M, squareSize = 1, groundAt = null, drape = null, raceways = [], gateRoads = [], dams: damPlan = null, part = 'all', context = null, tileKeyPrefix = '', texturePack = null, ownsSpec = null, tubes = null } = {}) {
+export function buildTexturedBuildings(features, project, { maxBuildings = 20000, tileM = BUILDING_TILE_M, squareSize = 1, groundAt = null, drape = null, raceways = [], gateRoads = [], dams: damPlan = null, part = 'all', context = null, tileKeyPrefix = '', texturePack = null, ownsSpec = null, tubes = null, winterLights = false } = {}) {
   packSets = texturePack?.sets || null;
+  winterRoofs = winterLights === true;
   // (a chunk: a mesh is built by the chunk whose core holds its ring's middle; the others count it and leave it)
   const mine = (ring) => { if (ringOwned(ownsSpec, ring)) return true; stats.otherChunk = (stats.otherChunk || 0) + 1; return false; };
   const ctx = context || buildingContext(features, project, raceways);
@@ -2103,6 +2119,33 @@ export function buildTexturedBuildings(features, project, { maxBuildings = 20000
     const z0 = partBase > 0 ? base : zMin - (zMax - zMin > SKIRT_SLOPE_M ? SKIRT_M : FOUNDATION_M);
     if (isPart) { stats.details.parts = (stats.details.parts || 0) + 1; if (partBase > 0) { flatRoof(builder, ring, holes, base, 'concrete', [0.7, 0.7, 0.7], { down: true }); stats.details.raisedParts = (stats.details.raisedParts || 0) + 1; } }
     const eave = base + plan.eaveH;
+    // Winter Wonderland: a string of lights in swags along the eaves of some buildings (more of the houses and shops),
+    // on the full-detail tile only. Hung just outside the roof's edge (a pitched roof overhangs the wall), each wall
+    // its own whole swags. Not on a part of a building mapped in parts, nor round a hall's long eaves.
+    if (winterLights && !isPart) {
+      stats.winterLights = stats.winterLights || { buildings: 0, strings: 0, metres: 0, asked: 0 };
+      stats.winterLights.asked++;
+      const kindOf = HOUSE_CLASSES.has(plan.cls) ? 'house' : SHOP_CLASSES.has(plan.cls) ? 'shop' : 'other';
+      let perimeter = 0; let twice = 0;
+      for (let i = 0; i < ring.length; i++) { const a = ring[i]; const b2 = ring[(i + 1) % ring.length]; perimeter += fastHypot(b2[0] - a[0], b2[1] - a[1]); twice += a[0] * b2[1] - b2[0] * a[1]; }
+      if (perimeter <= EAVE_LIGHT_MAX_PERIMETER_M && hash01(seed, 'xmas') < EAVE_LIGHT_SHARE[kindOf]) {
+        const out = (plan.roof && plan.roof !== 'flat' ? ROOF_OVERHANG_M : 0) + 0.06;
+        const vRange = LIGHT_SWAGS[LIGHT_SWAG_NAMES[Math.floor(hash01(seed, 'xmasRow') * LIGHT_SWAG_NAMES.length)]];
+        const sgn = twice >= 0 ? 1 : -1;   // (the outward side of a wall: to the right of a counter-clockwise ring's walk)
+        let strings = 0;
+        for (let i = 0; i < ring.length; i++) {
+          const a = ring[i]; const b2 = ring[(i + 1) % ring.length];
+          const L = fastHypot(b2[0] - a[0], b2[1] - a[1]); if (L < 1e-6) continue;
+          const nx = (sgn * (b2[1] - a[1])) / L; const ny = (-sgn * (b2[0] - a[0])) / L;
+          const s = eaveSwag([a[0] + nx * out, a[1] + ny * out, eave - 0.03], [b2[0] + nx * out, b2[1] + ny * out, eave - 0.03], vRange);
+          if (!s) continue;
+          const q = s.pos; const u = s.uv;
+          detailB.quad('xmasLights', [q[0], q[1], q[2]], [q[3], q[4], q[5]], [q[6], q[7], q[8]], [q[9], q[10], q[11]], [u[0], u[1]], [u[2], u[3]], [u[4], u[5]], [u[6], u[7]], [1, 1, 1]);
+          strings++; stats.winterLights.metres += s.length;
+        }
+        if (strings) { stats.winterLights.buildings++; stats.winterLights.strings += strings; }
+      }
+    }
     // (no wooden plinth: concrete under wood)
     const plinthMat = plan.wall && plan.wallFamily !== 'siding' ? plan.wall : 'panel';
     const plinthTint = plan.wall && plan.wallFamily !== 'siding' ? plan.wallTint : [0.8, 0.8, 0.8];

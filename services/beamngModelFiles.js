@@ -1,6 +1,7 @@
 // Model files of the level written in tiles: the DAE writer, signs settled beside their roads, sidewalk
 // tiles and power wires.
 // Moved out of exportBeamNGLevel.js unchanged.
+import { XMAS_LIGHTS_MATERIAL } from './winterWonderland.js';
 import * as THREE from 'three';
 import { ColladaExporter } from './ColladaExporter.js';
 import { DAE_OPTIONS, describeScene, writeDae } from './daeWorker.js';
@@ -266,6 +267,44 @@ export function generatePowerWireDAEs(wires) {
     base00.updateMatrixWorld(true);
     const result = new ColladaExporter().parse(base00, undefined, { version: '1.4.1', upAxis: 'Z_UP' });
     if (result?.data) out.push({ key, data: result.data });
+    geo.dispose();
+  }
+  return out;
+}
+
+// Strings of Christmas lights (Winter Wonderland, winterWonderland.js): the strips round trees and on bridge parapets,
+// cut into tiles so each is its own object the engine can cull. No collision.
+const LIGHT_TILE_M = 256;
+
+/** Light strips ([{ pos: 12 numbers, uv: 8 }], a quad each) as Collada shapes: [{ key, data, strips }] per tile. */
+export function generateWinterLightDAEs(strips) {
+  if (!strips?.length) return [];
+  const tiles = new Map();
+  for (const s of strips) {
+    const key = `${Math.floor(s.pos[0] / LIGHT_TILE_M)}_${Math.floor(s.pos[1] / LIGHT_TILE_M)}`.replace(/-/g, 'm');
+    if (!tiles.has(key)) tiles.set(key, []);
+    tiles.get(key).push(s);
+  }
+  const out = [];
+  for (const [key, list] of tiles) {
+    const pos = new Float32Array(list.length * 12); const uv = new Float32Array(list.length * 8); const index = new Uint32Array(list.length * 6);
+    list.forEach((s, i) => {
+      pos.set(s.pos, i * 12); uv.set(s.uv, i * 8);
+      const b = i * 4; index.set([b, b + 1, b + 2, b, b + 2, b + 3], i * 6);
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(index, 1));
+    geo.computeVertexNormals();
+    // No trailing digits in node names: BeamNG reads them as a detail level.
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: XMAS_LIGHTS_MATERIAL }));
+    mesh.name = 'winter_lights';
+    const base00 = new THREE.Group(); base00.name = 'base00';
+    const start01 = new THREE.Group(); start01.name = 'start01';
+    start01.add(mesh); base00.add(start01); base00.updateMatrixWorld(true);
+    const result = new ColladaExporter().parse(base00, undefined, { version: '1.4.1', upAxis: 'Z_UP' });
+    if (result?.data) out.push({ key, data: result.data, strips: list.length });
     geo.dispose();
   }
   return out;

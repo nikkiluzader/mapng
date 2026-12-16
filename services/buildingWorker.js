@@ -58,7 +58,7 @@ export function buildBuildingShare(task, shared) {
   const built = buildTexturedBuildings(item.features, project, {
     maxBuildings: Infinity, tileM: shared.tileM, squareSize: shared.squareSize, groundAt, drape,
     part: 'buildings', context: { features: item.features, streets, levelsHints, businessTags, hotelMain },
-    texturePack: shared.texturePack, tubes: shared.tubes || null,
+    texturePack: shared.texturePack, tubes: shared.tubes || null, winterLights: shared.winterLights === true,
   });
   return shapesOf(built, () => true);
 }

@@ -1082,6 +1082,7 @@ function medianAcross(deck, pi, xy, z, nrm, hl, hr, neighbours) {
  */
 export function buildDeckGeometry(deck, { groundAt, roadLines = [], groundRoads: allGroundRoads = [], neighbours: allNeighbours = [] } = {}) {
   const b = new Builder();
+  const parapetTops = [];
   // the slab's top apart: the one surface the road decals may clip onto
   // (projected over the parapets and sides they smeared down them)
   const top = new Builder();
@@ -1261,6 +1262,11 @@ export function buildDeckGeometry(deck, { groundAt, roadLines = [], groundRoads:
       const O0 = row(side.outer, 0); const O1 = row(side.outer, PARAPET_H_M);
       runs(I0, I1, side.shown, faceIn);
       runs(I1, O1, side.shown, () => [0, 0, 1]);
+      // (the middle of the parapet's top, stretch by stretch: what a string of lights stands on, winterWonderland.js)
+      for (const [i, t0, t1] of side.shown) {
+        const m0 = lerp3(I1[i], O1[i], 0.5); const m1 = lerp3(I1[i + 1], O1[i + 1], 0.5);
+        parapetTops.push([lerp3(m0, m1, t0), lerp3(m0, m1, t1)]);
+      }
       runs(O1, O0, side.shown, side.faceOut);
       // a parapet's open ends, where it stops at another part
       for (const [i, t0, t1] of side.shown) {
@@ -1344,6 +1350,7 @@ export function buildDeckGeometry(deck, { groundAt, roadLines = [], groundRoads:
     uvs: [...top.uv, ...b.uv],
     top: { positions: top.pos, uvs: top.uv },
     sides: { positions: b.pos, uvs: b.uv },
+    parapetTops,
   };
 }
 

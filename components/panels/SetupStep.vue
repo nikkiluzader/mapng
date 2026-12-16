@@ -182,6 +182,13 @@
     </SettingSection>
 
     <!-- downloads: a speed limit (desktop), what the caches keep, and a button that empties them -->
+    <!-- Extras: looks laid over the whole level (services/winterWonderland.js) -->
+    <SettingSection v-if="showLevel" id="mapng-sec-setup-extras" :title="t('setup.extras')" :icon="CandyCane" storage-key="mapng_ui_sec_setup_extras">
+      <SettingCard>
+        <SettingRow check v-model="setup.winterWonderland.value" data-testid="winter-wonderland" :label="t('exportPanel.ui.winterWonderland')" :more="t('exportPanel.ui.winterWonderlandHint')" :more-label="t('build.tune.more')" :less-label="t('build.tune.less')" />
+      </SettingCard>
+    </SettingSection>
+
     <SettingSection :title="t('setup.storage.title')" :icon="HardDrive" storage-key="mapng_ui_sec_setup_storage" :default-open="false">
       <DownloadsStorage />
     </SettingSection>
@@ -191,7 +198,7 @@
 <script setup>
 import { computed, toRaw } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Package, Mountain, Palette, Trees, Route, Globe2, SlidersHorizontal, HardDrive } from 'lucide-vue-next';
+import { Package, Mountain, Palette, Trees, Route, Globe2, SlidersHorizontal, HardDrive, CandyCane } from 'lucide-vue-next';
 import DownloadsStorage from '../controls/DownloadsStorage.vue';
 import { CHUNK_MODES } from '../../services/chunkLayout.js';
 import SettingSection from '../base/SettingSection.vue';

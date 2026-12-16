@@ -145,6 +145,12 @@ export const SNOW_COVER_LAYERS = [
   { name: 'snow_bank_right', material: 'mapng_road_snow_bank', width: 3, offset: 1.0, isEdge: true, renderPriority: 2, textureLength: 12, breakAngle: 1, snowRun: true },
 ];
 
+// Ice over a road (Winter Wonderland, winterWonderland.js: a bridge's deck, a road beside water): the ice road's decal
+// over the surface and the snow, under the lines, over the runs of nodes flagged iced.
+export const ICE_COVER_LAYERS = [
+  { name: 'ice_cover', material: 'mapng_road_ice', widthScale: 2.0, offset: 0, renderPriority: 6, textureLength: 12, breakAngle: 1, iceRun: true },
+];
+
 /** An unpaved surface's look: { material, overlay? } (overlay: drawn over it, gravel's stones). */
 export function unpavedLook(surface) {
   const s = String(surface ?? '').trim().toLowerCase();

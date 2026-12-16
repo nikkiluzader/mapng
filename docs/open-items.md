@@ -13,6 +13,25 @@ these files; they are never copied.
 **"H > X"** below means `refs/output/history.md`, section "Moved from open items, 2026-11-25", sub-section X. That
 is where each item's full text, numbers and file names now live.
 
+## Now: Winter Wonderland (the user, 2026-12-15)
+
+- **An export extra: Setup > Extras > Winter Wonderland. Built, checked in game on St. Augustine's old town
+  (`staug_dt`, 2048, Mapterhorn), not released.** Snow on all ground and roofs, packed snow and ploughed banks on
+  the roads, ice on bridge decks and on roads within 14 m of mapped water, every tree a fir, the game's Christmas
+  light texture as strings on eaves (in the building tiles), bridge parapets and about half the trees near a road.
+  Code: `services/winterWonderland.js` and the steps that read it; tests `tests/winterWonderland.test.mjs`.
+  Run: `EXPORT_OPTS='{"winterWonderland":true}' SHIMS=1 node scripts/sweep/exportArea.mjs staug_dt mh winter_staug`.
+- **Open on it:**
+  - no scene in the synthetic test levels yet (owed by the rule: a snowy scene with a house, a bridge, a lake road);
+  - no before/after diagrams drawn (the top view of iced roads and lit buildings); only game shots taken;
+  - footways and pedestrian streets stay bare asphalt in the snow (they are not drawn by the road layers);
+  - a texture pack's own roof sets keep their look (no snow on them); bushes stay green; water does not freeze;
+  - the snow cover and banks triple the DecalRoad count (St. Augustine: 11,752); frame rate not measured;
+  - the base texture is put under snow up to 8192 px only; larger single textures stay as they are;
+  - the game's other Christmas models (decorated tree, candy canes, presents, snowman) have no materials left in
+    0.41 and are not placed; falling snow not tried; ice not driven;
+  - not in the release page (no draft page for the next version yet), not swept.
+
 ## Now: mcct's reports on 0.3.11 (Discord, 2026-12-15)
 
 - **The app froze on the street map in a wide window: fixed on dev 5c0bd0d7, not released.** A 21:9 screen; the

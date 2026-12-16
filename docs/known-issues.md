@@ -785,3 +785,16 @@ a cache-size change).
   (`labelledTilesFor`, `roomForLabels`); a test checks the renderer still takes the count there. Check with
   `BYPASS=... W=3440 H=1380 node scratch/verify-pw/lag_street.mjs` (zooms and drags over Poland with the CPU slowed
   four times; before: "page not answering", after: longest task 0.25 s).
+
+## A cut-out model shows black where it should be see-through
+
+- **Seen:** strings of Christmas lights as black bands with the bulbs on them (Winter Wonderland, in game 2026-12-15).
+- **Cause:** a version 1.5 material is cut out by its `opacityMap`, not by the alpha of its `baseColorMap`.
+  `alphaTest` alone does nothing without one.
+- **Fix:** give the stage an `opacityMap` (the same texture works when it has an alpha channel), with
+  `alphaTest`, `translucent: true` and `translucentBlendOp: 'None'`, as the game's chain link has
+  (services/winterWonderland.js `xmasLightStage`, `XMAS_LIGHT_FLAGS`).
+- **Also:** the game's old Christmas models (art/shapes/winter) have no material definitions left in 0.41; a level
+  that uses their textures brings its own material. An emissive strip at 2500 nits blooms into white bars on the
+  horizon by day; 1000 is enough at night.
+

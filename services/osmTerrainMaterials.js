@@ -9,6 +9,7 @@
  * no textures are generated; only the material JSON is needed in the ZIP.
  */
 
+import { isWinter } from './winterWonderland.js';
 import {
   getTerrainLevelFallbacks,
   getTerrainSemanticCandidates,
@@ -583,7 +584,7 @@ const CONCRETE_LANDUSES = new Set(['commercial', 'industrial', 'retail']);
  * Terrain space: (0,0) = SW corner, px increases eastward, py increases northward.
  * Layer map index = py * size + px  (row-major, bottom-left origin).
  */
-function geoToTerrainPx(lat, lng, bounds, size) {
+export function geoToTerrainPx(lat, lng, bounds, size) {
   // Linear lat/lng box-stretch, matching the OSM base texture (osmTexture.js)
   // and geoToWorld() object placement — all three share this mapping so material
   // carves line up with the drawn texture and the placed decal roads. SW origin
@@ -1080,7 +1081,10 @@ const RAIL_VERGE_M = 1.0;
  * no area is mapped the land cover's snow edge does (worldCover.js snowShareAt). Roads asked the land cover alone at
  * first and got snow laid over them across mapped scree, on ground that is rock (Kaunertal, 2026-12-15).
  */
-export function buildSnowGround(terrainData, worldSize) {
+export function buildSnowGround(terrainData, worldSize, { permanentOnly = false } = {}) {
+  // (Winter Wonderland, winterWonderland.js: snow everywhere. permanentOnly: the land cover's and the glaciers' alone,
+  // for what belongs to the high mountains only, the snow stakes.)
+  if (!permanentOnly && isWinter(terrainData)) return () => true;
   const lc = hasLandCoverSnow(terrainData?.landCover) ? terrainData.landCover : null;
   const { width: size, bounds, osmFeatures = [] } = terrainData || {};
   const areas = [];
@@ -1563,6 +1567,28 @@ export async function buildTerrainMaterials(terrainData, worldSize, exportLevelN
   // roads over either: the satellite-classified map draws none of its own
   paintRoadFootprints(layerMap, terrainData, worldSize);
   paintMoles(layerMap, terrainData, worldSize);
+  // Winter Wonderland (winterWonderland.js): the whole map under snow. Every ground Snow (ground model SNOW; no grass
+  // grows on it), the paved ground packed snow (SNOW_PACKED: roads, sidewalks, squares), and what is too steep to hold
+  // snow, over 50 degrees, rock, as on a mountain's permanent snow. Roads of snow or ice by their tags keep theirs.
+  if (isWinter(terrainData)) {
+    const hm = terrainData.heightMap?.length === size * size ? terrainData.heightMap : null;
+    const mpp = Number.isFinite(worldSize) && worldSize > 0 ? worldSize / size : 1;
+    let snow = 0; let packed = 0; let steep = 0; let kept = 0;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0, k = y * size; x < size; x++, k++) {
+        const m = layerMap[k];
+        if (m === SNOW_MAT || m === SNOW_PACKED_MAT || m === ICE_MAT) { kept++; continue; }
+        if (m === 5 || m === 7) { layerMap[k] = SNOW_PACKED_MAT; packed++; continue; }
+        if (hm && x > 0 && y > 0 && x < size - 1 && y < size - 1) {
+          const gx = (hm[k + 1] - hm[k - 1]) / (2 * mpp); const gz = (hm[k + size] - hm[k - size]) / (2 * mpp);
+          if (gx * gx + gz * gz > SNOW_MAX_GRADIENT2) { layerMap[k] = 4; steep++; continue; }
+        }
+        layerMap[k] = SNOW_MAT; snow++;
+      }
+    }
+    const pct = (v) => ((v / (size * size)) * 100).toFixed(1);
+    console.log(`[OSM Materials] Winter Wonderland: ${pct(snow)}% of the terrain painted Snow (ground model SNOW), ${pct(packed)}% packed snow (paved ground: roads, sidewalks, squares), ${pct(steep)}% left rock (over 50 degrees, too steep to hold snow), ${pct(kept)}% snow or ice already (mapped glaciers, the land cover's snow, roads of snow or ice by their tags).`);
+  }
 
   // ── Material definitions ───────────────────────────────────────────────────
   const DETAIL_SIZE = 1024;

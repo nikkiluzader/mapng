@@ -1,6 +1,7 @@
 // The object stages: street props, water, barriers and street furniture, vegetation and the bundled assets.
 // Stages of the level export (runBeamNGLevelExport in exportBeamNGLevel.js runs them in order). Each takes
 // what it needs from the export's shared object and leaves on it what later stages need.
+import { isWinter, treeLightStrips, parapetLightStrips, winterHash, TREE_LIGHT_MAX_H_M, TREE_LIGHT_SHARE, TREE_LIGHT_ROAD_M, TREE_LIGHT_CAP } from './winterWonderland.js';
 import { levelLatLng } from './mapFrame.js';
 import { inFootprint } from './batchShape.js';
 import { damGuardrails } from './dams.js';
@@ -11,7 +12,7 @@ import { placeTrafficCalming } from './trafficCalming.js';
 import { placeBollards } from './bollards.js';
 import { tunnelDryZones, tunnelsBelow, hasInlandBelowSea } from './beamngWaterClip.js';
 import { placeCurveWarnings } from './curveWarningSigns.js';
-import { treeItemHeight, treeItemLowReach, treeItemTrunkReach, slimmerTreeItem } from './beamngTrees.js';
+import { treeItemHeight, treeItemLowReach, treeItemTrunkReach, slimmerTreeItem, treeItemCrown } from './beamngTrees.js';
 import { openWaterAtEdge, landCoverAt, WC } from './worldCover.js';
 import { planQuayWalls, buildQuayWallMesh } from './quayWalls.js';
 import { placeBoats } from './boats.js';
@@ -67,7 +68,7 @@ import {
   UNDERWATER_ROAD_M, buildClearanceIndex, buildForestPlacements, MAPPED_TREE_PLACEMENTS, MAPPED_TREE_OVER_EDGE_M, VEGETATION_CLEAR_LOW_M, VEGETATION_CLEAR_REACH_PAD_M, VEGETATION_CLEAR_TREE_M,
   serializeForestFiles, buildGroundCoverObjects, cloneManagedItemData,
 } from './beamngVegetation.js';
-import { generatePowerWireDAEs, generateSidewalkTileDAEs, settleSigns } from './beamngModelFiles.js';
+import { generatePowerWireDAEs, generateSidewalkTileDAEs, settleSigns, generateWinterLightDAEs } from './beamngModelFiles.js';
 import { buildingTileSize } from './beamngBuildingModels.js';
 import { findHighestTerrainPoint } from './beamngLidarDecks.js';
 import { loadMapngFlagAsset, loadMapngCubemapAsset } from './beamngLevelAssets.js';
@@ -693,7 +694,7 @@ export async function exportFurniture(ex) {
   const settled = settleSigns([...(built('signs') ? buildRoadSignProps(exportTerrainData, squareSize, {
     style: getMarkingStyle(exportTerrainData.roadRules),
     // (the snow rule the ground and the roads' snow go by: stakes along the roads inside it)
-    snowLand: buildSnowGround(exportTerrainData, exportTerrainData.width * squareSize),
+    snowLand: buildSnowGround(exportTerrainData, exportTerrainData.width * squareSize, { permanentOnly: true }),   // (stakes: the mountains' snow only, not Winter Wonderland's)
   }).props : []), ...calming.signs, ...curveWarnings.props], {
     index: buildCarriagewayIndex(groundCarriageways),
     groundAt: (x, y) => getTerrainHeightAtWorldXY(x, y, exportTerrainData, squareSize),
@@ -848,7 +849,7 @@ export async function exportVegetation(ex) {
   }
   const forestPlacements = (includeTrees || includeRocks)
     ? await buildForestPlacements(exportTerrainData, squareSize, {
-      includeTrees, includeRocks, treeMix, forestDensity, treeKindsOff: options?.treeKindsOff, treeSwaps: options?.treeSwaps, treeModelsOff: options?.treeModelsOff,
+      includeTrees, includeRocks, treeMix, forestDensity, winter: isWinter(exportTerrainData), treeKindsOff: options?.treeKindsOff, treeSwaps: options?.treeSwaps, treeModelsOff: options?.treeModelsOff,
       // (below the sea plane or a lake's water: left out, but for a sparse few seen from a road)
       water: (() => {
         const seaZ = -(Number(exportTerrainData.minHeight) || 0) + (Number(seaLevelOffset) || 0);
@@ -1120,7 +1121,43 @@ export async function exportVegetation(ex) {
     for (const f of placed.files) console.log(`${BEAMNG_EXPORT_SERVICE_LOG}   ${f.kind.name}: ${f.count} on ${f.kind.layer} (${f.kind.material}, ${f.kind.cards} card(s) ${f.kind.sizeMin}-${f.kind.sizeMax} m tall within ${f.kind.clumpRadius} m${f.triangles ? `, ${f.triangles} triangles, culled under ${clumpDetailPx(f.kind)} px` : ''})${f.count ? '' : ': none, its layer is not here'}.`);
   }
   vegLap('ground cover and item data done');
-  Object.assign(ex, { treeMix, forestPlacements, forestFiles, groundCoverObjects, managedForestItemData, grassClumps });
+  // Winter Wonderland (winterWonderland.js): strings of lights wound round some of the trees near a road, and along
+  // the bridges' parapets; the eaves' are in the building tiles (beamngBuildings.js).
+  let winterLightDaes = [];
+  if (isWinter(exportTerrainData)) {
+    const strips = [];
+    const nearRoad = buildClearanceIndex(groundCarriageways.map((cw) => ({ points: cw.nodes, half: cw.half })));
+    let lit = 0; let near = 0; let tall = 0; let capped = false; const firstLit = [];
+    for (const [type, list] of forestPlacements) {
+      const h0 = treeItemHeight(type); const c0 = treeItemCrown(type);
+      if (!(h0 >= 4) || !(c0 > 0)) continue;   // (bushes, rocks, props)
+      for (const it of list) {
+        const h = h0 * (it.scale || 1);
+        if (h > TREE_LIGHT_MAX_H_M) { tall++; continue; }
+        if (!nearRoad(it.pos[0], it.pos[1], TREE_LIGHT_ROAD_M)) continue;
+        near++;
+        const seed = `${type}:${it.pos[0]}:${it.pos[1]}`;
+        if (winterHash(seed, 'lit') >= TREE_LIGHT_SHARE) continue;
+        if (lit >= TREE_LIGHT_CAP) { capped = true; continue; }
+        strips.push(...treeLightStrips(it.pos, h, c0 * (it.scale || 1), seed));
+        if (lit < 6) firstLit.push(`${type.replace(/^mapng_tree_/, '')} ${h.toFixed(1)} m at ${it.pos.map((v) => v.toFixed(1)).join(', ')}`);
+        lit++;
+      }
+    }
+    const treeStrips = strips.length;
+    const tops = ex.bridgeDaes?.parapetTops || [];
+    const along = new Map();   // deck -> metres of string so far (the pattern carried on along the parapet)
+    for (const { deck, seg } of tops) {
+      const u0 = along.get(deck) || 0;
+      const s = parapetLightStrips(seg[0], seg[1], `deck:${deck}`, u0);
+      if (s.length < 0.05) continue;
+      along.set(deck, u0 + s.length); strips.push(s);
+    }
+    winterLightDaes = generateWinterLightDAEs(strips);
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland, lights: ${lit} tree(s) with a string wound round them (of ${near} within ${TREE_LIGHT_ROAD_M} m of a road, about ${Math.round(TREE_LIGHT_SHARE * 100)}% drawn; ${tall} over ${TREE_LIGHT_MAX_H_M} m left dark${capped ? `; stopped at the cap of ${TREE_LIGHT_CAP}` : ''}), ${treeStrips} strip(s); ${strips.length - treeStrips} strip(s) along ${along.size} bridge deck(s)' parapets (${Math.round([...along.values()].reduce((a, b) => a + b, 0))} m); ${winterLightDaes.length} model tile(s).${firstLit.length ? ` The first lit trees: ${firstLit.join('; ')}.` : ''}`);
+    vegLap('winter lights built');
+  }
+  Object.assign(ex, { treeMix, forestPlacements, forestFiles, groundCoverObjects, managedForestItemData, grassClumps, winterLightDaes });
 }
 
 export async function exportBundledAssets(ex) {

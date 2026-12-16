@@ -1,6 +1,7 @@
 // The level's DecalRoads, built step by step: every road's pieces, layers, paint and AI path, roads onto
 // dams, the node spacing a big level needs, tunnel footprints, short gaps bridged and drag strips.
 // Moved out of exportBeamNGLevel.js unchanged.
+import { isWinter, buildIceNearWater, ICE_NEAR_WATER_M } from './winterWonderland.js';
 import { levelLatLng } from './mapFrame.js';
 import { planDams, damAt } from './dams.js';
 import {
@@ -1336,6 +1337,11 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
   // over them)
   const snowLand = buildSnowGround(terrainData, terrainData.width * squareSize);
   const snowStat = { roads: 0, nodes: 0 };
+  // (Winter Wonderland, winterWonderland.js: ice over every bridge's deck and over the roads beside mapped water)
+  const winterOn = isWinter(terrainData);
+  const iceWater = {};
+  const iceNear = winterOn ? buildIceNearWater(terrainData, terrainData.width * squareSize, iceWater) : null;
+  const iceStat = { bridges: 0, roads: 0, nodes: 0 };
   for (let segIndex = 0; segIndex < drivableRoads.length; segIndex++) {
     if (segIndex % 200 === 199) yield;
     const segmentFeature = drivableRoads[segIndex];
@@ -1525,6 +1531,9 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
       }
       const bridgePart = bridges.bySeg.get(segIndex);
       if (bridgePart) bridgePart.half = styleHalfWidth;
+      // (on a deck, for the snow and the ice: the solver's part, or the way's own bridge tag where the piece has no part
+      // of its own. St. Augustine's five decks counted no piece at all by the part alone, 2026-12-15.)
+      const onBridge = !!bridgePart || (!!renderTags.bridge && String(renderTags.bridge).toLowerCase() !== 'no');
       // a deck carried on along this approach is as wide as the road on it
       const carriedPart = bridges.approaches?.get(segIndex);
       if (carriedPart) carriedPart.half = Math.max(carriedPart.half, styleHalfWidth);
@@ -1569,11 +1578,17 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
           isRoadEnd: i === clippedSegments.length - 1,
           // (the nodes in permanent snow, on the ground: the snow over the road and its ploughed banks there. None on a
           // bridge's deck or in a tunnel.)
-          ...(snowLand && !bridgePart && !tunnels.bySeg.has(segIndex) ? (() => {
+          ...(snowLand && !onBridge && !tunnels.bySeg.has(segIndex) ? (() => {
             const flags = centerNodes.map((nd) => snowLand(nd[0], nd[1]));
             const n = flags.filter(Boolean).length;
             if (n) { snowStat.roads++; snowStat.nodes += n; }
             return n ? { snowNodes: flags } : {};
+          })() : {}),
+          ...(winterOn && !tunnels.bySeg.has(segIndex) ? (() => {
+            const flags = onBridge ? centerNodes.map(() => true) : iceNear ? centerNodes.map((nd) => iceNear(nd[0], nd[1])) : null;
+            const n = flags ? flags.filter(Boolean).length : 0;
+            if (n) { if (onBridge) iceStat.bridges++; else iceStat.roads++; iceStat.nodes += n; }
+            return n ? { iceNodes: flags } : {};
           })() : {}),
           navMetadata: getDecalRoadNavMetadata(highway, renderTags, {
             leftHandTraffic,
@@ -1643,6 +1658,9 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
     }
   }
 
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland, ice on roads: ${winterOn
+    ? `${iceStat.bridges} road piece(s) on bridge decks iced whole, ${iceStat.roads} piece(s) on the ground iced where they run within ${ICE_NEAR_WATER_M} m of mapped water (${iceWater.areas ?? 0} water area(s), ${iceWater.lines ?? 0} waterway(s) read; underground ones left out), ${iceStat.nodes} node(s) in all; tunnels left clear; a road of snow or ice by its tags keeps its own surface`
+    : 'the extra is off, none laid'}.`);
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Snow on roads: ${snowLand ? `${snowStat.roads} road piece(s) with snow laid over them and ploughed banks along their edges, over ${snowStat.nodes} node(s) inside the permanent snow (the land cover's, or a mapped glacier); bridges' decks and tunnels left clear` : 'no permanent snow in the land cover and no mapped glacier here, none laid'}. Roads of snow or ice by their tags (surface=snow / ice, winter_road, ice_road) are that whole.`);
   yield;
   // Cul-de-sacs (services/turningCircles.js): a mapped turning circle or loop at a street's dead end, a round bulb of

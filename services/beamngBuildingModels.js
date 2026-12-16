@@ -1,5 +1,6 @@
 // Building models: built on workers, written in tiles, with the collision model.
 // Moved out of exportBeamNGLevel.js unchanged.
+import { isWinter } from './winterWonderland.js';
 import * as THREE from 'three';
 import { resolveBuildingParts } from './buildingParts.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -105,6 +106,7 @@ async function buildBuildingsOnWorkers(terrainData, features, project, options) 
     texturePack: options.texturePack || null,
     ownsSpec: options.ownsSpec || null,
     tubes: options.tubes || null,
+    winterLights: options.winterLights === true,
   };
   // (options.onTile: each finished tile handed over as its share comes back, and only what it returns kept:
   // collected whole, a downtown's tiles were all in memory at once at the end of this step)
@@ -161,7 +163,7 @@ export async function generateOSMObjectsDAE(terrainData, worldSize, reportStats 
   const { features, stats: partStats } = resolveBuildingParts(mapFeatures);
   console.log(`[BeamNG Export Service] Building parts (building:part): ${partStats.parts ? `${partStats.parts} mapped; ${partStats.built} built in place of ${partStats.outlinesReplaced} outline(s) (${partStats.raised} start above the ground, ${partStats.orphanParts} with no outline round them); ${partStats.partsDropped} left out under an outline they cover less than half of (the outline is built)` : 'none mapped here'}.`);
   const project = (lat, lng) => geoToWorldPoint(lat, lng, terrainData, squareSize, 0);
-  const buildOptions = { texturePack, tubes, onTile, onStatus, ownsSpec: exportState.chunkOwnsSpec, maxBuildings: exportState.caps.buildings, tileM: buildingTileSize(worldSize), squareSize, groundAt: terrainGroundAt(terrainData, squareSize), drape: terrainDrape(terrainData, squareSize), raceways, gateRoads, dams };
+  const buildOptions = { winterLights: isWinter(terrainData), texturePack, tubes, onTile, onStatus, ownsSpec: exportState.chunkOwnsSpec, maxBuildings: exportState.caps.buildings, tileM: buildingTileSize(worldSize), squareSize, groundAt: terrainGroundAt(terrainData, squareSize), drape: terrainDrape(terrainData, squareSize), raceways, gateRoads, dams };
   const parallel = await buildBuildingsOnWorkers(terrainData, features, project, buildOptions);
   let buildingCount; let buildingStats; let tileDaes; let meshCount; let triangles;
   if (parallel) {
@@ -176,6 +178,10 @@ export async function generateOSMObjectsDAE(terrainData, worldSize, reportStats 
   }
   console.log(`[BeamNG Export Service] Buildings over tunnels: ${tubes?.length || 0} built tube(s) looked at; ${buildingStats?.details?.overTunnels || 0} stretch(es) of wall standing in a tube start on its roof instead of the ground under it.`);
   if (exportState.chunkOwnsSpec) console.log(`[BeamNG Export Service] Chunk: ${buildingStats?.otherChunk || 0} building(s), fountain(s), pool(s), field(s) and stand(s) whose middle is outside its core left to their own chunks (each mesh built once).`);
+  if (isWinter(terrainData)) {
+    const wl = buildingStats?.winterLights || { buildings: 0, strings: 0, metres: 0, asked: 0 };
+    console.log(`[BeamNG Export Service] Winter Wonderland, lights on buildings: ${wl.buildings} of ${wl.asked} building(s) with a string of lights in swags along their eaves (${wl.strings} wall(s), ${Math.round(wl.metres)} m; houses 45%, shops 35%, the rest 25%, drawn per building; parts of buildings and outlines over 320 m round left bare), in the building tiles' full detail level. Snow lies on every roof (the game's roof materials written as snow; a texture pack's own roof sets keep their look).`);
+  }
   if (reportStats) {
     reportStats.built = buildingCount;
     reportStats.stats = buildingStats;

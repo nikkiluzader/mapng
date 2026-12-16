@@ -465,6 +465,15 @@ export async function exportSceneTree(ex) {
     });
   }
 
+  // Strings of Christmas lights (Winter Wonderland): one object per tile.
+  for (const { key } of ex.winterLightDaes || []) {
+    levelObjectItems.push({
+      __parent: 'level_objects', class: 'TSStatic', name: `winter_lights_${key}`, persistentId: generatePersistentId(), position: [0, 0, 0],
+      shapeName: `/levels/${levelName}/map_assets/custom_assets/winter/lights_${key}.dae`,
+      collisionType: 'None', decalType: 'None', useInstanceRenderData: true,
+    });
+  }
+
   // Overhead wires, one object per tile so the engine culls them by tile.
   for (const { key } of powerWireDaes) {
     levelObjectItems.push({

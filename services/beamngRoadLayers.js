@@ -9,7 +9,7 @@ import { fastHypot } from './fastMath.js';
 import { generatePersistentId, hashString, sanitizeBeamNGObjectName } from './beamngExportBase.js';
 import {
   UNPAVED_SURFACES, parsePositiveInt, isReverseOneWayRoad, MAJOR_ROAD_MARKINGS, GLOBAL_DECAL_MATERIALS,
-  shouldUseLaneMarkings, shouldUseGrassEdgeBlend, pavingOf, CONCRETE_SURFACES, ROAD_TEMPLATES, unpavedLook, winterSurface, SNOW_COVER_LAYERS,
+  shouldUseLaneMarkings, shouldUseGrassEdgeBlend, pavingOf, CONCRETE_SURFACES, ROAD_TEMPLATES, unpavedLook, winterSurface, SNOW_COVER_LAYERS, ICE_COVER_LAYERS,
   SURFACE_TEXTURE_LENGTH, pavingStrips, PAVING_MATERIALS, pavingLook, AI_PATH_LAYER, getSurfaceRenderPriority,
 } from './beamngRoadStyles.js';
 import { laneLineShares, offsetNodes } from './beamngWidthTapers.js';
@@ -412,6 +412,10 @@ export function getLayeredRoadDecals(centerNodes, highway, tags, styleHalfWidth,
   // nodes in the snow: options.snowNodes, one flag a centre node. A road of snow or ice by its tags is that whole.)
   const snowNodes = !isUnpaved && options.snowNodes?.length === centerNodes.length && options.snowNodes.some(Boolean) ? options.snowNodes : null;
   if (snowNodes) layers.push(...SNOW_COVER_LAYERS);
+  // (iced over, Winter Wonderland: options.iceNodes, one flag a centre node; any surface but a road that is snow or
+  // ice by its tags already)
+  const iceNodes = !winter && options.iceNodes?.length === centerNodes.length && options.iceNodes.some(Boolean) ? options.iceNodes : null;
+  if (iceNodes) layers.push(...ICE_COVER_LAYERS);
   const decals = [];
 
   for (const layer of layers) {
@@ -446,16 +450,17 @@ export function getLayeredRoadDecals(centerNodes, highway, tags, styleHalfWidth,
           : options.halfAt && options.offsetAt
             ? offsetNodes(centerNodes, (k) => options.offsetAt(k, offset), width)
             : offsetNodes(centerNodes, offset, width);
-    if (layer.snowRun) {
-      // each run of nodes in the snow its own decal (two nodes or more), faded 3 m where the snow begins and ends
-      // along the road, not where the road's piece does
-      for (let k = 0; k < snowNodes.length; k++) {
-        if (!snowNodes[k]) continue;
-        let e = k; while (e + 1 < snowNodes.length && snowNodes[e + 1]) e++;
+    if (layer.snowRun || layer.iceRun) {
+      // each run of nodes in the snow (or iced over) its own decal (two nodes or more), faded 3 m where the snow
+      // begins and ends along the road, not where the road's piece does
+      const runNodes = layer.iceRun ? iceNodes : snowNodes;
+      for (let k = 0; k < runNodes.length; k++) {
+        if (!runNodes[k]) continue;
+        let e = k; while (e + 1 < runNodes.length && runNodes[e + 1]) e++;
         if (e > k) {
           const run = makeRoadDecal(baseNodes.slice(k, e + 1), 'Layer', parentName, {
             material: layer.material, renderPriority: layer.renderPriority, breakAngle: layer.breakAngle, textureLength: layer.textureLength,
-            startEndFade: [k > 0 ? 3 : 0, e < snowNodes.length - 1 ? 3 : 0],
+            startEndFade: [k > 0 ? 3 : 0, e < runNodes.length - 1 ? 3 : 0],
           });
           if (run) { Object.defineProperty(run, '__layer', { value: layer.name, enumerable: false }); decals.push(run); }
         }
