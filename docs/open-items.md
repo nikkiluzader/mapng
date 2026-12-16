@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-12-15 (main = dev at bdd5b476; **0.3.11 is Latest**, published 2026-12-15 17:23 UTC)
+Last reviewed: 2026-12-15 (main = dev at 6d742330; **0.3.12** published 2026-12-15, Winter Wonderland)
 
 **Owed after 0.3.11:** the Windows installer and portable
 build not run; the catalogue backups refreshed after the user's look through the organiser; snow and ice not driven.
@@ -13,10 +13,10 @@ these files; they are never copied.
 **"H > X"** below means `refs/output/history.md`, section "Moved from open items, 2026-11-25", sub-section X. That
 is where each item's full text, numbers and file names now live.
 
-## Now: Winter Wonderland (the user, 2026-12-15)
+## Now: Winter Wonderland (the user, 2026-12-15; shipped in 0.3.12, what is left)
 
 - **An export extra: Setup > Extras > Winter Wonderland. Built on dev, checked in game on St. Augustine's old town
-  (`staug_dt`, 2048, Mapterhorn) and on the winter test level, not released.** Snow on all ground, roofs, sidewalks
+  (`staug_dt`, 2048, Mapterhorn) and on the winter test level; released in 0.3.12.** Snow on all ground, roofs, sidewalks
   and squares; roads, paths, corners and service roads as the snow road (one decal a piece, banks only on open
   roads); ice on bridge decks and on roads within 14 m of mapped water; lakes, ponds, reservoirs and basins frozen
   into ice sheets to drive on (rivers and the sea open); every tree a fir, every bush a fir bush; the game's
@@ -44,7 +44,7 @@ is where each item's full text, numbers and file names now live.
 
 ## Now: mcct's reports on 0.3.11 (Discord, 2026-12-15)
 
-- **The app froze on the street map in a wide window: fixed on dev 5c0bd0d7, not released.** A 21:9 screen; the
+- **The app froze on the street map in a wide window: fixed, released in 0.3.12.** A 21:9 screen; the
   street map's renderer never settled its labels on a window of more than 16 tiles (docs/known-issues.md, last entry;
   check: scratch/verify-pw/lag_street.mjs). Open: mcct says other map layers lagged too, not reproduced (satellite and
   topo at 3440 px: no slow frame); wants a patch release or a test build, and his word that it is gone.
