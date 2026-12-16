@@ -276,8 +276,11 @@ export function generatePowerWireDAEs(wires) {
 // cut into tiles so each is its own object the engine can cull. No collision.
 const LIGHT_TILE_M = 256;
 
-/** Light strips ([{ pos: 12 numbers, uv: 8 }], a quad each) as Collada shapes: [{ key, data, strips }] per tile. */
-export function generateWinterLightDAEs(strips) {
+/**
+ * Quads ([{ pos: 12 numbers, uv: 8 }]: light strips, or a frozen lake's sheets with their own material and node
+ * name) as Collada shapes: [{ key, data, strips }] per 256 m tile.
+ */
+export function generateWinterLightDAEs(strips, { material = XMAS_LIGHTS_MATERIAL, nodeName = 'winter_lights' } = {}) {
   if (!strips?.length) return [];
   const tiles = new Map();
   for (const s of strips) {
@@ -298,8 +301,8 @@ export function generateWinterLightDAEs(strips) {
     geo.setIndex(new THREE.BufferAttribute(index, 1));
     geo.computeVertexNormals();
     // No trailing digits in node names: BeamNG reads them as a detail level.
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: XMAS_LIGHTS_MATERIAL }));
-    mesh.name = 'winter_lights';
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: material }));
+    mesh.name = nodeName;
     const base00 = new THREE.Group(); base00.name = 'base00';
     const start01 = new THREE.Group(); start01.name = 'start01';
     start01.add(mesh); base00.add(start01); base00.updateMatrixWorld(true);

@@ -2,7 +2,7 @@
 // zip they are compressed into.
 // Stages of the level export (runBeamNGLevelExport in exportBeamNGLevel.js runs them in order). Each takes
 // what it needs from the export's shared object and leaves on it what later stages need.
-import { getWinterLightMaterialDefs } from './winterWonderland.js';
+import { getWinterMaterialDefs, isWinter, snowOverSurfaceDefs } from './winterWonderland.js';
 import JSZip from 'jszip';
 import { precompressZipEntries } from './zipCompress.js';
 import { getBuildingMaterialDefs, FACADE_EMISSIVE_FILE } from './beamngBuildings.js';
@@ -21,7 +21,7 @@ import { getBiomeRuntimeMaterialDefs } from './beamngRuntimeMaterialCatalog.js';
 import { getFuelStationRuntimeMaterialDefs } from './beamngFuelStationMaterials.js';
 import { buildIngameProbes } from './ingameProbes.js';
 import { getPlazaMaterialDefs } from './plazas.js';
-import { checkPavedGround, getSidewalkMaterialDefs } from './beamngSidewalks.js';
+import { checkPavedGround, getSidewalkMaterialDefs, SIDEWALK_MATERIALS } from './beamngSidewalks.js';
 import { buildRoadNameZones } from './roadNameZones.js';
 import { hitsTunnel } from './beamngTunnels.js';
 import { getPowerWireMaterialDefs } from './beamngPropLibrary.js';
@@ -613,10 +613,11 @@ export async function exportLevelScript(ex) {
     }
     zip.file(`${base}/map_assets/custom_assets/power_lines/main.materials.json`, JSON.stringify(getPowerWireMaterialDefs(), null, 2));
   }
-  if (ex.winterLightDaes?.length > 0) {
+  if (ex.winterLightDaes?.length > 0 || ex.winterIceDaes?.length > 0 || ex.winterDecor?.length > 0) {
     zip.folder(`${base}/map_assets/custom_assets/winter`);
-    for (const { key, data } of ex.winterLightDaes) zip.file(`${base}/map_assets/custom_assets/winter/lights_${key}.dae`, await toZipBinary(data));
-    zip.file(`${base}/map_assets/custom_assets/winter/main.materials.json`, JSON.stringify(getWinterLightMaterialDefs(), null, 2));
+    for (const { key, data } of ex.winterLightDaes || []) zip.file(`${base}/map_assets/custom_assets/winter/lights_${key}.dae`, await toZipBinary(data));
+    for (const { key, data } of ex.winterIceDaes || []) zip.file(`${base}/map_assets/custom_assets/winter/ice_${key}.dae`, await toZipBinary(data));
+    zip.file(`${base}/map_assets/custom_assets/winter/main.materials.json`, JSON.stringify(getWinterMaterialDefs(), null, 2));
   }
   const backdropDaeData = await toZipBinary(backdropDaeBlob);
   const terrainTextureData = await toZipBinary(ex.texBlob);
@@ -909,7 +910,14 @@ export async function exportLevelAssets(ex) {
       // (the sidewalk tiles went into the zip as they were made)
     }
     // (with the crosswalks' paint, wanted with or without sidewalks)
-    if (sidewalksDae || includeRoads) zip.file(`${base}/map_assets/custom_assets/sidewalks/main.materials.json`, JSON.stringify({ ...getSidewalkMaterialDefs({ look: sidewalkLook }), ...getPlazaMaterialDefs(), ...groundMeshMaterialDefs() }, null, 2));
+    if (sidewalksDae || includeRoads) zip.file(`${base}/map_assets/custom_assets/sidewalks/main.materials.json`, JSON.stringify((() => {
+      const defs = { ...getSidewalkMaterialDefs({ look: sidewalkLook }), ...getPlazaMaterialDefs(), ...groundMeshMaterialDefs() };
+      if (!isWinter(ex.options)) return defs;
+      // (Winter Wonderland: the sidewalks' slabs, the corner fills and the squares' paving under trodden snow)
+      const snowed = snowOverSurfaceDefs(defs, [SIDEWALK_MATERIALS.slab, SIDEWALK_MATERIALS.paved, ...Object.keys(getPlazaMaterialDefs())]);
+      console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland, sidewalks and squares: ${snowed.snowed} material(s) of the sidewalk models written as trodden snow (slabs, corner fills, the squares' paving; ground model SNOW_PACKED); curbs, piers' wood and gangways keep their own.`);
+      return snowed;
+    })(), null, 2));
     if (backdropDaeData) {
       zip.folder(`${base}/map_assets/custom_assets/terrain_backdrop`);
       zip.file(`${base}/map_assets/custom_assets/terrain_backdrop/terrain_backdrop.dae`, backdropDaeData);

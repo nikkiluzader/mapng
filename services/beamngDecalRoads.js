@@ -48,7 +48,7 @@ import {
 import { exportState, ROAD_NODE_SPACING_M } from './beamngExportState.js';
 import { buildSnowGround } from './osmTerrainMaterials.js';
 import {
-  isReverseOneWayRoad, GLOBAL_DECAL_MATERIALS, PAVING_MATERIALS, pavingLook, shouldGenerateDecalRoads, HIGHWAY_STYLE,
+  isReverseOneWayRoad, GLOBAL_DECAL_MATERIALS, unpavedLook, PAVING_MATERIALS, pavingLook, shouldGenerateDecalRoads, HIGHWAY_STYLE,
   DEFAULT_ROAD_STYLE, getDecalRoadNavMetadata, UNPAVED_ROAD_MATERIALS, ROAD_SKIP, getDecalMergeStyleKey,
   buildStableDecalHalfWidthMap, hasWidthTags, getDecalWidthCorridorKey, getMergedRoadRenderTags,
   getEndpointTrimProfile,
@@ -1582,7 +1582,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
             const flags = centerNodes.map((nd) => snowLand(nd[0], nd[1]));
             const n = flags.filter(Boolean).length;
             if (n) { snowStat.roads++; snowStat.nodes += n; }
-            return n ? { snowNodes: flags } : {};
+            return n ? { snowNodes: flags, snowWhole: winterOn } : {};
           })() : {}),
           ...(winterOn && !tunnels.bySeg.has(segIndex) ? (() => {
             const flags = onBridge ? centerNodes.map(() => true) : iceNear ? centerNodes.map((nd) => iceNear(nd[0], nd[1])) : null;
@@ -1715,6 +1715,17 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
   // reservoir's bed under the crest. Each decal is cut where it steps onto or off a dam; its piece on the dam
   // takes the crest's height and is drawn on the crest's object.
   if (structureGraph?.dams?.length) pedestrianStreets.decals = pedestrianStreets.decals.flatMap(({ decal, street }) => decalOntoDams(decal, structureGraph.dams).map((d) => ({ decal: d, street })));
+  // (Winter Wonderland: footways, paths, pedestrian streets and service roads under trodden snow. Their surface's
+  // material becomes the snow road's, decal for decal: none added. They lay as bare asphalt strips in the snow, in
+  // game on St. Augustine, 2026-12-15.)
+  if (winterOn) {
+    const snowMaterial = unpavedLook('snow').material; let n = 0;
+    for (const { decal } of pedestrianStreets.decals) {
+      if (!decal || decal.material === GLOBAL_DECAL_MATERIALS.invisible || decal.material === GLOBAL_DECAL_MATERIALS.lineWhite) continue;
+      decal.material = snowMaterial; decal.textureLength = 18; n++;
+    }
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland, paths: ${n} footway, path, pedestrian street and service road decal(s) of ${pedestrianStreets.decals.length} given the snow road's surface (invisible nav roads and painted lines left as they are).`);
+  }
   for (const { decal, street } of pedestrianStreets.decals) getOrCreateSplineGroup(street).__items.push(decal);
 
   const carriagewayIndex = buildCarriagewayIndex(carriageways);
@@ -1849,6 +1860,8 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
     }
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Slip roads merging into a wider road: ${ends.length} merge(s) looked at; ${cut} slip road surface(s) ended at the road's outer lane, an invisible road on to the mapped node; ${fanned} meeting a wide street at its end moved out to its outer lane over their last 30 m (the traffic's road left on the mapped line); ${kept} left as drawn (${why.freeway} freeway ramps at a road's end, ${why.atRoadEnd} at a street's end with no side to take, ${why.noDecal} no surface piece ending at the merge, ${why.noRoom} never clear of the road's lanes).`);
   }
+  // (Winter Wonderland: a side road's mouth is snow as the roads are)
+  if (winterOn) for (const m of mouths) { m.material = unpavedLook('snow').material; m.textureLength = 18; }
   if (mouths.length) appendAll(getOrCreateSplineGroup('road_mouths').__items, mouths);
   yield;
 

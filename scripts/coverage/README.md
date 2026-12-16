@@ -38,7 +38,7 @@ conda run -n laneextraction python scripts/coverage/contact_sheets.py <shots fol
 The same plumbing makes one level per kind of situation (`scripts/coverage/testLevels.mjs`, user 2026-11-24):
 
 ```
-node scripts/coverage/testLevels.mjs all na_east     # or roads | structures | terrain
+node scripts/coverage/testLevels.mjs all na_east     # or roads | structures | terrain | sidewalks | winter
 # export each as above (area test_<suite>_na_east, level mapng_test_<suite>_na_east), then
 python3 scripts/coverage/addLabels.py <level.zip> test_<suite>_na_east
 ```
@@ -135,4 +135,11 @@ python3 scripts/coverage/aim_tour.py scratch/levelprobe/data/test_sidewalks_na_e
 
 then export, label and tour as above. In game, set the free camera before starting the tour
 (`commands.setFreeCamera()`): with the spawned car's camera active every shot is the same.
+- **winter** (512 m, `winterScene.mjs`): Winter Wonderland, which the area turns on by itself (meta.json
+  `exportOpts`). A square and a market place (decorated trees, presents, candy canes, a Santa), a park with a pond
+  and a playground (snowmen, the pond frozen), a lake with a road along it (frozen; the road iced), a river under a
+  bridge (open water, the deck iced, lights on the parapets), houses and shops (lights on eaves, snow on roofs),
+  mapped trees (firs with lights from the lowest branches), a footway, a pedestrian street, a service road and a
+  gravel track (snow), a road of ice by its tags, a wood and a scrub. Top view of what was built:
+  `python scripts/coverage/plot_winter.py <level.zip> <out.png>`.
 

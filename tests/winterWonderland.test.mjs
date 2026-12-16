@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import {
   isWinter, buildIceNearWater, ICE_NEAR_WATER_M, lightStrip, eaveSwag, treeLightStrips, parapetLightStrips,
   LIGHT_ROWS, LIGHT_SWAGS, LIGHT_PERIOD_M, getWinterLightMaterialDefs, XMAS_LIGHTS_MATERIAL, XMAS_LIGHTS_TEXTURE,
+  FIR_OUTLINES, waterFreezes, iceSheetQuads, buildSnowfallObject, planWinterDecor, getWinterMaterialDefs, getWinterDecorMaterialDefs,
+  DECOR_SHAPES, snowOverSurfaceDefs, LAKE_ICE_MATERIAL,
 } from '../services/winterWonderland.js';
 import { buildSnowGround } from '../services/osmTerrainMaterials.js';
 import { getLayeredRoadDecals } from '../services/beamngRoadLayers.js';
@@ -72,6 +74,13 @@ test('light strings: a strip carries the pattern on, a swag is never cut, a tree
   const tree = treeLightStrips([10, 20, 3], 12, 5, 'a');
   assert.ok(tree.length >= 20);
   for (const t of tree) { assert.ok(t.pos[2] > 3 + 12 * 0.3 && t.pos[2] < 3 + 12 * 0.95); assert.ok(Math.hypot(t.pos[0] - 10, t.pos[1] - 20) <= 5 / 2); }
+  // (a fir of the game's: from its lowest branches, 14% up, on the model's own outline, widest low down. From a third
+  // of the way up the lower branches stayed dark: the user, in game, 2026-12-15)
+  const fir = treeLightStrips([0, 0, 0], 11, 5.5, 'f', 'mapng_tree_tree_douglasfir_small_b');
+  const lowest = Math.min(...fir.map((t) => t.pos[2])); assert.ok(lowest < 11 * 0.2, `starts at ${lowest}`);
+  const rAt = (z0, z1) => Math.max(...fir.filter((t) => t.pos[2] >= z0 && t.pos[2] < z1).map((t) => Math.hypot(t.pos[0], t.pos[1])));
+  assert.ok(rAt(1.5, 3) > 1.5 && rAt(1.5, 3) <= 2.5 * 0.9 + 0.01, 'on the low branches, inside their tips'); assert.ok(rAt(8.5, 10) < 1, 'narrow at the top');
+  for (const [h, bands] of Object.values(FIR_OUTLINES)) { assert.ok(h > 5 && bands.length === 10); }
   assert.deepEqual(treeLightStrips([10, 20, 3], 12, 5, 'a'), tree, 'the same tree, the same string');
   const p = parapetLightStrips([0, 0, 9], [5, 0, 9], 'deck:1');
   assert.ok(p.pos[2] > 9 && Math.abs(p.pos[11] - 9) < 0.05, 'stands on the parapet');
@@ -106,4 +115,68 @@ test('every language names the extra', () => {
     const d = JSON.parse(readFileSync(new URL(`../locales/${lang}.json`, import.meta.url), 'utf8'));
     for (const v of [d.setup.extras, d.exportPanel.ui.winterWonderland, d.exportPanel.ui.winterWonderlandHint, d.config.winterWonderland, d.exportSettings.winterWonderland]) assert.ok(typeof v === 'string' && v.length > 2, lang);
   }
+});
+
+test('road layers, the whole road snowed over: the snow road as its surface, banks only where there is no curb, a track too', () => {
+  const nodes = Array.from({ length: 6 }, (_, i) => [i * 10, 0, 5]); const all = nodes.map(() => true);
+  const layersOf = (highway, tags, opts) => getLayeredRoadDecals(nodes, highway, tags, 3, 'road', opts);
+  const open = layersOf('residential', {}, { snowNodes: all, snowWhole: true });
+  assert.ok(!open.some((d) => d.__layer === 'snow_cover'), 'no cover laid over asphalt');
+  assert.ok(open.some((d) => d.material === 'mapng_road_snow')); assert.ok(!open.some((d) => /asphalt/.test(d.material)));
+  assert.equal(open.filter((d) => d.material === 'mapng_road_snow_bank').length, 2);
+  const curbed = layersOf('residential', {}, { snowNodes: all, snowWhole: true, curbed: true });
+  assert.equal(curbed.filter((d) => d.material === 'mapng_road_snow_bank').length, 0, 'none on the sidewalk');
+  assert.ok(layersOf('track', { surface: 'gravel' }, { snowNodes: all, snowWhole: true }).every((d) => !/dirt|gravel/.test(d.material)), 'a gravel track is snow');
+  // (without the extra: permanent snow keeps the cover over the asphalt, as before)
+  const glacier = layersOf('residential', {}, { snowNodes: all });
+  assert.ok(glacier.some((d) => d.__layer === 'snow_cover')); assert.ok(glacier.some((d) => /asphalt/.test(d.material)));
+  assert.ok(open.length < glacier.length, `${open.length} decals in place of ${glacier.length}`);
+});
+
+test('frozen water: still water freezes, rivers and lagoons stay open; a tile becomes quads of 32 m or less facing up', () => {
+  for (const k of ['lake', 'pond', 'reservoir', 'basin', undefined]) assert.equal(waterFreezes(k), true);
+  for (const k of ['river', 'lagoon']) assert.equal(waterFreezes(k), false);
+  const q = iceSheetQuads([{ cx: 0, cy: 0, sx: 80, sy: 20, z: 5 }]);
+  assert.equal(q.length, 3);
+  for (const s of q) {
+    assert.ok(Math.abs(s.pos[3] - s.pos[0]) <= 32); assert.ok(s.pos[2] > 5 && s.pos[2] < 5.1);
+    const ax = s.pos[3] - s.pos[0]; const ay = s.pos[4] - s.pos[1]; const bx = s.pos[9] - s.pos[0]; const by = s.pos[10] - s.pos[1];
+    assert.ok(ax * by - ay * bx > 0, 'counter-clockwise: the face looks up');
+  }
+  assert.equal(getWinterMaterialDefs()[LAKE_ICE_MATERIAL].groundType, 'ICE');
+});
+
+test("falling snow: the game's own snow datablock in a box that follows the camera", () => {
+  const p = buildSnowfallObject();
+  assert.equal(p.class, 'Precipitation'); assert.equal(p.dataBlock, 'Snow_menu'); assert.equal(p.followCam, true); assert.ok(p.dropSize >= 0.3 && p.numDrops >= 1000);
+});
+
+test('Christmas props: a tree with presents on a square and in a park, snowmen in the park, never in a building or a road', () => {
+  const k = 1 / 111320; const sq = (cx, cy, w, h) => [[cx - w / 2, cy - h / 2], [cx + w / 2, cy - h / 2], [cx + w / 2, cy + h / 2], [cx - w / 2, cy + h / 2], [cx - w / 2, cy - h / 2]].map(([x, y]) => ({ lat: y * k, lng: x * k }));
+  const features = [
+    { id: 1, tags: { place: 'square' }, geometry: sq(0, 0, 40, 40) },
+    { id: 2, tags: { leisure: 'park' }, geometry: sq(200, 0, 80, 80) },
+    { id: 3, type: 'building', tags: { building: 'yes' }, geometry: sq(0, 0, 10, 10) },     // in the square's middle
+    { id: 4, tags: { leisure: 'park' }, geometry: sq(-200, 0, 30, 30) },                      // all road
+  ];
+  const { items, stats } = planWinterDecor({ features, toWorld: (lat, lng) => [lng / k, lat / k], groundAt: () => 7, half: 500, nearRoad: (x) => x < -150 });
+  assert.equal(stats.trees, 2); assert.equal(stats.santa, 1); assert.ok(stats.presents >= 6); assert.equal(stats.canes, 4); assert.ok(stats.snowmen >= 2);
+  assert.ok(stats.noRoom >= 1, 'the park the road fills');
+  for (const it of items) {
+    assert.equal(it.pos[2], 7); assert.ok(it.pos[0] > -150);
+    if (it.kind === 'tree') assert.ok(!(Math.abs(it.pos[0]) < 5 && Math.abs(it.pos[1]) < 5), 'not in the building');
+  }
+  assert.deepEqual(planWinterDecor({ features, toWorld: (lat, lng) => [lng / k, lat / k], groundAt: () => 7, half: 500, nearRoad: (x) => x < -150 }).items, items, 'the same map, the same props');
+  // every model's material is brought by the level (the game has none left), under the model's own material name
+  const maps = Object.values(getWinterDecorMaterialDefs()).map((d) => d.mapTo);
+  for (const m of ['christmas_tree_alpha_alt', 'christmas_tree_trunk', 'present_1', 'present_2', 'present_3', 'candycane_b', 'snowman', 'santa_claus']) assert.ok(maps.includes(m), m);
+  assert.ok(!maps.includes('candycane'), "the game's own empty material is left alone");
+  assert.ok(Object.values(DECOR_SHAPES).flat().every((s) => s.startsWith('/art/shapes/winter/')));
+});
+
+test('sidewalks and squares: their materials written as trodden snow, names kept, the curb left alone', () => {
+  const defs = { slab: { name: 'slab', groundType: 'CONCRETE', Stages: [{ baseColorMap: 'x' }] }, curb: { name: 'curb', groundType: 'CONCRETE', Stages: [{ baseColorMap: 'c' }] } };
+  const out = snowOverSurfaceDefs(defs, ['slab', 'missing']);
+  assert.equal(out.snowed, 1); assert.equal(out.slab.name, 'slab'); assert.equal(out.slab.groundType, 'SNOW_PACKED'); assert.ok(out.slab.Stages[0].baseColorMap.includes('/snow/'));
+  assert.equal(out.curb.Stages[0].baseColorMap, 'c'); assert.equal(defs.slab.groundType, 'CONCRETE', 'the input untouched');
 });

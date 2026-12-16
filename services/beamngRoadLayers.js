@@ -354,12 +354,16 @@ export function getLayeredRoadDecals(centerNodes, highway, tags, styleHalfWidth,
   const separateAiPath = !isUnpaved && (!!paving || styleHalfWidth - drivingHalfWidth > 0.1);
 
   const concrete = !isUnpaved && CONCRETE_SURFACES.has(String(tags.surface ?? '').trim().toLowerCase());
+  // (Winter Wonderland, options.snowWhole: the road snowed over from end to end. Its surface is the snow road itself,
+  // not asphalt with the snow laid over it, a track's dirt is snow too, and no blend into grass: one decal a piece in
+  // place of four. With the cover and both banks on every piece St. Augustine's old town had 11,752 decal roads.)
+  const snowWhole = !!options.snowWhole && !winter && options.snowNodes?.length === centerNodes.length && options.snowNodes.every(Boolean);
   let layers = (ROAD_TEMPLATES[templateKey] || ROAD_TEMPLATES.default).filter((layer) => {
     // the asphalt-to-grass blend belongs to asphalt
     // (and to an open edge: a curb stands at a town street's)
     // (nor to concrete: a concrete road's edge is a clean one into the grass. Blended, the asphalt's ragged edge lay as a
     // dark strip between a concrete trunk road and its sidewalk (St. Augustine's Ponce de Leon Blvd, Mapillary))
-    if (layer.name.startsWith('edge_')) return grassEdgeBlendEnabled && !paving && !options.curbed && !concrete;
+    if (layer.name.startsWith('edge_')) return !snowWhole && grassEdgeBlendEnabled && !paving && !options.curbed && !concrete;
     return true;
   }).map((layer) => {
     if (!layer.name.startsWith('edge_') || options.edgeSeed === undefined) return layer;
@@ -373,6 +377,9 @@ export function getLayeredRoadDecals(centerNodes, highway, tags, styleHalfWidth,
     return { ...layer, material };
   }).flatMap((layer) => {
     // (an unpaved road by its surface; gravel's stones as a layer over it)
+    if (snowWhole && (layer.name === 'dirt' || layer.name === 'asphalt')) {
+      return [{ ...layer, name: 'snow_road', material: unpavedLook('snow').material, textureLength: SNOW_COVER_LAYERS[0].textureLength }];
+    }
     if (layer.name === 'dirt') {
       const look = unpavedLook(winter || tags.surface);
       return [{ ...layer, material: look.material },
@@ -410,8 +417,9 @@ export function getLayeredRoadDecals(centerNodes, highway, tags, styleHalfWidth,
   }
   // (a paved road through permanent snow: the snow laid over it and a ploughed bank along its edges, only over the
   // nodes in the snow: options.snowNodes, one flag a centre node. A road of snow or ice by its tags is that whole.)
-  const snowNodes = !isUnpaved && options.snowNodes?.length === centerNodes.length && options.snowNodes.some(Boolean) ? options.snowNodes : null;
-  if (snowNodes) layers.push(...SNOW_COVER_LAYERS);
+  const snowNodes = (!isUnpaved || snowWhole) && options.snowNodes?.length === centerNodes.length && options.snowNodes.some(Boolean) ? options.snowNodes : null;
+  // (snowed over whole: the ploughed banks alone, and none along a curb, where they lay on the sidewalk)
+  if (snowNodes) layers.push(...(snowWhole ? (options.curbed ? [] : SNOW_COVER_LAYERS.filter((l) => l.name !== 'snow_cover')) : SNOW_COVER_LAYERS));
   // (iced over, Winter Wonderland: options.iceNodes, one flag a centre node; any surface but a road that is snow or
   // ice by its tags already)
   const iceNodes = !winter && options.iceNodes?.length === centerNodes.length && options.iceNodes.some(Boolean) ? options.iceNodes : null;

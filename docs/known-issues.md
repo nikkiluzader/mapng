@@ -794,7 +794,21 @@ a cache-size change).
 - **Fix:** give the stage an `opacityMap` (the same texture works when it has an alpha channel), with
   `alphaTest`, `translucent: true` and `translucentBlendOp: 'None'`, as the game's chain link has
   (services/winterWonderland.js `xmasLightStage`, `XMAS_LIGHT_FLAGS`).
+- **Which channel:** the cut reads the opacity map's alpha channel. The decorated tree's own alpha texture
+  (christmas_tree_alpha_a.dds) as the opacity map cut the whole tree away; its colour map, whose alpha holds the
+  needles' shape, is the one to give.
 - **Also:** the game's old Christmas models (art/shapes/winter) have no material definitions left in 0.41; a level
   that uses their textures brings its own material. An emissive strip at 2500 nits blooms into white bars on the
   horizon by day; 1000 is enough at night.
+
+## A game model draws bright orange
+
+- **Seen:** the game's Christmas tree, presents, snowman and Santa (art/shapes/winter) as flat orange shapes.
+- **Cause:** the game ships the models and their textures but no material for them any more (0.41): orange is the
+  engine's "no material".
+- **Fix:** the level brings a material whose `mapTo` is the model's own material name, over the textures beside the
+  model (services/winterWonderland.js `getWinterDecorMaterialDefs`). Read the names from the DAE
+  (`<triangles material="...">`, less the `-material` ending). Leave alone a name the game still defines, even
+  empty (`candycane`): use the model's other variant.
+- **Check:** `python3 scripts/coverage/check_coverage.py <zip> <region>` lists models with undefined materials.
 

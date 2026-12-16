@@ -15,22 +15,27 @@ is where each item's full text, numbers and file names now live.
 
 ## Now: Winter Wonderland (the user, 2026-12-15)
 
-- **An export extra: Setup > Extras > Winter Wonderland. Built, checked in game on St. Augustine's old town
-  (`staug_dt`, 2048, Mapterhorn), not released.** Snow on all ground and roofs, packed snow and ploughed banks on
-  the roads, ice on bridge decks and on roads within 14 m of mapped water, every tree a fir, the game's Christmas
-  light texture as strings on eaves (in the building tiles), bridge parapets and about half the trees near a road.
-  Code: `services/winterWonderland.js` and the steps that read it; tests `tests/winterWonderland.test.mjs`.
-  Run: `EXPORT_OPTS='{"winterWonderland":true}' SHIMS=1 node scripts/sweep/exportArea.mjs staug_dt mh winter_staug`.
+- **An export extra: Setup > Extras > Winter Wonderland. Built on dev, checked in game on St. Augustine's old town
+  (`staug_dt`, 2048, Mapterhorn) and on the winter test level, not released.** Snow on all ground, roofs, sidewalks
+  and squares; roads, paths, corners and service roads as the snow road (one decal a piece, banks only on open
+  roads); ice on bridge decks and on roads within 14 m of mapped water; lakes, ponds, reservoirs and basins frozen
+  into ice sheets to drive on (rivers and the sea open); every tree a fir, every bush a fir bush; the game's
+  Christmas lights on eaves, parapets and half the trees near a road (on each fir's own outline, from the lowest
+  branches); a decorated tree with presents on squares and in parks, snowmen, one Santa; the game's own snowfall.
+  Code: `services/winterWonderland.js` and the steps that read it; tests `tests/winterWonderland.test.mjs`;
+  test level `scripts/coverage/winterScene.mjs` (`node scripts/coverage/testLevels.mjs winter`, area
+  `test_winter_na_east`, which turns the extra on by itself); top view `scripts/coverage/plot_winter.py <zip> <png>`;
+  draft page `public/updates/0.3.12/`.
 - **Open on it:**
-  - no scene in the synthetic test levels yet (owed by the rule: a snowy scene with a house, a bridge, a lake road);
-  - no before/after diagrams drawn (the top view of iced roads and lit buildings); only game shots taken;
-  - footways and pedestrian streets stay bare asphalt in the snow (they are not drawn by the road layers);
-  - a texture pack's own roof sets keep their look (no snow on them); bushes stay green; water does not freeze;
-  - the snow cover and banks triple the DecalRoad count (St. Augustine: 11,752); frame rate not measured;
+  - the winter test level is not in the uploaded official set (ask before re-uploading);
+  - ice and snow not driven (grip not felt), frame rate not measured; St. Augustine has 9,570 decal roads with the
+    extra on, about 350 more than without;
+  - a texture pack's own roof sets keep their look (no snow on them);
   - the base texture is put under snow up to 8192 px only; larger single textures stay as they are;
-  - the game's other Christmas models (decorated tree, candy canes, presents, snowman) have no materials left in
-    0.41 and are not placed; falling snow not tried; ice not driven;
-  - not in the release page (no draft page for the next version yet), not swept.
+  - a decorated tree keeps clear of lamps and signs by their positions only (not of benches' length or of trees);
+  - the plain candy cane, candles and the game's light-string models are not used (the first has an empty material
+    in the game that a level's would fight);
+  - a chunked export places one Santa a chunk.
 
 ## Now: mcct's reports on 0.3.11 (Discord, 2026-12-15)
 

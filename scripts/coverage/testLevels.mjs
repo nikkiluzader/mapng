@@ -11,7 +11,9 @@
 //
 //   sidewalks   every sidewalk rule and past fault, one 200 m plot each (scripts/coverage/sidewalkScene.mjs)
 //
-//   node scripts/coverage/testLevels.mjs <roads|structures|terrain|sidewalks|all> [region]
+//   winter      Winter Wonderland (Setup > Extras): everything the extra changes, labelled (scripts/coverage/winterScene.mjs)
+//
+//   node scripts/coverage/testLevels.mjs <roads|structures|terrain|sidewalks|winter|all> [region]
 //
 // Writes scratch/levelprobe/data/test_<suite>_<region>/ like the coverage area: export it with
 // scripts/sweep/exportArea.mjs, label it with scripts/coverage/addLabels.py, tour it with the coverage tour.
@@ -854,7 +856,8 @@ function terrain(regionKey) {
 }
 
 import { sidewalks } from './sidewalkScene.mjs';
-export const SUITES = { roads, structures, terrain, sidewalks: (region) => sidewalks(region, makeBuilder) };
+import { winter } from './winterScene.mjs';
+export const SUITES = { roads, structures, terrain, sidewalks: (region) => sidewalks(region, makeBuilder), winter: (region) => winter(region, makeBuilder) };
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const which = process.argv[2] || 'all'; const region = process.argv[3] || 'na_east';

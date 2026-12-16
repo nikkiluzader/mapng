@@ -198,6 +198,8 @@ const { blob, structureChecks, steps: stepTimes } = await exportBeamNGLevel(terr
   ...(meta.exportOptions || {}),
   // extra export options as JSON, e.g. EXPORT_OPTS='{"shapeTerrain":false}'
   // (or EXPORT_OPTS=@file.json: the options in a file)
+  // (an area's own options, meta.json exportOpts: the winter test level's Winter Wonderland; EXPORT_OPTS over them)
+  ...(meta.exportOpts || {}),
   ...(process.env.EXPORT_OPTS ? JSON.parse(process.env.EXPORT_OPTS.startsWith('@') ? fs.readFileSync(process.env.EXPORT_OPTS.slice(1), 'utf8') : process.env.EXPORT_OPTS) : {}),
   levelName, previewTitle: title, elevationSource: 'upload', requestedResolution: meta.size, requestedProcessingMetersPerPixel: meta.mpp,
   onProgress: ({ step, pct }) => { if (process.stderr.isTTY) process.stderr.write(`\r[${pct}%] ${String(step).slice(0, 70).padEnd(70)}`); },

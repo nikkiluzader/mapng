@@ -1,6 +1,7 @@
 // The level's scene tree: every object written into its folder of the MissionGroup.
 // Stages of the level export (runBeamNGLevelExport in exportBeamNGLevel.js runs them in order). Each takes
 // what it needs from the export's shared object and leaves on it what later stages need.
+import { isWinter, buildSnowfallObject } from './winterWonderland.js';
 import { viewDistanceMeters, fogDensityFor } from './viewDistance.js';
 import { appendAll } from './keepInPlace.js';
 import {
@@ -473,6 +474,23 @@ export async function exportSceneTree(ex) {
       collisionType: 'None', decalType: 'None', useInstanceRenderData: true,
     });
   }
+
+  // (the frozen lakes' ice, to drive on; the Christmas props; the falling snow)
+  for (const { key } of ex.winterIceDaes || []) {
+    levelObjectItems.push({
+      __parent: 'level_objects', class: 'TSStatic', name: `winter_ice_${key}`, persistentId: generatePersistentId(), position: [0, 0, 0],
+      shapeName: `/levels/${levelName}/map_assets/custom_assets/winter/ice_${key}.dae`,
+      collisionType: 'Visible Mesh', decalType: 'Visible Mesh', useInstanceRenderData: true,
+    });
+  }
+  (ex.winterDecor || []).forEach((d, i) => {
+    levelObjectItems.push({
+      __parent: 'level_objects', class: 'TSStatic', name: `winter_${d.kind}_${i}`, persistentId: generatePersistentId(),
+      position: d.pos.map((v) => roundTo(v, 3)), rotationMatrix: rotationMatrixFromYaw((d.yaw * Math.PI) / 180), scale: [d.scale, d.scale, d.scale].map((v) => roundTo(v, 3)),
+      shapeName: d.shape, collisionType: 'Collision Mesh', decalType: 'None', useInstanceRenderData: true,
+    });
+  });
+  if (isWinter(options)) levelObjectItems.push({ __parent: 'level_objects', persistentId: generatePersistentId(), ...buildSnowfallObject() });
 
   // Overhead wires, one object per tile so the engine culls them by tile.
   for (const { key } of powerWireDaes) {

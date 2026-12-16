@@ -1,7 +1,7 @@
 // The object stages: street props, water, barriers and street furniture, vegetation and the bundled assets.
 // Stages of the level export (runBeamNGLevelExport in exportBeamNGLevel.js runs them in order). Each takes
 // what it needs from the export's shared object and leaves on it what later stages need.
-import { isWinter, treeLightStrips, parapetLightStrips, winterHash, TREE_LIGHT_MAX_H_M, TREE_LIGHT_SHARE, TREE_LIGHT_ROAD_M, TREE_LIGHT_CAP } from './winterWonderland.js';
+import { isWinter, waterFreezes, iceSheetQuads, LAKE_ICE_MATERIAL, planWinterDecor, treeLightStrips, parapetLightStrips, winterHash, TREE_LIGHT_MAX_H_M, TREE_LIGHT_SHARE, TREE_LIGHT_ROAD_M, TREE_LIGHT_CAP } from './winterWonderland.js';
 import { levelLatLng } from './mapFrame.js';
 import { inFootprint } from './batchShape.js';
 import { damGuardrails } from './dams.js';
@@ -288,12 +288,28 @@ export async function exportWater(ex) {
       console.warn(`${BEAMNG_EXPORT_SERVICE_LOG} Water over the backdrop skipped: ${err?.message || err}`);
     }
   }
+  // (Winter Wonderland: still water frozen over. Its blocks become a sheet of ice to drive on, winterWonderland.js;
+  // rivers, lagoons and the sea stay open.)
+  let lakeBlocks = includeWater ? buildWaterBlockObjects(exportTerrainData, squareSize, biome, waterStats.lakes, dryZones, lakePlan) : [];
+  let winterIceDaes = [];
+  if (isWinter(exportTerrainData) && includeWater) {
+    const frozen = lakeBlocks.filter((o) => waterFreezes(o.__tile?.kind));
+    const open = lakeBlocks.length - frozen.length;
+    if (frozen.length) {
+      const quads = iceSheetQuads(frozen.map((o) => o.__tile));
+      winterIceDaes = generateWinterLightDAEs(quads, { material: LAKE_ICE_MATERIAL, nodeName: 'winter_ice' });
+      lakeBlocks = lakeBlocks.filter((o) => !waterFreezes(o.__tile?.kind));
+      const kinds = {}; for (const o of frozen) kinds[o.__tile.kind] = (kinds[o.__tile.kind] || 0) + 1;
+      console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland, frozen water: ${frozen.length} still water tile(s) (${Object.entries(kinds).map(([k, n]) => `${n} ${k}`).join(', ')}) as ${quads.length} sheet(s) of ice in ${winterIceDaes.length} model tile(s), their WaterBlocks left out; ${open} tile(s) of rivers and lagoons stay open, as do the sea, the river ribbons, pools and fountains.`);
+    } else console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland, frozen water: no still water to freeze (${lakeBlocks.length} lake tile(s), all rivers or lagoons); the sea and the rivers stay open.`);
+  } else if (isWinter(exportTerrainData)) console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland, frozen water: inland water is off in What to build, nothing to freeze.`);
+  ex.winterIceDaes = winterIceDaes;
   const waterObjects = [
     ...(built('sea') ? seaObjects : []),
     ...(includeBuildings ? buildPoolWaterObjects(exportTerrainData, squareSize, biome, waterStats.pools) : []),
     ...(includeWater
       ? [
-          ...buildWaterBlockObjects(exportTerrainData, squareSize, biome, waterStats.lakes, dryZones, lakePlan),
+          ...lakeBlocks,
           ...buildRiverObjects(exportTerrainData, squareSize, biome,
             riverRoads(), waterStats.rivers, dryZones, riverPlan),
         ]
@@ -425,7 +441,8 @@ export async function exportFurniture(ex) {
       const tip = patch.band ? patch.nodes[patch.nodes.length >> 1] : patch.nodes[patch.nodes.length - 1];
       const streets = [...(patch.streets || [{ surface: patch.surface }]), ...junctionStreets(tip[0], tip[1])];
       const key = surfaceKeyOf({ surface: streets.reduce((a, b) => (score(b) > score(a) ? b : a)).surface }, americas);
-      const { material, textureLength } = surfaceLook(key === 'unpaved' ? 'asphalt' : key);
+      // (Winter Wonderland: the corners snowed over as the roads are)
+      const { material, textureLength } = isWinter(exportTerrainData) ? { material: 'mapng_road_snow', textureLength: 18 } : surfaceLook(key === 'unpaved' ? 'asphalt' : key);
       const decal = makeRoadDecal(patch.nodes, `corner_paving_${i}`, 'corner_paving', { material, renderPriority: 14, breakAngle: 3, textureLength, distanceFade: [300, 100] });
       return decal ? [decal] : [];
     });
@@ -1139,7 +1156,7 @@ export async function exportVegetation(ex) {
         const seed = `${type}:${it.pos[0]}:${it.pos[1]}`;
         if (winterHash(seed, 'lit') >= TREE_LIGHT_SHARE) continue;
         if (lit >= TREE_LIGHT_CAP) { capped = true; continue; }
-        strips.push(...treeLightStrips(it.pos, h, c0 * (it.scale || 1), seed));
+        strips.push(...treeLightStrips(it.pos, h, c0 * (it.scale || 1), seed, type));
         if (lit < 6) firstLit.push(`${type.replace(/^mapng_tree_/, '')} ${h.toFixed(1)} m at ${it.pos.map((v) => v.toFixed(1)).join(', ')}`);
         lit++;
       }
@@ -1157,6 +1174,21 @@ export async function exportVegetation(ex) {
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland, lights: ${lit} tree(s) with a string wound round them (of ${near} within ${TREE_LIGHT_ROAD_M} m of a road, about ${Math.round(TREE_LIGHT_SHARE * 100)}% drawn; ${tall} over ${TREE_LIGHT_MAX_H_M} m left dark${capped ? `; stopped at the cap of ${TREE_LIGHT_CAP}` : ''}), ${treeStrips} strip(s); ${strips.length - treeStrips} strip(s) along ${along.size} bridge deck(s)' parapets (${Math.round([...along.values()].reduce((a, b) => a + b, 0))} m); ${winterLightDaes.length} model tile(s).${firstLit.length ? ` The first lit trees: ${firstLit.join('; ')}.` : ''}`);
     vegLap('winter lights built');
   }
+  // (and the Christmas props: decorated trees on squares and in parks, presents, candy canes, snowmen, a Santa)
+  let winterDecor = [];
+  if (isWinter(exportTerrainData)) {
+    const nearRoadEdge = buildClearanceIndex(groundCarriageways.map((cw) => ({ points: cw.nodes, half: cw.half })));
+    const plan = planWinterDecor({
+      features: exportTerrainData.osmFeatures || [], half: (exportTerrainData.width * squareSize) / 2,
+      toWorld: (lat, lng) => geoToWorldPoint(lat, lng, exportTerrainData, squareSize, 0),
+      groundAt: terrainGroundAt(exportTerrainData, squareSize), nearRoad: nearRoadEdge,
+      avoid: [...(ex.streetFurnitureObjects || []), ...(ex.signObjects || []), ...(ex.trafficSignalObjects || [])].filter((o) => Array.isArray(o?.position)).map((o) => [o.position[0], o.position[1]]),
+    });
+    winterDecor = plan.items;
+    const st = plan.stats;
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland, props: ${st.trees} decorated tree(s) (squares, market places, pedestrian areas and parks; ${st.areas} area(s) looked at, ${st.noRoom} with no free spot clear of buildings, water and roads, ${st.capped} past the cap), ${st.presents} present(s), ${st.canes} candy cane(s), ${st.snowmen} snowman/snowmen in parks, gardens, playgrounds and school grounds, ${st.santa} Santa.`);
+  }
+  ex.winterDecor = winterDecor;
   Object.assign(ex, { treeMix, forestPlacements, forestFiles, groundCoverObjects, managedForestItemData, grassClumps, winterLightDaes });
 }
 

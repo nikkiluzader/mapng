@@ -51,6 +51,22 @@ export function getWinterLightMaterialDefs() {
   };
 }
 
+/** Every material of the winter folder (map_assets/custom_assets/winter): the strings, the lakes' ice, the props. */
+export function getWinterMaterialDefs() {
+  return {
+    ...getWinterLightMaterialDefs(),
+    // (the roads' ice look, beamngRoadStyles.js: the snow ground tinted ice blue over Gridmap's ice normal map)
+    mapng_lake_ice: {
+      name: 'mapng_lake_ice', mapTo: 'mapng_lake_ice', class: 'Material', version: 1.5, annotation: 'WATER', groundType: 'ICE',
+      Stages: [{
+        baseColorFactor: [0.72, 0.84, 0.93, 1], baseColorMap: '/assets/materials/tileable/snow/t_snow_ground/t_snow_ground_b.color.png',
+        metallicFactor: 0.15, normalMap: '/assets/materials/tileable/soil/m_gm_ice/t_gm_ice_nm.normal.png', normalMapStrength: 0.4, roughnessFactor: 0.18,
+      }, {}, {}, {}],
+    },
+    ...getWinterDecorMaterialDefs(),
+  };
+}
+
 const hash01 = (...parts) => {
   let h = 2166136261;
   for (const ch of parts.join('|')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
@@ -88,9 +104,20 @@ export function eaveSwag(a, b, vRange, { drop = LIGHT_SWAG_H_M, period = LIGHT_P
   };
 }
 
-// A tree's string: a spiral from a third of the way up to nine tenths, on a cone well inside the crown (at 0.78 of
-// the crown's half width and from a fifth up, the string hung in the air round a pine's bare trunk: in game,
-// St. Augustine, 2026-12-15), its bulbs smaller than the eaves'.
+// A tree's string: a spiral from the lowest branches to nine tenths of the way up, on the tree's own outline.
+// FIR_OUTLINES: how far each fir model's branches reach from its trunk, in ten bands of its height, bottom to top
+// (metres at the model's own height; the 85th percentile of its vertices, measured from the game's models with
+// scratchpad firprofile.py, 2026-12-15). The string runs just inside that. A cone from a third of the way up left
+// the lower branches dark (the user, in game, 2026-12-15); a model with no outline here gets a cone on its crown width.
+export const FIR_OUTLINES = {
+  tree_douglasfir_small_a: [12.8, [1.62, 1.52, 2.32, 1.87, 1.75, 1.66, 1.41, 1.14, 0.8, 0.85]],
+  tree_douglasfir_small_b: [11.0, [2.5, 1.99, 1.7, 1.52, 1.6, 1.38, 1.07, 0.86, 0.84, 0.65]],
+  tree_douglasfir_large_a: [19.4, [2.87, 2.77, 3.08, 2.97, 2.88, 2.5, 2.14, 1.71, 0.99, 0.85]],
+  tree_douglasfir_large_b: [21.1, [1.8, 3.0, 2.66, 2.37, 2.01, 1.75, 1.6, 1.17, 0.92, 0.69]],
+  tree_douglasfir_large_c: [18.7, [0.43, 1.81, 2.1, 2.11, 2.67, 2.3, 2.53, 1.77, 1.24, 0.89]],
+  tree_douglasfir_large_d: [21.4, [1.82, 1.81, 2.1, 2.31, 2.16, 3.34, 3.03, 2.33, 1.29, 0.91]],
+};
+const outlineOf = (type) => FIR_OUTLINES[String(type || '').replace(/^mapng_tree_/, '')] || null;
 export const TREE_LIGHT_MAX_H_M = 24;      // taller trees are left dark (a string does not reach)
 export const TREE_LIGHT_SHARE = 0.5;       // of the trees near a road
 export const TREE_LIGHT_ROAD_M = 25;       // "near a road": this far from its edge
@@ -99,18 +126,31 @@ const TREE_TURN_RISE_M = 1.3;
 const TREE_STRIP_H_M = 0.26;
 const TREE_PERIOD_M = 2.5;
 const TREE_TURN_STEPS = 10;
+const TREE_START = 0.14;                   // of the tree's height: the lowest branches
+const TREE_INSIDE = 0.9;                   // of the outline: the string lies on the branch tips, not past them
 
-/** Strips winding round one tree: base [x, y, z], its height and crown width (both scaled), a seed for the row. */
-export function treeLightStrips(base, height, crown, seed = '') {
+/** Strips winding round one tree: base [x, y, z], its height and crown width (both scaled), a seed, its model. */
+export function treeLightStrips(base, height, crown, seed = '', type = '') {
   const row = LIGHT_ROWS[LIGHT_ROW_NAMES[Math.floor(hash01(seed, 'row') * LIGHT_ROW_NAMES.length)]];
-  const z0 = base[2] + Math.max(1.5, height * 0.35); const z1 = base[2] + height * 0.9;
+  const outline = outlineOf(type);
+  const f0 = outline ? TREE_START : 0.35;
+  const z0 = base[2] + Math.max(1.2, height * f0); const z1 = base[2] + height * 0.9;
   const turns = Math.max(2, Math.round((z1 - z0) / TREE_TURN_RISE_M));
   const steps = turns * TREE_TURN_STEPS;
   const r0 = Math.max(0.4, (crown / 2) * 0.5); const r1 = Math.max(0.12, r0 * 0.1);
+  // (the outline at a share of the height: between its bands' middles, scaled with the tree)
+  const reach = (f) => {
+    const [h0, bands] = outline; const k = f * bands.length - 0.5;
+    const i = Math.max(0, Math.min(bands.length - 1, Math.floor(k))); const j = Math.min(bands.length - 1, i + 1);
+    const w = Math.max(0, Math.min(1, k - i));
+    return Math.max(0.25, (bands[i] + (bands[j] - bands[i]) * w) * (height / h0) * TREE_INSIDE);
+  };
   const a0 = hash01(seed, 'turn') * Math.PI * 2;
   const at = (i) => {
-    const t = i / steps; const r = r0 + (r1 - r0) * t; const a = a0 + t * turns * Math.PI * 2;
-    return [base[0] + Math.cos(a) * r, base[1] + Math.sin(a) * r, z0 + (z1 - z0) * t];
+    const t = i / steps; const z = z0 + (z1 - z0) * t;
+    const r = outline ? reach((z - base[2]) / height) : r0 + (r1 - r0) * t;
+    const a = a0 + t * turns * Math.PI * 2;
+    return [base[0] + Math.cos(a) * r, base[1] + Math.sin(a) * r, z];
   };
   const out = []; let u = 0; let prev = at(0);
   for (let i = 1; i <= steps; i++) {
@@ -238,4 +278,179 @@ export async function snowOverTexture(blob, texSize) {
   const out = await new Promise((r) => canvas.toBlob(r, 'image/png'));
   canvas.width = 0; canvas.height = 0;
   return out ? { blob: out } : null;
+}
+
+// --- Frozen still water ------------------------------------------------------------------------------------------
+// Lakes, ponds, reservoirs and basins freeze over: a sheet of ice to drive on in place of their water. Rivers (as
+// ribbons or as areas), lagoons and the sea stay open, as moving and salt water does; pools and fountains stay too.
+export const LAKE_ICE_MATERIAL = 'mapng_lake_ice';
+const OPEN_WATER_KINDS = new Set(['river', 'lagoon', 'salt_pool', 'wastewater']);
+export const waterFreezes = (kind) => !OPEN_WATER_KINDS.has(String(kind || 'lake'));
+const ICE_SHEET_CELL_M = 32;      // a quad no larger than this (collision on long thin triangles is poor)
+const ICE_SHEET_TEXTURE_M = 9;
+const ICE_SHEET_LIFT_M = 0.03;
+
+/** Lake tiles ({ cx, cy, sx, sy, z }, the WaterBlocks' rectangles) as quads of ice at the water's level. */
+export function iceSheetQuads(tiles = []) {
+  const out = [];
+  for (const t of tiles) {
+    const nx = Math.max(1, Math.ceil(t.sx / ICE_SHEET_CELL_M)); const ny = Math.max(1, Math.ceil(t.sy / ICE_SHEET_CELL_M));
+    const x0 = t.cx - t.sx / 2; const y0 = t.cy - t.sy / 2; const z = t.z + ICE_SHEET_LIFT_M;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      const xa = x0 + (t.sx * i) / nx; const xb = x0 + (t.sx * (i + 1)) / nx;
+      const ya = y0 + (t.sy * j) / ny; const yb = y0 + (t.sy * (j + 1)) / ny;
+      const u = (x) => x / ICE_SHEET_TEXTURE_M;
+      // (counter-clockwise seen from above: the face looks up)
+      out.push({ pos: [xa, ya, z, xb, ya, z, xb, yb, z, xa, yb, z], uv: [u(xa), u(ya), u(xb), u(ya), u(xb), u(yb), u(xa), u(yb)] });
+    }
+  }
+  return out;
+}
+
+// --- Snow on sidewalks and squares -------------------------------------------------------------------------------
+// The raised sidewalks, corner fills and the squares' paving are models with materials of their own: with the extra
+// on, those materials are written as trodden snow (the curbs stay concrete), names kept, so no model changes.
+const SNOW_GROUND = '/assets/materials/tileable/snow/t_snow_ground/t_snow_ground';
+/** defs with the materials named in `names` given the snow ground's look and packed snow's grip. */
+export function snowOverSurfaceDefs(defs, names) {
+  const out = { ...defs }; let n = 0;
+  for (const name of names) {
+    if (!out[name]) continue;
+    out[name] = {
+      ...out[name], groundType: 'SNOW_PACKED',
+      Stages: [{ baseColorMap: `${SNOW_GROUND}_b.color.png`, normalMap: `${SNOW_GROUND}_nm.normal.png`, roughnessMap: `${SNOW_GROUND}_r.data.png`, ambientOcclusionMap: `${SNOW_GROUND}_ao.data.png`, baseColorFactor: [0.93, 0.95, 0.98, 1] }, {}, {}, {}],
+    };
+    n++;
+  }
+  return Object.defineProperty(out, 'snowed', { value: n, enumerable: false });
+}
+
+// --- Falling snow ------------------------------------------------------------------------------------------------
+// The game's own snow datablock (Snow_menu, art/datablocks: its flake texture) in a box that follows the camera.
+// The figures: tried in game on St. Augustine, 2026-12-15 (at 0.12 m a flake was not seen; 70 m wide, too thin).
+export function buildSnowfallObject() {
+  return {
+    class: 'Precipitation', name: 'winter_snowfall', dataBlock: 'Snow_menu', position: [0, 0, 0],
+    numDrops: 5000, boxWidth: 40, boxHeight: 25, dropSize: 0.5, minSpeed: 0.1, maxSpeed: 0.2, minMass: 0.5, maxMass: 1.2,
+    useTurbulence: true, maxTurbulence: 0.2, turbulenceSpeed: 0.3, followCam: true, doCollision: false, hitVehicles: false,
+    useLighting: true, fadeDist: 14, fadeDistEnd: 20,
+  };
+}
+
+// --- Christmas props ---------------------------------------------------------------------------------------------
+// The game's old winter models (art/shapes/winter), for which 0.41 has no materials left (they draw orange): the
+// level brings materials mapped onto the models' own names, over the textures that still ship beside them. The
+// plain candy cane is left out: the game still has an empty material of its name, which a level's would fight.
+const W = '/art/shapes/winter';
+export const DECOR_SHAPES = {
+  tree: `${W}/christmas_tree_decorated.dae`,      // 3.5 m
+  present: [`${W}/present_1x1x1.dae`, `${W}/present_1x1x2.dae`, `${W}/present_1x2x1.dae`],
+  cane: `${W}/candycane_b.dae`,                   // 3.5 m
+  snowman: `${W}/snowman.dae`,
+  santa: `${W}/Santa_claus.DAE`,
+};
+// (the tree is cut out by the alpha of its own colour map: with christmas_tree_alpha_a.dds as the opacity map the whole
+// tree was cut away, in game 2026-12-15. So the cut reads the opacity map's alpha channel.)
+export function getWinterDecorMaterialDefs() {
+  const mat = (name, mapTo, stage, extra = {}) => [name, { name, mapTo, class: 'Material', Stages: [{ roughnessFactor: 0.7, ...stage }, {}, {}, {}], version: 1.5, ...extra }];
+  return Object.fromEntries([
+    mat('mapng_xmas_tree', 'christmas_tree_alpha_alt', { baseColorMap: `${W}/christmas_tree_alpha_d.dds`, normalMap: `${W}/christmas_tree_alpha_n.dds`, opacityMap: `${W}/christmas_tree_alpha_d.dds` },
+      { alphaTest: true, alphaRef: 90, doubleSided: true, translucent: true, translucentBlendOp: 'None' }),
+    mat('mapng_xmas_tree_trunk', 'christmas_tree_trunk', { baseColorMap: `${W}/christmas_tree_trunk_d.dds`, normalMap: `${W}/christmas_tree_trunk_n.dds` }),
+    mat('mapng_xmas_present_1', 'present_1', { baseColorMap: `${W}/present1_d.dds`, normalMap: `${W}/present1_n.dds`, roughnessFactor: 0.45 }),
+    mat('mapng_xmas_present_2', 'present_2', { baseColorMap: `${W}/present2_d.dds`, normalMap: `${W}/present2_n.dds`, roughnessFactor: 0.45 }),
+    mat('mapng_xmas_present_3', 'present_3', { baseColorMap: `${W}/present3_d.dds`, normalMap: `${W}/present3_n.dds`, roughnessFactor: 0.45 }),
+    mat('mapng_xmas_candycane', 'candycane_b', { baseColorMap: `${W}/candycane_b_d.dds`, normalMap: `${W}/candycane_n.dds`, roughnessFactor: 0.35 }),
+    mat('mapng_xmas_snowman', 'snowman', { baseColorMap: '/assets/materials/baked_props/m_snowman/snowman_d.dds', normalMap: '/assets/materials/baked_props/m_snowman/snowman_n.dds' }),
+    mat('mapng_xmas_santa', 'santa_claus', { baseColorMap: `${W}/Santa_Claus_d.dds`, normalMap: `${W}/Santa_Claus_n.dds` }),
+  ]);
+}
+
+export const DECOR_TREE_CAP = 60;
+export const DECOR_SNOWMAN_CAP = 250;
+const SNOWMAN_AREA_M2 = 2000;       // one snowman a park's 2,000 m2, five at most
+const TREE_AREA_TAGS = (t) => (t.place === 'square' || t.amenity === 'marketplace' || (t.highway === 'pedestrian' && t.area !== 'no') ? 'square'
+  : ['park', 'garden', 'common'].includes(t.leisure) || t.landuse === 'village_green' ? 'park' : null);
+const SNOWMAN_AREA_TAGS = (t) => ['park', 'garden', 'common', 'playground', 'pitch'].includes(t.leisure) || t.landuse === 'village_green' || t.landuse === 'recreation_ground'
+  || ['school', 'kindergarten'].includes(t.amenity);
+const inRing = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { if ((r[i][1] > y) !== (r[j][1] > y) && x < ((r[j][0] - r[i][0]) * (y - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; } return c; };
+const ringArea = (r) => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1]; return Math.abs(a) / 2; };
+const boxOf = (r) => { let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity; for (const [x, y] of r) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return [x0, y0, x1, y1]; };
+
+/**
+ * Where the Christmas props go, by what is mapped: a decorated tree with presents and candy canes round it in the
+ * middle of each square, market place, pedestrian area and park; snowmen in parks, gardens, playgrounds and school
+ * grounds; one Santa by the first square's tree. Never in a building, in water or within 3 m of a road.
+ *   features: OSM features ({ tags, geometry: [{ lat, lng }] }); toWorld(lat, lng) -> [x, y]; groundAt(x, y) -> z;
+ *   nearRoad(x, y, m) -> true within m of a road's edge; half: half the map's side (m); avoid: [[x, y]] of lamps,
+ *   signs and benches a tree keeps 2.5 m from (a lamp post stood through the first square's tree).
+ * Returns { items: [{ kind, shape, pos, yaw, scale }], stats }.
+ */
+export function planWinterDecor({ features = [], toWorld, groundAt, nearRoad = null, half = Infinity, avoid = [] }) {
+  const closed = (f) => f?.geometry?.length >= 4 && f.geometry[0].lat === f.geometry[f.geometry.length - 1].lat && f.geometry[0].lng === f.geometry[f.geometry.length - 1].lng;
+  const ringOf = (f) => f.geometry.map((p) => { const w = toWorld(p.lat, p.lng); return [w[0], w[1]]; });
+  const solid = [];   // buildings and water: [ring, box]
+  const areas = [];
+  for (const f of features) {
+    const t = f?.tags || {};
+    if (!closed(f)) continue;
+    const isBuilding = f.type === 'building' || (t.building && t.building !== 'no');
+    const isWater = f.type === 'water' || t.natural === 'water' || t.leisure === 'swimming_pool';
+    const tree = !isBuilding && !isWater ? TREE_AREA_TAGS(t) : null; const snowman = !isBuilding && !isWater && SNOWMAN_AREA_TAGS(t);
+    if (!isBuilding && !isWater && !tree && !snowman) continue;
+    const ring = ringOf(f); const box = boxOf(ring);
+    if (isBuilding || isWater) solid.push([ring, box]);
+    else areas.push({ ring, box, area: ringArea(ring), tree, snowman, id: String(f.id ?? `${ring[0][0].toFixed(1)},${ring[0][1].toFixed(1)}`) });
+  }
+  const edge = half - 6;
+  const free = (x, y, clear) => Math.abs(x) < edge && Math.abs(y) < edge && !(nearRoad && nearRoad(x, y, clear))
+    && !avoid.some(([px, py]) => Math.abs(px - x) < clear + 1 && Math.abs(py - y) < clear + 1)
+    && !solid.some(([r, b]) => x >= b[0] - clear && x <= b[2] + clear && y >= b[1] - clear && y <= b[3] + clear && (inRing(x, y, r) || r.some(([px, py]) => Math.hypot(px - x, py - y) < clear)));
+  // a free point inside an area: its middle first, then seeded tries
+  const spot = (a, seed, clear, tries = 14, middleFirst = true) => {
+    const cx = (a.box[0] + a.box[2]) / 2; const cy = (a.box[1] + a.box[3]) / 2;
+    for (let k = 0; k < tries; k++) {
+      const x = k === 0 && middleFirst ? cx : a.box[0] + hash01(seed, 'x', k) * (a.box[2] - a.box[0]);
+      const y = k === 0 && middleFirst ? cy : a.box[1] + hash01(seed, 'y', k) * (a.box[3] - a.box[1]);
+      if (inRing(x, y, a.ring) && free(x, y, clear)) return [x, y];
+    }
+    return null;
+  };
+  const items = []; const stats = { areas: areas.length, trees: 0, presents: 0, canes: 0, snowmen: 0, santa: 0, noRoom: 0, capped: 0 };
+  const put = (kind, shape, x, y, yaw, scale) => { const z = groundAt(x, y); if (!Number.isFinite(z)) return false; items.push({ kind, shape, pos: [x, y, z], yaw, scale }); stats[kind === 'tree' ? 'trees' : kind === 'present' ? 'presents' : kind === 'cane' ? 'canes' : kind === 'snowman' ? 'snowmen' : 'santa']++; return true; };
+  // (squares before parks, the larger first: the cap leaves out the smallest gardens)
+  const treeAreas = areas.filter((a) => a.tree && a.area >= (a.tree === 'square' ? 150 : 400)).sort((a, b) => (a.tree === b.tree ? b.area - a.area : a.tree === 'square' ? -1 : 1));
+  for (const a of treeAreas) {
+    if (stats.trees >= DECOR_TREE_CAP) { stats.capped++; continue; }
+    const at = spot(a, `tree:${a.id}`, 2.5);
+    if (!at) { stats.noRoom++; continue; }
+    const s = a.tree === 'square' ? 2 : 1.5;      // 7 m on a square, 5 m in a park
+    if (!put('tree', DECOR_SHAPES.tree, at[0], at[1], hash01(a.id, 'yaw') * 360, s)) continue;
+    a.treeAt = at;
+    const presents = 4 + Math.floor(hash01(a.id, 'n') * 3);
+    for (let k = 0; k < presents; k++) {
+      const ang = ((k + hash01(a.id, 'pa', k) * 0.6) / presents) * Math.PI * 2; const r = s * (0.95 + hash01(a.id, 'pr', k) * 0.5);
+      const x = at[0] + Math.cos(ang) * r; const y = at[1] + Math.sin(ang) * r;
+      if (free(x, y, 0.5)) put('present', DECOR_SHAPES.present[Math.floor(hash01(a.id, 'pk', k) * 3)], x, y, hash01(a.id, 'py', k) * 360, 0.45 + hash01(a.id, 'ps', k) * 0.3);
+    }
+    if (a.tree === 'square') {
+      for (let k = 0; k < 4; k++) {
+        const ang = (k / 4) * Math.PI * 2 + Math.PI / 4; const x = at[0] + Math.cos(ang) * s * 1.9; const y = at[1] + Math.sin(ang) * s * 1.9;
+        if (free(x, y, 0.5)) put('cane', DECOR_SHAPES.cane, x, y, (ang * 180) / Math.PI + 90, 0.45);
+      }
+      if (!stats.santa) { const x = at[0] + s * 1.5; const y = at[1] - s * 1.5; if (free(x, y, 0.5)) put('santa', DECOR_SHAPES.santa, x, y, 180, 1); }
+    }
+  }
+  for (const a of areas) {
+    if (!a.snowman || a.area < 120) continue;
+    const n = Math.max(1, Math.min(5, Math.round(a.area / SNOWMAN_AREA_M2)));
+    for (let k = 0; k < n; k++) {
+      if (stats.snowmen >= DECOR_SNOWMAN_CAP) { stats.capped++; break; }
+      const at = spot(a, `snowman:${a.id}:${k}`, 1.5, 10, false);
+      // (not in the tree's presents)
+      if (!at || (a.treeAt && Math.hypot(at[0] - a.treeAt[0], at[1] - a.treeAt[1]) < 6)) { if (!at) stats.noRoom++; continue; }
+      put('snowman', DECOR_SHAPES.snowman, at[0], at[1], hash01(a.id, 'sy', k) * 360, 0.9 + hash01(a.id, 'ss', k) * 0.4);
+    }
+  }
+  return { items, stats };
 }

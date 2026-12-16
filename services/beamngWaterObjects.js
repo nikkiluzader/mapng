@@ -258,7 +258,7 @@ export function buildWaterBlockObjects(terrainData, squareSize, biome, stats = {
       stats.deepestBlock = Math.max(stats.deepestBlock || 0, depth);
       return { tile, depth, index };
     })
-    .map(({ tile, depth, index }) => ({
+    .map(({ tile, depth, index }) => Object.defineProperty({
     ...structuredClone(WATER_BLOCK_TEMPLATE),
     cubemap: waterProfile.waterCubemap,
     depthGradientTex: waterProfile.waterDepthGradientTex,
@@ -272,7 +272,8 @@ export function buildWaterBlockObjects(terrainData, squareSize, biome, stats = {
     __parent: 'Water',
     position: [roundTo(tile.cx, 3), roundTo(tile.cy, 3), roundTo(tile.z, 3)],
     scale: [roundTo(tile.sx, 3), roundTo(tile.sy, 3), roundTo(depth * 2, 2)],
-  }));
+  // (for Winter Wonderland's ice: which kind of water, and its rectangle)
+  }, '__tile', { value: { kind: tile.kind || 'lake', cx: tile.cx, cy: tile.cy, sx: tile.sx, sy: tile.sy, z: tile.z }, enumerable: false }));
 }
 
 /**
