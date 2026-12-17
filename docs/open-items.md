@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-12-17 (dev ahead of main by the per-tile asset files fix; 0.3.13 itself not released)
+Last reviewed: 2026-12-17 (dev at 83a931e6: test build 0.3.13-dev.3 published, asked for by the user; dev ahead of main by the per-tile asset files work; 0.3.13 itself not released)
 
 **Owed after 0.3.11:** the Windows installer and portable
 build not run; the catalogue backups refreshed after the user's look through the organiser; snow and ice not driven.
