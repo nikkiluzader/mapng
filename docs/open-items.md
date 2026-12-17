@@ -28,7 +28,7 @@ is where each item's full text, numbers and file names now live.
   `test_winter_na_east`, which turns the extra on by itself); top view `scripts/coverage/plot_winter.py <zip> <png>`;
   draft page `public/updates/0.3.12/`.
 - **Open on it:**
-  - the winter test level is in the official set since 2026-12-15 (manifest `2026-12-15b`, kind `winter`); the web
+  - the winter test level is in the official set since 2026-12-15 (first in manifest `2026-12-15b`; current set `2026-12-16`, kind `winter`); the web
     list shows it once the app's change (the `winter` kind and its name in 7 languages) is on main;
   - checked end to end in the packed Linux app and the unpacked Windows build (`scratch/verify-pw/e2e_desktop_winter.mjs`,
     `e2e_win_winter.mjs`: the switches, an export with all on, one with icy roads and snowfall off; screenshots in
@@ -73,9 +73,12 @@ is where each item's full text, numbers and file names now live.
     identified, to ask him where.
   - 20 fps places: cause found, not fixed: 2,025 water blocks (known-issues, last entry). The user to choose between
     ribbons and water out to the surveyed waterline.
-  - Owed: an in-game look at the "Village street" scene of the roads test level, a lake scene with stray pixels and a
-    crest road scene in the test levels, the official set re-uploaded, a 0.3.13 draft page with these lines, a test
-    build for him (ask first).
+  - Test levels: "Village street" (roads) and "Survey lake" with its dam crest road (terrain) added and seen in
+    game; the official set of six re-uploaded 2026-12-16 (manifest `2026-12-16`, commit 0118ac6). The terrain scene's
+    dam stands on a hillside bank and shows as two pieces of concrete beside the road: a better dam scene is owed.
+  - 0.3.13 draft page: public/updates/0.3.13/ (noindex). The crest shot has the game's HUD in it: retake.
+  - Owed: OSM fix proposals for the 6 road lines through buildings (photos first, then ask), a test build for him
+    (ask first), and his answer on which road was too wide.
 - **Seen on the way, open:**
   - his report: 9 road ends at chunk seams not at one height, the worst 31.09 m on a driveway by a dam
     (`dr_service_driveway_205177826`, chunks 1_1 / 1_2): two chunks solved the dam differently;
