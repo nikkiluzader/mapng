@@ -750,3 +750,37 @@ test('a plan made beforehand tells a multipolygon\'s outlines apart: a ribbon ri
   assert.equal(rivers.rivers.length, 1, 'the river keeps its ribbon');
   assert.ok(!(rivers.stats.nodesInAreaWater > 0), 'none of its nodes left out as inside area water');
 });
+
+// mcct 2026-12-16 (Jezioro Pilchowickie, 1 m ground, the lake judged on 2 m cells): single pixels of a boat or a
+// pontoon, 2 m over the water, fell between the cells' sample points and stood on in the carved bed as blocks.
+test('lake beds: a stray pixel over the water in open water of a big lake is cut with the bed', async () => {
+  const { planLakes, carveLakeBeds } = await import('../services/beamngWater.js');
+  const N = 2401; const SIZE = 2400;   // 1 m pixels; a lake this big is judged on cells of several pixels
+  const hm = new Float32Array(N * N).fill(20);
+  const toPixel = (x, y) => [Math.round((x / SIZE + 0.5) * (N - 1)), Math.round((0.5 - y / SIZE) * (N - 1))];
+  const at = (x, y) => { const [c, r] = toPixel(x, y); return hm[r * N + c]; };
+  for (let x = -1100; x <= 1100; x++) for (let y = -1100; y <= 1100; y++) { const [c, r] = toPixel(x, y); hm[r * N + c] = 5; }
+  const strays = [[0, 0], [1, 30], [30, 1], [61, 61], [-200, 3], [-203, -400]];
+  for (const [x, y] of strays) { const [c, r] = toPixel(x, y); hm[r * N + c] = 7; }
+  // (a real islet, 60 m across, 2 m over the water: stays; so does a small rock 4 m over it)
+  for (let x = 470; x <= 530; x++) for (let y = 470; y <= 530; y++) { const [c, r] = toPixel(x, y); hm[r * N + c] = 7.4 - 0.03 * Math.hypot(x - 500, y - 500); }   // (sloping: a dead flat top would be water at a second level)
+  for (let x = -600; x <= -590; x++) for (let y = 600; y <= 610; y++) { const [c, r] = toPixel(x, y); hm[r * N + c] = 9; }
+  // (a floating jetty in the survey: a flat slab 75 m by 15 m, 0.6 m over the water, water all round it: goes)
+  for (let x = 700; x <= 775; x++) for (let y = -300; y <= -285; y++) { const [c, r] = toPixel(x, y); hm[r * N + c] = 5.6; }
+  // (a boat moored to the bank: a tongue 2 m wide and 12 m long out from the shore, 1.5 m over the water: goes)
+  for (let x = -1100; x <= -1088; x++) for (let y = 200; y <= 201; y++) { const [c, r] = toPixel(x, y); hm[r * N + c] = 6.5; }
+  const ring = [[-1100, -1100], [1100, -1100], [1100, 1100], [-1100, 1100], [-1100, -1100]];
+  const plan = planLakes({ features: [{ type: 'water', tags: { natural: 'water' }, geometry: ring.map(([x, y]) => ({ lat: y, lng: x })) }], toWorld: (lat, lng) => [lng, lat], heightAt: at });
+  const beds = carveLakeBeds(plan.lakes, { heightMap: hm, width: N, height: N, worldSize: SIZE, minHeight: 0 });
+  assert.ok(beds.lakes[0].cell > 1, `judged on ${beds.lakes[0].cell} m cells`);
+  beds.apply((idx, v) => { hm[idx] = v; });
+  const level = plan.lakes[0].level;
+  for (const [x, y] of strays) assert.ok(at(x, y) < level - 1, `the stray pixel at ${x}, ${y} still stands: ${at(x, y)} (water ${level})`);
+  assert.ok(beds.lakes[0].strays >= 1, 'counted for the log');
+  assert.ok(Math.abs(at(500, 500) - 7.4) < 1e-5 && at(520, 500) > level, 'the islet stays');
+  assert.equal(at(-595, 605), 9, 'a rock well over the water stays');
+  assert.ok(at(740, -292) < level - 1, `the floating jetty's slab still stands: ${at(740, -292)}`);
+  assert.ok(beds.lakes[0].islets >= 1, 'the slab counted as an islet taken for water');
+  assert.ok(at(-1092, 200) < level, `the tongue at the shore still stands: ${at(-1092, 200)}`);
+  assert.equal(at(-1105, 200), 20, 'the bank behind it untouched');
+});

@@ -260,7 +260,7 @@ export async function exportTerrainMaterials(ex) {
       for (const lk of beds.lakes || []) {
         console.log(`${BEAMNG_EXPORT_SERVICE_LOG}   ${lk.name || 'lake'}: water level ${Number(lk.level).toFixed(2)} m${lk.river ? ', river area' : ''}${lk.loose ? ', surface not flat (cut by height over the level)' : ''}; `
           + `${lk.wetCells} of ${lk.cells} cell(s) water on a ${Number(lk.cell).toFixed(1)} m grid, ${lk.flawCells} of them dry ground taken for water`
-          + `${lk.sheets?.length ? `; second water level(s) at ${lk.sheets.map((z) => z.toFixed(2)).join(', ')} m` : ''}; bed ${lk.depth.toFixed(1)} m deep.`);
+          + `${lk.sheets?.length ? `; second water level(s) at ${lk.sheets.map((z) => z.toFixed(2)).join(', ')} m` : ''}; ${lk.islets || 0} low islet(s) with water all round taken for water (pontoons, boats), ${lk.strays || 0} stray pixel(s) and thin tongue(s) over the water cut with the bed; bed ${lk.depth.toFixed(1)} m deep.`);
       }
       // the sea floor under the sea plane where the survey recorded the
       // water's surface (any terrain choice: a measuring artifact, not shaping)

@@ -409,6 +409,9 @@ export function estimateRoadCrossSection(tags = {}, highway, isOneWay = false, {
         const f = extras > 0 ? Math.min(1, keepExtras / extras) : 0;
         leftExtra *= f; rightExtra *= f;
         drivingHalfWidth = Math.max(Math.min(drivingHalfWidth, MEASURED_MIN_HALF_M), half - (leftExtra + rightExtra) / 2);
+      } else if (tags['mapng:width_cap'] === 'yes') {
+        // (the most that fits between the walls nearest the road's line, streetWidths.js: a cap never widens. The
+        // cap is found against the built-up default; out of town the road is drawn narrower than that already)
       } else if (extras > 0) {
         const f = (half - drivingHalfWidth) / extras;
         leftExtra *= f; rightExtra *= f;

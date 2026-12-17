@@ -905,6 +905,7 @@ const LAKE_FLAT_M = 0.25;        // a lake's surface within this (10th to 90th p
 const SHEET_FLAT_M = 0.02;      // water at a second level in the data: flat to this ...
 const SHEET_MIN_M2 = 1500;      // ... over at least this much of the lake
 const SHEET_REACH_CELLS = 2;    // ... with the ground this many grid cells away on every side
+const LAKE_ISLET_MAX_M2 = 2000; // low ground inside a lake, water all round it, at most this big: a pontoon or a boat in the survey
 const LAKE_THIN_M = 6;          // dry ground inside a lake narrower than this, and low: the survey's flaw, not a bank
 const LAKE_SMOOTH_SHARE = 0.1;  // the bed's distance to the shore smoothed over this share of the lake's reach
 const LAKE_SMOOTH_MAX_CELLS = 80;
@@ -1212,6 +1213,30 @@ export function carveLakeBeds(lakes, grid, { keep = () => false, dams = [], shal
         }
       }
     }
+    // (low ground standing in the lake with water all round it, nowhere LAKE_CUT_TOP_M over the water and at most
+    // LAKE_ISLET_MAX_M2: floating jetties, pontoons and moored boats the survey took for ground. They stood on as
+    // flat-topped islands on a bed carved tens of metres down beside them (mcct 2026-12-16: a 75 m by 15 m slab at
+    // the end of the piers of Jezioro Pilchowickie's marina, 0.6 m over the water). An island mapped in OSM is a
+    // hole in the outline, so it is shore here and stays, as does anything joined to the shore or higher. The
+    // user's decision 2026-12-16: these go, at the price of a low sandbar nobody mapped as an island)
+    let islets = 0;
+    if (!shallow && !loose) {
+      const seen = new Uint8Array(gw * gh); const stack = [];
+      const maxCells = LAKE_ISLET_MAX_M2 / (cell * cell);
+      for (let s0 = 0; s0 < gw * gh; s0++) {
+        if (!lowDry[s0] || seen[s0]) continue;
+        const patch = [s0]; seen[s0] = 1; stack.push(s0); let free = true;
+        while (stack.length) {
+          const i = stack.pop(); const gx = i % gw; const gy = (i - gx) / gw;
+          if (gx === 0 || gy === 0 || gx === gw - 1 || gy === gh - 1) free = false;
+          for (const j of [gx > 0 ? i - 1 : -1, gx < gw - 1 ? i + 1 : -1, gy > 0 ? i - gw : -1, gy < gh - 1 ? i + gw : -1]) {
+            if (j < 0 || seen[j]) continue;
+            if (lowDry[j]) { seen[j] = 1; patch.push(j); stack.push(j); } else if (seed[j] || damSeed[j]) free = false;   // (the shore, higher ground, a dam)
+          }
+        }
+        if (free && patch.length <= maxCells) { islets++; for (const i of patch) { seed[i] = 0; wet[i] = 1; flaw[i] = 1; lowDry[i] = 0; } }
+      }
+    }
     // (a thin low strip of "ground" in the water is the survey's own flaw: a
     // seam between two flights, a boat, a ripple. Under LAKE_THIN_M wide and
     // low, it is water)
@@ -1286,6 +1311,34 @@ export function carveLakeBeds(lakes, grid, { keep = () => false, dams = [], shal
     // (a pixel at a second water level's own height is that water, whatever its cell was taken for: a big lake's
     // cells are several pixels wide, and the pixels of one beside a cut under a bridge stood on as spikes)
     const atSheet = (raw) => sheetLevels.some((z) => Math.abs(raw - z) <= SHEET_FLAT_M);
+    // (and a pixel standing over the water in a cell the grid took for water, with water in every cell round it: a
+    // big lake's cells are several pixels wide and are judged at one pixel each, so a boat, a pontoon or a seam one
+    // pixel wide in the survey was missed by its cell and by the thin-strip rule above, and stood on in the carved
+    // bed as a row of blocks 5 to 10 m tall: mcct 2026-12-16, Jezioro Pilchowickie at 2 m cells)
+    const inOpenWater = (gi) => {
+      if (k <= 1 || !wet[gi]) return false;
+      const gx = gi % gw; const gy = (gi - gx) / gw;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const x = gx + dx; const y = gy + dy;
+        if (x < 0 || y < 0 || x >= gw || y >= gh || !wet[y * gw + x]) return false;
+      }
+      return true;
+    };
+    // (and a pixel of a strip under LAKE_THIN_M wide, water at the lake's level within half of that on both sides of
+    // it along some line: the thin-strip rule above at the pixels' own size, for the tongues it misses on cells of
+    // several pixels and at the shore, where a boat moored to the bank stood as a nub in the water)
+    const thinN = Math.floor(LAKE_THIN_M / 2 / sq);
+    const waterPx = (c, r) => c >= 0 && r >= 0 && c < width && r < height && heightMap[r * width + c] - minHeight - level < LAKE_CUT_FULL_M;
+    const thinAt = (c, r) => {
+      if (thinN < 1) return false;
+      for (const [dc, dr] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+        let a = false; let b = false;
+        for (let n = 1; n <= thinN && !(a && b); n++) { if (!a && waterPx(c + dc * n, r + dr * n)) a = true; if (!b && waterPx(c - dc * n, r - dr * n)) b = true; }
+        if (a && b) return true;
+      }
+      return false;
+    };
+    let strays = 0;
     for (let r = Math.max(0, Math.floor(pr0)); r <= Math.min(height - 1, Math.ceil(pr1)); r++) {
       let inRow = null;   // (made at the row's first pixel that needs it)
       for (let c = Math.max(0, Math.floor(pc0)); c <= Math.min(width - 1, Math.ceil(pc1)); c++) {
@@ -1295,8 +1348,9 @@ export function carveLakeBeds(lakes, grid, { keep = () => false, dams = [], shal
         // cells are several pixels wide; a flaw's cell is cut whole)
         const gi = cellOf(c, r);
         const above = ground - level;
+        let stray = false;
         if (loose ? above >= (shallow ? LAKE_CUT_FULL_M : LAKE_CUT_TOP_M)
-          : above >= LAKE_CUT_FULL_M && !((flaw[gi] || atSheet(heightMap[idx])) && above < LAKE_CUT_TOP_M)) continue;
+          : above >= LAKE_CUT_FULL_M && !((flaw[gi] || atSheet(heightMap[idx]) || (stray = !shallow && (inOpenWater(gi) || thinAt(c, r)))) && above < LAKE_CUT_TOP_M)) continue;
         const [x, y] = toWorld(c, r);
         if (!inRow) inRow = rowTest(poly, y);
         if (!inRow(x) || keep(x, y)) continue;
@@ -1313,9 +1367,10 @@ export function carveLakeBeds(lakes, grid, { keep = () => false, dams = [], shal
           const q = (above - LAKE_CUT_FULL_M) / (LAKE_CUT_TOP_M - LAKE_CUT_FULL_M);
           target += (ground - target) * q * q * (3 - 2 * q);
         }
-        if (target < ground) edits.set(idx, Math.min(edits.get(idx) ?? Infinity, target + minHeight));
+        if (target < ground) { edits.set(idx, Math.min(edits.get(idx) ?? Infinity, target + minHeight)); if (stray) strays++; }
       }
     }
+    report[report.length - 1].strays = strays; report[report.length - 1].islets = islets;
   }
   return { pixels: edits.size, lakes: report, indices: () => edits.keys(), get: (idx) => edits.get(idx), apply(set) { for (const [idx, v] of edits) set(idx, v); } };
 }

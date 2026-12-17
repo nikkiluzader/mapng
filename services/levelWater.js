@@ -65,7 +65,7 @@ export function planLevelWater(td, { squareSize, seaLevelOffset = 0, shallow = f
   log(`level water: ${plan.lakes.length} standing water outline(s) and ${riverPlan.rivers.length} river piece(s) (${riverNodes} node(s)) planned on the whole map in ${((Date.now() - t0) / 1000).toFixed(1)} s, `
     + `${beds.pixels} bed pixel(s)${unkeyed ? `; ${unkeyed} outline(s) without an OSM id left to the chunks` : ''}`);
   for (const lk of report.slice(0, 12)) {
-    log(`  ${lk.name || 'lake'}: level ${(lk.level + minHeight).toFixed(2)} m, bed ${lk.depth.toFixed(1)} m deep (${lk.source}${lk.slope != null ? `, shore slope ${lk.slope.toFixed(3)}` : ''}, farthest from a shore ${Math.round(lk.reach)} m)`);
+    log(`  ${lk.name || 'lake'}: level ${(lk.level + minHeight).toFixed(2)} m, bed ${lk.depth.toFixed(1)} m deep (${lk.source}${lk.slope != null ? `, shore slope ${lk.slope.toFixed(3)}` : ''}, farthest from a shore ${Math.round(lk.reach)} m; ${lk.islets || 0} low islet(s) with water all round taken for water (pontoons, boats), ${lk.strays || 0} stray pixel(s) and thin tongue(s) over the water cut with the bed)`);
   }
   return {
     lakes: plan.lakes.length, rivers: riverPlan.rivers.length, report, bedPixels: beds.pixels, minHeight,

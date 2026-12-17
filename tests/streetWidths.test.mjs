@@ -85,3 +85,42 @@ test('walls: a ray stops at the first wall', () => {
   assert.equal(walls.ray([0, 0], [-1, 0]), null);
   assert.equal(measureRightOfWay([[0, -200], [0, 200]], walls), null, 'nothing on the other side');
 });
+
+// mcct 2026-12-16 (Pilchowice): village streets of no tagged width, 5.5 m by default, with a house here and there
+// standing a third and more inside that width. No row of walls on both sides, so nothing was measured.
+test('a house standing inside the default road on one side: the road is narrowed to clear it', () => {
+  const dflt = 2 * estimateRoadCrossSection({ highway: 'residential' }, 'residential', false, { urban: true }).carriagewayHalfWidth;
+  const street = (front) => [
+    { id: 'way_v', type: 'road', tags: { highway: 'residential' }, geometry: [P(-100, 0), P(100, 0)] },
+    // one house, its front `front` m from the road's line, 20 m long (several cross-sections meet it)
+    { type: 'building', tags: { building: 'house' }, geometry: rect(-10, front, 10, front + 8) },
+  ];
+  const tight = measureStreetWidths(street(2.5));
+  const road = tight.features.find((f) => f.id === 'way_v');
+  assert.equal(tight.tightened, 1);
+  assert.equal(road.tags['mapng:width_source'], 'walls');
+  const w = Number(road.tags['mapng:carriageway_width']);
+  assert.ok(w < dflt && w >= 3, `narrowed from ${dflt} to ${w}`);
+  assert.ok(w / 2 < 2.5, `the road's edge (${w / 2} m) clear of the wall at 2.5 m`);
+  // (never under 4 m: a way has one width, and a single wall is cut back locally instead)
+  assert.equal(Number(measureStreetWidths(street(2)).features[0].tags['mapng:carriageway_width']), 4);
+  // a house well back from the road changes nothing
+  assert.equal(measureStreetWidths(street(dflt / 2 + 2)).measured.length, 0);
+  // the line through or against the building (a passage, a line mapped off its place): no road edge, left alone
+  assert.equal(measureStreetWidths(street(0.8)).measured.length, 0);
+  // a tagged width is the mapper's: never narrowed
+  const tagged = street(2); tagged[0].tags.width = '6';
+  assert.equal(measureStreetWidths(tagged).measured.length, 0);
+});
+
+test('a cap between the walls never widens the road (out of town it is drawn narrower than the built-up default)', () => {
+  const rural = estimateRoadCrossSection({ highway: 'residential' }, 'residential', false, { urban: false }).carriagewayHalfWidth;
+  const capped = (w) => estimateRoadCrossSection({ highway: 'residential', 'mapng:carriageway_width': String(w), 'mapng:width_cap': 'yes' }, 'residential', false, { urban: false }).carriagewayHalfWidth;
+  assert.equal(capped(2 * rural + 2), rural, 'a cap over the drawn width changes nothing');
+  assert.ok(capped(2 * rural - 1.5) < rural, 'a cap under it narrows');
+  const street = [
+    { id: 'way_v', type: 'road', tags: { highway: 'residential' }, geometry: [P(-100, 0), P(100, 0)] },
+    { type: 'building', tags: { building: 'house' }, geometry: rect(-10, 2, 10, 10) },
+  ];
+  assert.equal(measureStreetWidths(street).features[0].tags['mapng:width_cap'], 'yes');
+});

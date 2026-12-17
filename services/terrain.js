@@ -245,7 +245,10 @@ const roundPaved = (osmFeatures) => {
 const shapeRoads = (osmFeatures) => {
   const kerbs = measureKerbWidths(roundPaved(roundLines(osmFeatures)));
   console.log(kerbWidthsSummary(kerbs));
-  return fitTwinCarriageways(measureStreetWidths(kerbs.features).features).features;
+  const streets = measureStreetWidths(kerbs.features);
+  const capped = streets.measured.filter((m) => m.capped).length;
+  console.log(`[Street widths] ${streets.measured.length} road(s) of no tagged width measured between the buildings along them: ${streets.measured.length - capped} walled both sides (the width between the walls), ${capped} capped to fit between their closest walls; ${streets.tightened || 0} of them capped to clear a wall standing inside the built-up road width on one side (a house at the edge of a village street; a cap only narrows, and changes nothing where the road is drawn narrower already). Roads with a width or lane count in OSM, and roads with no building near, keep theirs.`);
+  return fitTwinCarriageways(streets.features).features;
 };
 
 const decodeTerrariumHeight = (r, g, b) => {
@@ -2681,6 +2684,7 @@ export const fetchTerrainData = async (
       // wider than its bench has no level place to be moved to)
       const benches = measureBenchWidths(heightMap, width, height, finalBounds, osmFeatures, effectiveMetersPerPixel);
       osmFeatures = benches.features;
+      console.info(`[Roads] Dam crests: ${benches.stats.dams || 0} mapped dam(s); ${(benches.stats.crests || []).length} road(s) of no tagged width running along one${(benches.stats.crests || []).length ? `: ${benches.stats.crests.map((c) => `${c.id} (${c.highway}) ${c.before.toFixed(1)} m -> ${c.road.toFixed(1)} m, ${c.surveyed ? `the crest's level strip ${c.strip.toFixed(1)} m in the survey` : 'no crest in the survey (a ground model without the dam): the usual crest road'} over ${c.sections} section(s)`).join('; ')}` : ' (a road with a width or lane count in the map keeps it)'}.`);
       if (benches.stats.measured) console.info(`[Roads] ${benches.stats.measured} hillside road(s) drawn at their bench's width (median ${benches.stats.medianM.toFixed(1)} m).`);
       osmFeatures = snapRoadsToTerrain(heightMap, width, height, finalBounds, osmFeatures, effectiveMetersPerPixel, isGroundLevelRoad).features;
     }

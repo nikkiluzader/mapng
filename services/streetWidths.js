@@ -49,6 +49,20 @@ const BUCKET_M = 16;
 // default wider than its narrowest gaps, over the houses' fronts.)
 const PINCH_SEEN = 0.4;
 const PINCH_CLEAR_M = 0.3;
+// walled on one side only, or by a house here and there (a village street: mcct 2026-12-16, Pilchowice, 14 houses
+// standing a third and more inside the 5.5 m a street of no tagged width gets): the drawn road still cannot be wider
+// than twice the distance from its line to the nearest wall. Where at least TIGHT_SEEN cross-sections have a wall
+// inside the road as it would be drawn, the road is capped to clear the nearest of them by PINCH_CLEAR_M. A wall
+// nearer than half of CARRIAGE_MIN is not a road's edge (the line runs through or against the building: a passage, or
+// a line mapped off its place) and is left to the building check (buildingRoadConflicts.js).
+// This cap carries mapng:width_cap=yes: it only ever narrows the road as it would be drawn, never widens it
+// (roadWidth.js). The pinch cap does not: San Francisco's streets were tuned with it as a width (sweep, w_sf_russian).
+const TIGHT_SEEN = 2;
+// ... but never under this: a way has one width along its whole length, and one barn at its edge is no reason to
+// make all of it a 3 m track. A wall still inside a road this wide is cut back locally by the building check.
+const TIGHT_MIN_M = 4;
+const TIGHT_MIN_THROUGH_M = 5;   // ... a through road (tertiary and bigger): two cars still pass
+const THROUGH = new Set(['tertiary', 'secondary', 'primary']);
 const MEASURED = new Set(['residential', 'tertiary', 'secondary', 'primary', 'unclassified', 'living_street', 'service']);
 // service roads: alleys and plain ones (Tokyo maps half its lanes so), never
 // parking aisles, driveways or drive-throughs (their far walls are a lot's)
@@ -119,13 +133,26 @@ export function measureRightOfWay(line, walls, water = null) {
   return m ? m.row : null;
 }
 
-/** { row (or null), pinch (or null) } of a street, or null when too short to sample. */
+/**
+ * The widest a road may be drawn between the walls nearest its line: twice the nearest wall's distance (of those at
+ * least half of CARRIAGE_MIN away) less the clearance, when TIGHT_SEEN or more cross-sections have a wall inside a
+ * road `width` wide; else null. nearest: sampleRightOfWay's, ascending.
+ */
+export function tightCap(nearest, width, min = TIGHT_MIN_M) {
+  const edge = width / 2 + PINCH_CLEAR_M; const floor = CARRIAGE_MIN / 2 + PINCH_CLEAR_M;
+  const inside = (nearest || []).filter((d) => d >= floor && d < edge);
+  if (inside.length < TIGHT_SEEN) return null;
+  return Math.max(min, 2 * (inside[0] - PINCH_CLEAR_M));
+}
+
+/** { row (or null), pinch (or null), nearest } of a street, or null when too short to sample. */
 export function sampleRightOfWay(line, walls, water = null) {
   const s = [0];
   for (let i = 1; i < line.length; i++) s.push(s[i - 1] + fastHypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
   const L = s[s.length - 1];
   if (L < 2 * END_SKIP_M + STEP_M) return null;
   const rows = [];
+  const nearest = [];   // (per cross-section with a wall on either side: the nearer wall's distance from the line)
   let samples = 0;
   let j = 0;
   for (let at = END_SKIP_M; at <= L - END_SKIP_M; at += STEP_M) {
@@ -143,17 +170,19 @@ export function sampleRightOfWay(line, walls, water = null) {
     };
     const left = side([-dy, dx]); const right = side([dy, -dx]);
     if (left !== null && right !== null) rows.push(left + right);
+    if (left !== null || right !== null) nearest.push(Math.min(left ?? Infinity, right ?? Infinity));
   }
   if (samples < MIN_SAMPLES) return null;
   rows.sort((a, b) => a - b);
   const q = (f) => rows[Math.min(rows.length - 1, Math.floor(f * rows.length))];
   const pinch = rows.length >= Math.max(3, PINCH_SEEN * samples) ? q(0.25) : null;
-  if (rows.length < WALLED * samples) return { row: null, pinch };
+  nearest.sort((a, b) => a - b);
+  if (rows.length < WALLED * samples) return { row: null, pinch, nearest };
   const median = q(0.5);
   const spread = q(0.75) - q(0.25);
-  if (spread <= AGREE * median) return { row: median, pinch };
+  if (spread <= AGREE * median) return { row: median, pinch, nearest };
   // uneven (small houses, setbacks): the narrow end, so the road fits between the closest walls
-  return { row: spread <= AGREE_M ? q(0.25) : null, pinch };
+  return { row: spread <= AGREE_M ? q(0.25) : null, pinch, nearest };
 }
 
 const has = (v) => v !== undefined && v !== null && v !== '';
@@ -197,6 +226,7 @@ export function measureStreetWidths(features) {
     return { ray: (p, d, reach) => { const x = a.ray(p, d, reach); const y = b.ray(p, d, reach); return x === null ? y : y === null ? x : Math.min(x, y); } };
   })() : null;
   const measured = [];
+  let tightened = 0;
   const out = list.map((f) => {
     if (f?.type !== 'road' || !Array.isArray(f.geometry) || f.geometry.length < 2 || !measurable(f.tags)) return f;
     const m = sampleRightOfWay(f.geometry.map(toXY), walls, water);
@@ -204,16 +234,23 @@ export function measureStreetWidths(features) {
     const tags = f.tags;
     const dflt = 2 * estimateRoadCrossSection(tags, tags.highway, isOneWayRoad(tags), { urban: true }).carriagewayHalfWidth;
     const split = m.row !== null ? splitRightOfWay(m.row) : null;
-    if (!split) {
-      // capped at its pinches
-      if (m.pinch === null) return f;
-      const cap = m.pinch - 2 * PINCH_CLEAR_M;
-      if (cap >= dflt || cap < CARRIAGE_MIN) return f;
-      measured.push({ id: f.id ?? null, highway: tags.highway, row: null, pinch: m.pinch, carriageway: cap, sidewalk: 0, before: dflt, capped: true });
-      return { ...f, tags: { ...tags, 'mapng:carriageway_width': cap.toFixed(1) } };
-    }
+    // (a road drawn `width` wide: narrowed to clear the walls nearest its line, when some stand inside it. Only a
+    // street with no walls facing each other across it (no pinch): where both sides are walled the gap between them
+    // is the evidence, and a wall near the line there means the line is mapped off the middle, not a narrow road.
+    // The first version narrowed San Francisco's Jones Street, 23 m between its walls, from 10.6 m to 7.7 m)
+    const tight = (width) => {
+      if (m.pinch !== null) return null; const cap = tightCap(m.nearest, width, THROUGH.has(tags.highway) ? TIGHT_MIN_THROUGH_M : TIGHT_MIN_M); return cap !== null && cap < width && cap >= CARRIAGE_MIN ? cap : null; };
     const min = MINOR.has(tags.highway) ? CARRIAGE_MIN : MEASURE_MIN_MAJOR * dflt;
-    if (split.carriageway < min || split.carriageway > Math.max(WIDEN_SHARE * dflt, dflt + WIDEN_M)) return f;
+    if (!split || split.carriageway < min || split.carriageway > Math.max(WIDEN_SHARE * dflt, dflt + WIDEN_M)) {
+      // capped at its pinches (walls both sides), then at the walls nearest its line (either side)
+      let cap = !split && m.pinch !== null ? m.pinch - 2 * PINCH_CLEAR_M : null;
+      if (cap !== null && (cap >= dflt || cap < CARRIAGE_MIN)) cap = null;
+      const oneSide = tight(cap ?? dflt);
+      if (oneSide !== null) { tightened++; cap = oneSide; }
+      if (cap === null) return f;
+      measured.push({ id: f.id ?? null, highway: tags.highway, row: null, pinch: m.pinch, carriageway: cap, sidewalk: 0, before: dflt, capped: true, ...(oneSide !== null ? { tight: true } : {}) });
+      return { ...f, tags: { ...tags, 'mapng:carriageway_width': cap.toFixed(1), ...(oneSide !== null ? { 'mapng:width_cap': 'yes', 'mapng:width_source': 'walls' } : {}) } };
+    }
     const next = { ...tags, 'mapng:carriageway_width': split.carriageway.toFixed(1) };
     const sidewalkTagged = Object.keys(tags).some((k) => k === 'sidewalk' || k.startsWith('sidewalk:'));
     if (!sidewalkTagged) {
@@ -224,5 +261,5 @@ export function measureStreetWidths(features) {
     measured.push({ id: f.id ?? null, highway: tags.highway, row: m.row, carriageway: split.carriageway, sidewalk: split.sidewalk, before: dflt });
     return { ...f, tags: next };
   });
-  return { features: out, measured };
+  return { features: out, measured, tightened };
 }

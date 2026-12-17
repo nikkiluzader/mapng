@@ -55,3 +55,29 @@ test('one width for the whole road: a short piece takes its road\'s', () => {
   const other = measureBenchWidths(hillside(4), N, N, bounds, [way(1, -150, 100), way(2, 100, 116, { name: 'Autre' })], 1);
   assert.equal(other.features[1].tags['mapng:carriageway_width'], undefined);
 });
+
+// mcct 2026-12-16: the Pilchowice dam's crest, 7 m of asphalt between its railings, built as a 3.6 m service road.
+test('a road along a mapped dam takes the crest\'s width, wider than its default too', () => {
+  // a crest 7 m wide along x = 0: the lake 3 m under it to the west, the gorge falling away to the east
+  const hm = new Float32Array(N * N);
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const x = c - N / 2; const out = Math.abs(x) - 3.5;
+    hm[r * N + c] = 500 - (out <= 0 ? 0 : x < 0 ? Math.min(3, out * 3) : Math.min(60, out * 1.5));
+  }
+  const dam = { type: 'water', id: 'dam', tags: { waterway: 'dam' }, geometry: [{ lat: -160 * mPerDegLat, lng: 0 }, { lat: 160 * mPerDegLat, lng: 0 }] };
+  const crest = way(1, -150, 150, { highway: 'service', name: undefined });
+  const { features, stats } = measureBenchWidths(hm, N, N, bounds, [crest, dam], 1);
+  assert.equal(stats.crests.length, 1);
+  assert.ok(Math.abs(widthOf(features[0]) - 6) <= 1, `a 7 m crest less its parapets, measured ${features[0].tags['mapng:carriageway_width']}`);
+  assert.equal(features[0].tags['mapng:width_source'], 'dam_crest');
+  // a tagged width stays; a road off the dam is no crest road
+  assert.equal(measureBenchWidths(hm, N, N, bounds, [way(1, -150, 150, { highway: 'service', width: '4' }), dam], 1).stats.crests.length, 0);
+  assert.equal(measureBenchWidths(hm, N, N, bounds, [crest], 1).stats.crests.length, 0);
+  // a ground model with the dam taken out (the lake's level surface, then the gorge's slope): no crest to measure,
+  // the road at the usual crest width, never the noise
+  const bare = new Float32Array(N * N);
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const x = c - N / 2; bare[r * N + c] = 500 - (x < -7 ? 0 : Math.min(60, (x + 7) * 0.8)); }
+  const b2 = measureBenchWidths(bare, N, N, bounds, [crest, dam], 1);
+  assert.equal(b2.stats.crests[0].surveyed, false);
+  assert.equal(widthOf(b2.features[0]), 5.5);
+});

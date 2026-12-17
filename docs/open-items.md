@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-12-16 (main at 6d742330 = 0.3.12; dev ahead: the turned-chunks fix for mcct)
+Last reviewed: 2026-12-16 (main at 6d742330 = 0.3.12; dev ahead: turned chunks, lake strays and islets, village street caps, dam crest roads)
 
 **Owed after 0.3.11:** the Windows installer and portable
 build not run; the catalogue backups refreshed after the user's look through the organiser; snow and ice not driven.
@@ -60,6 +60,22 @@ is where each item's full text, numbers and file names now live.
   (`[Base texture] Asked for ...`). To ask him: was it a fresh Generate or Update / Modify of a level from before, and
   which Ground texture the Export step showed. scratch/verify-pw/e2e_desktop_update_texture.mjs (the Update path) did
   not get as far as an update: unfinished.
+- **His feedback on 0.3.13-dev.1 (2026-12-16, level pokrzywnik, 8192 turned 90 degrees): fixes on dev, smoke sweep
+  clean (147 cells).** Notes and pictures in scratch/mcct; docs/known-issues.md, the last four entries.
+  - Blocks in the lake: fixed (stray survey pixels, low islets with water all round, thin tongues at the shore).
+  - Buildings on roads / roads too wide: streets of no tagged width and no walls facing each other capped to clear
+    the wall nearest their line (largely on a road 14 -> 9, cut back 64 -> 46). The 9 left: 6 have the OSM road line
+    running 3 to 11 m through the building (ways 174071528, 307370299, 1567297893 twice, 202115589, 259653789), 3 are
+    sheds of 14 to 23 m2 at the road's edge. scratch/mcct/nine.mjs lists them. OSM fix proposals not made.
+  - Dam crest road: fixed (3.6 m -> 5.5 m; photo 7 m between railings).
+  - Road by the railway: as mapped (`width=2`, the mapper's note "very narrow road"); the photo shows a one-lane sett
+    road about 3 m wide (scratch/mcct/photos/narrow_1.jpg). Built at the 2.5 m floor. His "too wide" road: not
+    identified, to ask him where.
+  - 20 fps places: cause found, not fixed: 2,025 water blocks (known-issues, last entry). The user to choose between
+    ribbons and water out to the surveyed waterline.
+  - Owed: an in-game look at the "Village street" scene of the roads test level, a lake scene with stray pixels and a
+    crest road scene in the test levels, the official set re-uploaded, a 0.3.13 draft page with these lines, a test
+    build for him (ask first).
 - **Seen on the way, open:**
   - his report: 9 road ends at chunk seams not at one height, the worst 31.09 m on a driveway by a dam
     (`dr_service_driveway_205177826`, chunks 1_1 / 1_2): two chunks solved the dam differently;

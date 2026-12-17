@@ -834,3 +834,84 @@ a cache-size change).
   level's own ground (pictures scratch/mcct/t90_before.png, t90_after.png);
   scratch/verify-pw/e2e_desktop_turned_chunks.mjs runs it in the desktop app at 8192.
 
+
+## Small blocks standing in a lake near the shore
+
+- **Seen:** mcct, Discord 2026-12-16, test build 0.3.13-dev.1, an 8192 map on 1 m lidar (Jezioro Pilchowickie, a
+  reservoir 59 m deep at its dam): "weird terrain spikes", a row of small blocks and a square cluster in the water
+  off a shore. In the terrain: single pixels at the survey's own height, 2 m over the water, left standing in a bed
+  carved several metres down beside them.
+- **Cause:** the survey holds boats, pontoons and seams between flights as ground a pixel or two wide. A big lake is
+  judged on cells of several pixels (2 m and up), each by one pixel of it; a stray pixel between those points was
+  never seen as a cell, so neither "water" nor the thin-strip rule (`LAKE_THIN_M`) caught it, and the per-pixel
+  pass left every pixel over the water alone as shore.
+- **Fix:** `carveLakeBeds` (services/beamngWater.js): a pixel standing over the water (under `LAKE_CUT_TOP_M`) in a
+  cell taken for water, with water in every cell round it, is cut with the bed (`inOpenWater`). The log gives the
+  count per lake ("N stray pixel(s) standing in open water cut with the bed"). Not at the shore: a pixel beside a
+  shore cell stays (it may be the bank).
+- **Also:** low ground with water all round it (under `LAKE_CUT_TOP_M` over the water, at most `LAKE_ISLET_MAX_M2`,
+  not joined to the shore, a dam or higher ground) is water: a floating jetty's slab 75 m by 15 m stood 0.6 m over
+  the water at the end of the mapped piers, on a bed tens of metres deep. An island mapped in OSM is a hole in the
+  outline and stays. The user's decision, 2026-12-16 (refs/output/decisions.md). And a pixel of a strip under
+  `LAKE_THIN_M` wide with water on both sides of it (`thinAt`) is cut: a boat moored to the bank stood as a nub.
+- **Check:** tests/beamngWater.test.mjs (stray pixels, a slab and a tongue on a 2.2 km lake; a sloping islet and a
+  rock stay); scratch/mcct/terdiff.py lists where two builds of a level differ in height;
+  `python scratch/mcct/piers.py <zip> <out.png> <R> <x> <y> <title>` draws the bed's height and slope round a point
+  (scratch/mcct/specks_before.png, specks_after.png); in game scratch/mcct/specks_after_ingame.jpg.
+
+## Houses standing in a village street
+
+- **Seen:** mcct, the same level: "some buildings on roads", and "some roads are too wide". On his map data 14 OSM
+  buildings stood 30 to 80 % inside a road's lanes and were kept as mapped (the building check cuts back only up to
+  30 %), 64 more were cut back.
+- **Cause:** a street with no width in OSM gets its class default (5.5 m out of town, about 10 m built-up). The width
+  measured between buildings (services/streetWidths.js) needed walls on both sides of most of the street; a village
+  street has a house here and there, on one side.
+- **Fix:** streetWidths.js `tightCap`: where two or more cross-sections of a street have a wall inside the road as it
+  would be drawn, the road is capped to clear the nearest wall by 0.3 m, never under 4 m (5 m for tertiary and
+  bigger: a way has one width along its whole length). A cap carries `mapng:width_cap=yes` and only ever narrows
+  (roadWidth.js): the cap is found against the built-up default, and out of town the road is often drawn narrower
+  already. Walls nearer than 1.8 m to the line are no road edge (the line runs through or against the building) and
+  stay with the building check. Tagged widths and lane counts are never touched.
+- **Result on his data:** kept though largely on a road 14 -> 9, cut back 64 -> 46. The 9 left have the road's line
+  through the building or against its wall (ids in scratch/mcct/buildings_on_roads.mjs output): OSM data to look at.
+- **Check:** tests/streetWidths.test.mjs (two tests); scripts/coverage/testLevels.mjs roads level, "Village street"
+  (4 m in the export); scratch/mcct/street_dump.mjs + street_plot.py draw before / after
+  (scratch/mcct/street_before_after.png); in game scratch/mcct/street_after_ingame.jpg.
+- **Trap:** only streets with no walls facing each other across them (no pinch) take this cap. Where both sides
+  are walled, a wall near the line means the line is mapped off the middle: the first version narrowed San
+  Francisco's Jones Street (23 m between its walls) from 10.6 m to 7.7 m, caught by the sweep (`w_sf_russian`
+  sidewalks buried 5 -> 8). scratch/mcct/caps_in_area.mjs lists the caps in any sweep area.
+- **Trap:** a measured width over the drawn one widens the road (roadWidth.js gives the surplus to the edge strips).
+  Without the cap flag the first version widened 5.5 m country roads to 7 to 9 m.
+
+## A dam's crest road a car's width between its rails
+
+- **Seen:** mcct, the same level: the road over the Pilchowice dam barely wider than a pickup. Mapillary shows 7 m of
+  asphalt between the railings (scratch/mcct/crest_photo_mapillary.jpg).
+- **Cause:** a service road with no width in OSM is 3.6 m, and the dam's rails stand 0.6 m outside the road.
+- **Fix:** services/benchWidths.js: a road of no tagged width that runs on a mapped dam (waterway=dam, outline or line)
+  for half its length takes the crest's level strip in the survey less a parapet each side, where the strip stands
+  proud of the ground on both sides; where the survey shows no crest, 5.5 m at least (`DAM_ROAD_M`).
+- **Trap:** Poland's ground model has no dam in it: the lake's level surface runs straight into the gorge's slope.
+  The strip finder returned 3 m of noise there and narrowed the road; hence the "stands proud" test.
+- **Check:** tests/benchWidths.test.mjs (a 7 m crest; a ground model without the dam); the log line
+  `[Roads] Dam crests: ...`; in game scratch/mcct/crest_after_ingame.jpg.
+
+## Low frame rate in places on a map with a big lake
+
+- **Seen:** mcct, the same level: "weird places where I have like 20 fps", CPU 44.9 ms against GPU 14.2 ms.
+- **Cause (found, not fixed):** the level's lakes are 2,025 WaterBlocks, 1,466 of them strips up to 4.5 m wide: the
+  tiles follow the mapped waterline exactly, one rectangle per row of a slanting shore, so their number goes with the
+  shoreline's length (15 km here). Each block in view costs the game's renderer about 5 microseconds of CPU, however
+  small or far: with a car in a village 2 km from the lake, Render 11.9 ms with the blocks, 2.2 ms with them hidden,
+  5.1 ms without the narrow ones. Block settings (occlusion query, full reflection) change nothing.
+- **How to measure:** `Engine.Debug.getLastPerformanceMetrics(t)` in the game's Lua, `t.Render`; set `hidden` on the
+  objects of one MissionGroup child at a time (hiding the group itself does nothing). Not while a sweep or an export
+  runs on the same PC: the figures double. scratch/mcct/water_tiles.py draws a level's water tiles.
+- **Tried:** letting rectangles cross the waterline under banks that hide them, and taking the larger of a row-first
+  and a column-first rectangle: 2,025 -> 1,944, reverted. The surveyed water reaches past the mapped outline nearly
+  everywhere here, so the ground at the outline is at the water's own height and hides nothing.
+- **Open, the user to choose:** (a) long runs of strips as one River ribbon each (a node per row: exact to the
+  outline, tens of objects); (b) water out to the surveyed waterline where the survey holds the lake's own level
+  beyond the mapped outline, so rectangles end at real banks.

@@ -539,6 +539,15 @@ function roads(regionKey) {
       label('turn:lanes with four lanes on lanes:forward=3: no arrows (tags disagree); with lanes:forward=4: four arrows', -300, 960, [40, 0]);
     }
   }
+  // a village street of no tagged width with one house standing inside the class default (mcct 2026-12-16,
+  // Pilchowice: 14 houses a third and more on such streets): the street is capped to clear the wall, the house whole
+  {
+    way(run(-410, -55, -210, -55, 20), { highway: 'residential', name: 'Village street' });
+    area(-320, -48.8, 20, 8, { building: 'house', name: 'house at the street edge' });   // its front 2.2 m from the road's line
+    area(-270, -72, 14, 9, { building: 'house' });                                          // one well back: changes nothing
+    label('village street, no width tag, a house 2.2 m from its line: the street narrowed to pass it, the house whole', -320, -55, [35, 0]);
+    drive('driver: the village street past the house at its edge', -380, -55, 0);
+  }
   return { b, size: SIZE, heightAt };
 }
 

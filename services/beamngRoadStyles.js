@@ -439,6 +439,7 @@ export function getDecalMergeStyleKey(segment) {
     tags['lanes:both_ways'] || '',
     tags.width || '',
     tags['mapng:carriageway_width'] || '',
+    tags['mapng:width_cap'] || '',
     // (and where its line lies across the lanes: a way with placement tags moved apart from one without, lanePlacement.js)
     Object.keys(tags).filter((k) => /^placement(:|$)/.test(k)).sort().map((k) => `${k}=${tags[k]}`).join(';'),
     // (and its lanes' own widths: a turn lane narrowing on the next way is a different road layout)
