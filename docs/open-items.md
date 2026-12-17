@@ -49,6 +49,23 @@ is where each item's full text, numbers and file names now live.
     that fits, 4096 (`exportTer.js`). The square was taken from the map's north-west corner, not its middle:
     now cut from the middle, as the level export cuts its map (`tests/exportTer.test.mjs`). The level's own .ter
     was never affected (its map is already a power-of-two square).
+- **thecoachtoma's reports of 2026-12-17 evening (Kaunas, his own OSM file and lidar; not started).** Screenshots,
+  reports and notes in `scratch/toma1217/`; his files are still on Discord (kaunas.osm 241 MB "for both" small
+  levels, hmap.7z 529 MB, level zips pramon_s_pr 39 MB, draugyst_s_g 41 MB, b_sruogos_g 473 MB).
+  1. **Pramonės pr. at VI forto žiedas: "this place completely breaks", "a cascade of ways splitting off of each
+     other"** (level `pramon_s_pr`, 512 px at 0.25 m, no elevation, centre 54.901775, 23.974908). One-way links fork
+     off each other in a row beside a mapped traffic island: in game the asphalt is patchwork (dark overlaps, wedges),
+     edge lines run across the junction, the island's paving and grass lie partly on the road.
+  2. **Draugystės g. bus bay** (level `draugyst_s_g`, 512 px at 0.5 m, no elevation, centre 54.911406, 23.979426).
+     Where the road widens for a bus stop and at the crossing after it: every lane line kinks at both ends of the
+     widening, short stray line ends, dark wedges at the kerb, the centre double line jogs. His aerial shows straight
+     lines and a dashed edge along the bay.
+  3. **Bumps and steps on his lidar** (level `b_sruogos_g`, 8192 at 0.5 m in 16 chunks, with hmap.7z): a mound of
+     terrain on the carriageway beside a traffic island, a ridge across a road at a junction (two places, map shots
+     with his position), a step across a hill road (both carriageways, the lines jog). Not yet known whether the
+     places lie on chunk seams (cores every 2048 squares).
+  Order proposed: 2 first (small, flat, one cause likely: the widening's ends), then 1 (same family, junction
+  cascade), then 3 (needs his lidar and the chunked build).
 - **thecoachtoma, questions waiting on the user:** `height:range=7-12` and `species` on trees (is there a list of
   species handled?); `placement:backward=right_of:1` on a one-way link (JOSM draws it joined to the second lane:
   would MapNG?); a node tagged `building=yes` + `direction` + `mng_model=<name>` to place the user's own model from
