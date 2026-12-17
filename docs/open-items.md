@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-12-16 (main at 6d742330 = 0.3.12; dev ahead: turned chunks, lake strays and islets, village street caps, dam crest roads)
+Last reviewed: 2026-12-16 (main = dev at d187a154: test build 0.3.13-dev.2 published; 0.3.13 itself not released)
 
 **Owed after 0.3.11:** the Windows installer and portable
 build not run; the catalogue backups refreshed after the user's look through the organiser; snow and ice not driven.
@@ -78,8 +78,10 @@ is where each item's full text, numbers and file names now live.
     game; the official set of six re-uploaded 2026-12-16 (manifest `2026-12-16`, commit 0118ac6). The terrain scene's
     dam stands on a hillside bank and shows as two pieces of concrete beside the road: a better dam scene is owed.
   - 0.3.13 draft page: public/updates/0.3.13/ (noindex). The crest shot has the game's HUD in it: retake.
-  - Owed: OSM fix proposals for the 6 road lines through buildings (photos first, then ask), a test build for him
-    (ask first), and his answer on which road was too wide.
+  - Test build 0.3.13-dev.2 (tag at d187a154, 2026-12-16) holds all of the above; main pushed with it.
+  - Owed: OSM fix proposals for the 6 road lines through buildings (photos first, then ask), his answer on which
+    road was too wide, the big-block lake in the official test levels (set not re-uploaded since), a line and
+    pictures for the lake blocks on the 0.3.13 draft page.
 - **Seen on the way, open:**
   - his report: 9 road ends at chunk seams not at one height, the worst 31.09 m on a driveway by a dam
     (`dr_service_driveway_205177826`, chunks 1_1 / 1_2): two chunks solved the dam differently;
