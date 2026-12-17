@@ -22,13 +22,25 @@ is where each item's full text, numbers and file names now live.
   (`services/tileAssets.js`, `ExportPanel.vue` buildFullTile, `desktop/main.js` keeps the map's session,
   `tests/tileAssets.test.mjs`). Checked in the web app: two 512 px tiles 18 km apart, heightmap 2 x 512 x 512 16 bit,
   satellite per tile (`scratch/verify-pw/e2e_tile_assets.mjs`). On the 0.3.13 draft page.
-  - Not run: the desktop app (the tile's session handling in `desktop/main.js` is untested), and a tile at
-    spittlebug's size (about 5461 px).
-  - Open: every file type builds every tile again (heightmap then satellite for 5 tiles = 10 tile builds): build each
-    tile once and make all chosen files from it. Generate still prefetches the chunks, which an assets-only map does
-    not need, and a tile's own Generate may download what the chunks' requests did not cover (OSM by box).
-    3D models (GLB, DAE) of a chunked map still come from the overview. Each tile's heightmap has its own height
-    range (as the per-tile files of a small map do): a shared range was the old batch mode's default.
+  - Follow-up the same day (the user: do the unchecked points and the rough edges, then a desktop end to end):
+    - **One build per tile for every chosen file:** the box has checkboxes for the nine kinds of file and one button;
+      a single button still makes one kind for every tile.
+    - **Downloads at Generate:** a chunked map of tiles fetches each tile whole when asset files are wanted and its
+      chunks only when a level is (`chunkedGenerate.js` tileRects / prefetch, `td.chunked.prefetched`); the Generate
+      key carries what is made for such a map, so another choice asks for Generate again (cached). A level export of
+      a map made for assets only logs that its chunks are downloaded then.
+    - **3D models per tile:** GLB and DAE of such a map are made from each tile at full resolution and placed where
+      the tile lies in the map (the area picker and the surroundings choice are hidden there).
+    - **Shared height range:** a switch, on by default, for per-tile files of any map: heightmap, .ter and 3D model
+      on the whole map's lowest and highest point (a chunked map: taken from the tiles at Generate,
+      `td.chunked.tileHeightRange`). The old batch mode had this as an option, switched on by itself for offset tiles.
+      This changes the default of the per-tile files of a small map too (each tile had its own range).
+    - Checked: web app (`e2e_tile_assets.mjs`: 2 builds for 2 tiles x 5 kinds, heightmaps 0..5799 and 54359..65535
+      on 79.4 to 1233.4 m, models 17,920 m apart); desktop app in development mode (`e2e_desktop_tile_assets.mjs`,
+      logs `scratch/tileassets/`): the same with 512 px tiles, the map's own session kept while the tiles are built,
+      then Both, Generate again and a level exported (51.7 MB); and two 5461 px tiles 21.8 km apart (see the log).
+    - Not checked: the packed desktop app and Windows; the "another choice asks for Generate again" notice in the
+      panel (the key is unit-level only); a tile's files in an editor or another game.
   - Seen on the way: the satellite picture downloads as a JPEG named .png (twice the grid's size), per tile and for
     a whole map alike.
 - **thecoachtoma, questions waiting on the user:** `height:range=7-12` and `species` on trees (is there a list of

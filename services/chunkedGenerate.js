@@ -5,6 +5,10 @@
 //   2. every chunk's own Generate at full resolution, run once to fill the download cache (the browser's IndexedDB,
 //      the desktop's disk) and then dropped: the export generates each chunk again from the cache, one at a time,
 //      and downloads nothing.
+//   3. for a map of several tiles whose asset files are wanted (services/tileAssets.js): every tile's own Generate at
+//      full resolution too, likewise to fill the cache (a tile is made again when its files are asked for), and to
+//      know the height range all the tiles share. A map made for its asset files only skips the chunks (2): no level
+//      is built from it.
 // The overview carries `chunked`: what the export needs to lay out and generate the chunks again (exportChunkedLevel).
 import { chunkLayout, levelLattice, CHUNK_PX, OVERLAP_PX } from './chunkLayout.js';
 import { shapeRows } from './batchShape.js';
@@ -38,27 +42,48 @@ export function scaleFootprint(footprint, W, H, f) {
  * Generate a chunked level. fetch(center, size, generationOptions) -> terrainData (fetchTerrainData with the
  * call's other arguments bound: the page's, or the desktop job's). Returns the overview terrainData with `chunked`.
  */
-export async function generateChunked({ fetch, center, W, H, mpp, footprint, generationOptions = {}, size = CHUNK_PX, overlap = OVERLAP_PX, onStatus = () => {}, log = () => {} }) {
-  const chunks = chunkLayout(footprint, W, H, { size, overlap });
+export async function generateChunked({ fetch, center, W, H, mpp, footprint, generationOptions = {}, size = CHUNK_PX, overlap = OVERLAP_PX, tileRects = null, prefetch = null, onStatus = () => {}, log = () => {} }) {
+  const tiles = Array.isArray(tileRects) && tileRects.length > 1 && prefetch?.tiles ? tileRects : [];
+  // (the chunks are left out only when the tiles are fetched in their place: a map made for its asset files)
+  const withChunks = !(prefetch && prefetch.chunks === false && tiles.length);
+  const chunks = withChunks ? chunkLayout(footprint, W, H, { size, overlap }) : [];
+  const steps = chunks.length + tiles.length;
   const L = levelLattice(center, mpp, W, H);
   const f = Math.max(1, Math.ceil(Math.max(W, H) / OVERVIEW_MAX_SIDE));
   const ov = scaleFootprint(footprint, W, H, f);
-  log(`Chunked Generate: a ${W} x ${H} footprint grid at ${mpp} m/px, ${chunks.length} chunk(s) of ${size} px (overlap ${overlap}); overview ${ov.width} x ${ov.height} at ${mpp * f} m/px.`);
+  log(`Chunked Generate: a ${W} x ${H} footprint grid at ${mpp} m/px, ${withChunks ? `${chunks.length} chunk(s) of ${size} px (overlap ${overlap})` : 'no chunks fetched (made for its asset files: no level is built from it)'}${tiles.length ? `, ${tiles.length} tile(s) of ${tiles[0][2]} px fetched whole for their asset files` : Array.isArray(tileRects) && tileRects.length > 1 ? ', tiles not fetched whole (no asset files asked for)' : ''}; overview ${ov.width} x ${ov.height} at ${mpp * f} m/px.`);
   // the chunks' data first (into the cache), then the overview
   const { footprint: _fp, ...baseOptions } = generationOptions;
   for (let k = 0; k < chunks.length; k++) {
     const c = chunks[k];
-    onStatus({ chunk: k + 1, of: chunks.length });
+    onStatus({ chunk: k + 1, of: steps });
     const t0 = Date.now();
     await fetch(L.chunkCenter(c), c.size, { ...baseOptions, processingMetersPerPixel: mpp, targetBounds: L.chunkBounds(c), footprint: { runs: c.runs }, chunkPrefetch: true });
     log(`chunk ${c.key} (${k + 1}/${chunks.length}): data fetched and cached in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   }
+  // every tile whole, as its asset files will ask for it (services/tileAssets.js tileRequest: the same request, so the
+  // cache answers it), and the heights all the tiles share
+  let heightRange = null;
+  const { tiles: _tiles, ...tileOptions } = baseOptions;
+  for (let k = 0; k < tiles.length; k++) {
+    const [x0, y0, R] = tiles[k]; const win = { x0, y0, size: R };
+    onStatus({ chunk: chunks.length + k + 1, of: steps, tile: k + 1 });
+    const t0 = Date.now(); const bounds = L.chunkBounds(win);
+    const tile = await fetch(L.chunkCenter(win), R, { ...tileOptions, processingMetersPerPixel: mpp, targetBounds: bounds, assetTile: true, chunkPrefetch: true });
+    const lo = Number(tile?.minHeight); const hi = Number(tile?.maxHeight);
+    if (Number.isFinite(lo) && Number.isFinite(hi)) heightRange = heightRange ? { min: Math.min(heightRange.min, lo), max: Math.max(heightRange.max, hi) } : { min: lo, max: hi };
+    log(`tile ${k + 1}/${tiles.length} at (${x0}, ${y0}), ${R} px: data fetched and cached in ${((Date.now() - t0) / 1000).toFixed(1)} s, heights ${Number.isFinite(lo) ? lo.toFixed(1) : '?'} to ${Number.isFinite(hi) ? hi.toFixed(1) : '?'} m`);
+  }
+  if (tiles.length) log(heightRange ? `the tiles' shared height range: ${heightRange.min.toFixed(1)} to ${heightRange.max.toFixed(1)} m` : 'the tiles gave no height range');
   onStatus({ overview: true });
   const td = await fetch(center, { width: ov.width, height: ov.height }, { ...baseOptions, processingMetersPerPixel: mpp * f, footprint: { runs: ov.runs } });
   td.chunked = {
     center: { lat: center.lat, lng: center.lng }, W, H, mpp, size, overlap,
     footprint: { runs: shapeRows(footprint, H, W).flatMap((l, y) => (l || []).map(([p, q]) => [y, p, q])) },
     overviewFactor: f, chunks: chunks.length,
+    // (what Generate fetched into the cache: a level export needs the chunks, a tile's asset files the tiles)
+    prefetched: { chunks: withChunks, tiles: tiles.length > 0 },
+    ...(heightRange ? { tileHeightRange: heightRange } : {}),
     // (the Generate options every chunk is made with again at export: plain values only)
     generationOptions: JSON.parse(JSON.stringify(baseOptions)),
   };

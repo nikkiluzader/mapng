@@ -2030,9 +2030,12 @@ export const fetchTerrainData = async (
       center, W: chunked.W, H: chunked.H, mpp: Number(chunked.mpp) || 1, footprint: rest.footprint, generationOptions: rest,
       // (tests: small chunks, so a seam can be looked at on a small level)
       ...(Number(chunked.size) > 0 ? { size: Number(chunked.size), overlap: Number(chunked.overlap) || 0 } : {}),
+      // (a map of several tiles: the tiles fetched whole for their asset files, services/tileAssets.js)
+      ...(Array.isArray(chunked.tileRects) ? { tileRects: chunked.tileRects, prefetch: chunked.prefetch || null } : {}),
       onStatus: (st) => {
         current = st.overview ? null : st;
         onProgress?.(st.overview ? 'Chunked level: making the overview for the previews…' : `Chunk ${st.chunk} of ${st.of}: starting…`);
+        if (st.tile) console.log(`[Chunked] step ${st.chunk} of ${st.of} is tile ${st.tile}, fetched whole for its asset files.`);
       },
       log: (m) => console.log(`[Chunked] ${m}`),
     });

@@ -248,9 +248,12 @@ import { normalizeFallbackSource } from './services/elevationFallback.js';
 import { computeUploadedCropBounds, nativeSquareAt } from './services/uploadBounds';
 import { layoutGrid, WEB_MAX_SIDE, tilesFromTerrain, tilesFrame } from './services/tileLayout.js';
 import { needsChunks } from './services/chunkedGenerate.js';
+import { useWorkflow } from './composables/useWorkflow.js';
 import { corridorGrid } from './services/roadCorridor.js';
 import { stretchBetween, cumulative } from './services/roadPick.js';
 const store = useMainStore();
+// (what is being made: a map of tiles too far apart for one grid fetches its chunks for a level, its tiles for asset files)
+const { active: workflowActive, showLevel: workflowLevel, showAssets: workflowAssets } = useWorkflow();
 const { t } = useI18n({ useScope: 'global' });
 // (the "MapNG was updated" notice: services/appUpdate.js)
 const updateNoticeHidden = ref(false);
@@ -538,7 +541,9 @@ const buildGenerationKey = (c, res, osm, elevationSource, gpxzKey, uploadedEleva
     resolution: res,
     // (tiles in step 1: the layout changes the map; one tile adds nothing, so a single square's key is as before)
     ...(store.areaMode === 'road' ? { road: store.road ? [store.road.pts.length, Math.round(store.road.startM), Math.round(store.road.endM), store.roadHalfWidthM, store.road.pts[0]?.lat, store.road.pts.at(-1)?.lng] : null }
-      : store.tiles.length > 1 ? { tiles: store.tiles.map((t) => [Math.round(t.dx * 1e4), Math.round(t.dy * 1e4)]), tileAnchor: store.tileAnchor } : {}),
+      : store.tiles.length > 1 ? { tiles: store.tiles.map((t) => [Math.round(t.dx * 1e4), Math.round(t.dy * 1e4)]), tileAnchor: store.tileAnchor,
+        // (tiles too far apart for one grid: what is fetched depends on what is made, a level, asset files or both)
+        ...(layoutGrid(store.tiles.map((t) => ({ dx: Math.round(t.dx * Number(res)), dy: Math.round(t.dy * Number(res)) })), Number(res)).chunked ? { madeFor: workflowActive.value } : {}) } : {}),
     processingMetersPerPixel: processingMpp,
     osm,
     elevationSource,
@@ -949,7 +954,9 @@ const handleGenerate = async (showPreview, fetchOSM, elevationSource = 'default'
         genCenter = tilesFrame(center.value, store.tiles.map((t) => ({ dx: Math.round(t.dx * R), dy: Math.round(t.dy * R) })), R, mpp, store.tileAnchor).center;
         genSize = g.terrainBlock ? g.width : { width: g.width, height: g.height };
         if (!g.terrainBlock && g.areaPx < g.width * g.height) generationOptions.footprint = g.rects;
-        if (g.chunked) { generationOptions.footprint = g.rects; generationOptions.chunked = { W: g.width, H: g.height, mpp }; }
+        // (in chunks: the tiles are fetched whole too when their asset files are wanted, and the chunks only when a
+        // level is: services/chunkedGenerate.js, services/tileAssets.js)
+        if (g.chunked) { generationOptions.footprint = g.rects; generationOptions.chunked = { W: g.width, H: g.height, mpp, tileRects: g.rects, prefetch: { chunks: workflowLevel.value, tiles: workflowAssets.value } }; }
         // (what the tiles were: the previews, share codes and the desktop's Modify read them back; plain numbers, as
         // this goes to a worker or the desktop app)
         generationOptions.tiles = { list: store.tiles.map((t) => ({ dx: t.dx, dy: t.dy })), tilePx: R, anchor: { lat: center.value.lat, lng: center.value.lng }, anchorAt: store.tileAnchor, together: !!store.tilesTogether, snap: !!store.tilesSnap };

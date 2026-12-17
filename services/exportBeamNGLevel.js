@@ -109,6 +109,8 @@ async function exportChunkedFromOverview(overview, center, options) {
   const onProgress = options.onProgress;
   const n = ch.chunks || 1;
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Chunked level ${levelName}: ${n} chunk(s) of ${ch.size} px over a ${ch.W} x ${ch.H} footprint grid at ${ch.mpp} m/px; each generated again from the download cache and exported, then merged.`);
+  // (a map of tiles generated for its asset files only: Generate fetched the tiles, not the chunks)
+  if (ch.prefetched && ch.prefetched.chunks === false) console.warn(`${BEAMNG_EXPORT_SERVICE_LOG} Chunked: this map was generated for its asset files, so its chunks were not fetched at Generate: what the tiles' requests did not cover is downloaded now. Generate again with a level chosen to fetch them first.`);
   // The level's long tunnels, planned once from its overview (services/levelTunnelPlan.js): each tunnel that lies
   // whole inside the level gets one line from portal to portal, which every chunk's free ends are taken from.
   let levelTunnels = null;

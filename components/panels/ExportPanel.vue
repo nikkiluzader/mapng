@@ -284,6 +284,17 @@
             <Loader2 :size="12" class="animate-spin shrink-0" />
             <span>{{ t('exportPanel.ui.perTileBuilding', { i: tileBuilding.i, n: tileBuilding.n }) }}</span>
           </p>
+          <!-- several files at once: each tile is built once and every chosen file made from it -->
+          <div class="pt-1 space-y-1" data-testid="assets-tile-choice">
+            <p class="text-micro leading-snug text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.perTileChoose') }}</p>
+            <div class="flex flex-wrap gap-x-3 gap-y-1">
+              <label v-for="k in tileFileKinds" :key="k.id" class="flex items-center gap-1 cursor-pointer" :class="k.off ? 'opacity-50' : ''">
+                <input type="checkbox" :class="CHECKBOX" :checked="tileFilesChosen.includes(k.id) && !k.off" :disabled="k.off || isAnyExporting" :data-testid="`assets-tile-kind-${k.id}`" @change="toggleTileFile(k.id)" />
+                <span class="text-nano text-gray-600 dark:text-gray-300">{{ k.label }}</span>
+              </label>
+            </div>
+            <button type="button" class="w-full rounded border border-brand text-brand hover:bg-brand hover:text-white text-caption font-semibold py-1 transition-colors disabled:opacity-50 disabled:cursor-not-allowed" :disabled="isAnyExporting || !tileFilesToMake.length" data-testid="assets-tile-make" @click="makeChosenTileFiles">{{ t('exportPanel.ui.perTileMake', { k: tileFilesToMake.length, n: tileParts.length }) }}</button>
+          </div>
         </template>
         <template v-else>
           <label class="flex items-center justify-between gap-2 text-xs text-gray-700 dark:text-gray-300">
@@ -291,6 +302,14 @@
             <BaseSwitch :on="assetsPerTile" :label="t('exportPanel.ui.perTile', { n: tileParts.length })" data-testid="assets-per-tile-switch" :disabled="isAnyExporting" @toggle="assetsPerTile = !assetsPerTile" />
           </label>
           <p class="text-micro leading-snug text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.perTileHint') }}</p>
+        </template>
+        <!-- one height range for every tile's heightmap, .ter and 3D model, so the tiles join in height -->
+        <template v-if="perTileOnly || assetsPerTile">
+          <label class="flex items-center justify-between gap-2 text-xs text-gray-700 dark:text-gray-300 pt-1">
+            <span>{{ t('exportPanel.ui.perTileRange') }}</span>
+            <BaseSwitch :on="assetsSharedRange && !!sharedRange" :label="t('exportPanel.ui.perTileRange')" data-testid="assets-shared-range-switch" :disabled="isAnyExporting || !sharedRange" @toggle="assetsSharedRange = !assetsSharedRange" />
+          </label>
+          <p class="text-micro leading-snug text-gray-500 dark:text-gray-400" data-testid="assets-shared-range-hint">{{ sharedRange ? t('exportPanel.ui.perTileRangeHint', { min: Math.floor(sharedRange.min).toLocaleString(), max: Math.ceil(sharedRange.max).toLocaleString() }) : t('exportPanel.ui.perTileRangeUnknown') }}</p>
         </template>
       </div>
       <SettingSection v-if="showAssets" v-model:open="showExport2D" :title="t('exportPanel.assets2d')" :icon="Layers" data-testid="export-2d-section">
@@ -392,7 +411,8 @@
                 <option value="none">{{ t('exportPanel.none') }}</option>
               </select>
             </div>
-            <div class="flex items-center gap-2 flex-nowrap overflow-x-auto whitespace-nowrap pb-0.5">
+            <!-- (a map made per tile at full resolution: each tile is the model, no surroundings and no picked area) -->
+            <div v-if="!perTileOnly" class="flex items-center gap-2 flex-nowrap overflow-x-auto whitespace-nowrap pb-0.5">
               <span class="text-nano text-gray-500 dark:text-gray-400">{{ t('exportPanel.tiles') }}</span>
               <label class="flex items-center gap-1 cursor-pointer">
                 <input type="radio" v-model="modelTileSelection" value="center-only" class="accent-brand w-3 h-3" />
@@ -412,7 +432,7 @@
               <span class="text-nano text-gray-500 dark:text-gray-400">{{ t('exportPanel.realWorldScale') }}</span>
             </label>
             <!-- the area modelled: the whole map, or a square picked on the 2D preview (services/modelArea.js) -->
-            <div class="flex items-center justify-between gap-2" data-testid="model-area">
+            <div v-if="!perTileOnly" class="flex items-center justify-between gap-2" data-testid="model-area">
               <span class="text-nano text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.modelArea') }}: <span class="text-gray-700 dark:text-gray-200">{{ store.modelAreaPicking ? t('exportPanel.ui.modelAreaPicking') : store.modelArea ? t('exportPanel.ui.modelAreaPart', { m: Math.round(modelAreaRect.size * meshMpp) }) : t('exportPanel.ui.modelAreaWhole') }}</span></span>
               <span class="flex items-center gap-2 shrink-0">
                 <button type="button" class="text-nano font-semibold text-brand hover:underline" data-testid="model-area-pick" @click="pickModelArea">{{ t('exportPanel.ui.modelAreaPick') }}</button>
@@ -443,7 +463,7 @@
           <div class="grid grid-cols-2 gap-1.5">
             <!-- GLB Model -->
             <button 
-              @click="handleGLBExport"
+              @click="perTileOnly ? assetExport(handleGLBExport) : handleGLBExport()"
               :disabled="isAnyExporting || modelMesh.tooBig"
               class="relative flex flex-col items-center justify-center p-2 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded text-sm text-gray-700 dark:text-gray-300 transition-colors group disabled:opacity-50 disabled:cursor-not-allowed h-20"
             >
@@ -458,7 +478,7 @@
 
             <!-- DAE (Collada) Model -->
             <button 
-              @click="handleDAEExport"
+              @click="perTileOnly ? assetExport(handleDAEExport) : handleDAEExport()"
               :disabled="isAnyExporting || modelMesh.tooBig || modelTileCount > 1"
               :title="modelTileCount > 1 ? t('exportPanel.ui.daeNoTiles') : ''"
               class="relative flex flex-col items-center justify-center p-2 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded text-sm text-gray-700 dark:text-gray-300 transition-colors group disabled:opacity-50 disabled:cursor-not-allowed h-20"
@@ -1350,9 +1370,10 @@ const modelRealWorldScale = ref(localStorage.getItem('mapng_modelRealWorldScale'
 // (the 3D model's point spacing: 'auto' or every nth height; services/modelMesh.js)
 const modelMeshStride = ref((() => { const v = localStorage.getItem('mapng_modelMeshStride'); return MESH_STRIDES.includes(Number(v)) ? v : 'auto'; })());
 watch(modelMeshStride, (v) => localStorage.setItem('mapng_modelMeshStride', String(v)));
-const meshMpp = computed(() => { const m = Number(props.terrainData?.processingMetersPerPixel); return m > 0 ? m : 1; });
+// (a chunked map of tiles is modelled tile by tile at its full resolution, not from its overview: services/tileAssets.js)
+const meshMpp = computed(() => { if (perTileOnly.value) return fullTileMpp.value; const m = Number(props.terrainData?.processingMetersPerPixel); return m > 0 ? m : 1; });
 // (the area modelled, the tiles it is cut into, and one tile's mesh: services/modelArea.js)
-const modelAreaRect = computed(() => { const w = props.terrainData?.width || 2; const h = props.terrainData?.height || w; return clampArea(store.modelArea, w, h) || { c0: 0, r0: 0, size: Math.min(w, h) }; });
+const modelAreaRect = computed(() => { if (perTileOnly.value) return { c0: 0, r0: 0, size: fullParts.value[0].size }; const w = props.terrainData?.width || 2; const h = props.terrainData?.height || w; return clampArea(store.modelArea, w, h) || { c0: 0, r0: 0, size: Math.min(w, h) }; });
 const modelTiles = ref((() => { const v = localStorage.getItem('mapng_modelTiles'); return TILE_COUNTS.includes(Number(v)) ? v : 'auto'; })());
 watch(modelTiles, (v) => localStorage.setItem('mapng_modelTiles', String(v)));
 const modelStride = computed(() => strideOf(modelMeshStride.value, modelAreaRect.value.size));
@@ -1365,13 +1386,22 @@ const pickModelArea = () => { store.modelAreaPicking = true; if (store.viewMode 
 // One piece of the model (the whole map, the picked area, or one tile of either): its terrain and where it goes.
 const modelPieces = () => (modelTileCount.value > 1 ? tileRects(modelAreaRect.value, modelTileCount.value) : [{ i: 0, j: 0, ...modelAreaRect.value }]);
 const modelPieceData = async (rect) => {
-  const full = toRaw(props.terrainData);
+  // (a tile of a chunked map, built at full resolution: the piece is cut from the tile, and placed where the tile
+  // lies in the whole map, over the height all the tiles share when that is known)
+  const tile = activePart?.full ? activePart : null;
+  const full = tile ? await getExportTerrainData() : toRaw(props.terrainData);
   const whole = rect.c0 === 0 && rect.r0 === 0 && rect.size === full.width && rect.size === full.height;
-  const td = whole ? await getExportTerrainData() : await prepareCroppedTerrainData({ ...full, exportCropSize: rect.size, exportCropStart: { x: rect.c0, y: rect.r0 } });
+  const td = whole ? (tile ? full : await getExportTerrainData()) : await prepareCroppedTerrainData({ ...full, exportCropSize: rect.size, exportCropStart: { x: rect.c0, y: rect.r0 } });
   // (a part's game texture is its cropped file, not the whole map's canvas)
   if (!whole) { td.gameTextureCanvas = null; td.gameTextureBlob = null; }
   const place = partOffset({ width: full.width, height: full.height, metersPerPixel: meshMpp.value, minHeight: full.minHeight }, rect, td.minHeight);
-  return { td, whole, place };
+  if (tile) {
+    const ch = toRaw(props.terrainData).chunked;
+    const at = partOffset({ width: ch.W, height: ch.H, metersPerPixel: meshMpp.value, minHeight: full.minHeight }, { c0: tile.x, r0: tile.y, size: tile.size }, full.minHeight);
+    place.x += at.x; place.z += at.z;
+  }
+  // (surrounding tiles belong to a whole map on one grid)
+  return { td, whole: whole && !tile, place };
 };
 const meshSpacingText = (m) => (Number.isInteger(m) ? String(m) : m.toFixed(1));
 const formatBytes = (b) => (b >= 2 ** 30 ? `${(b / 2 ** 30).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 2 ** 20))} MB`);
@@ -1925,6 +1955,23 @@ const fullParts = computed(() => fullTileParts(toRaw(props.terrainData)));
 const perTileOnly = computed(() => fullParts.value.length > 1);
 // (the size the 2D files come out at: one tile's when they are always made per tile)
 const assetPx = computed(() => (perTileOnly.value ? fullParts.value[0].size : props.terrainData?.width));
+// The height range the tiles share: the whole map's (one grid), or the one Generate took from every tile built at full
+// resolution (a chunked map: services/chunkedGenerate.js tileHeightRange). With it a tile's heightmap, .ter and 3D
+// model start and end at the same heights as its neighbours', so they join; without it each uses its own.
+const assetsSharedRange = ref(localStorage.getItem('mapng_assetsSharedRange') !== 'false');
+watch(assetsSharedRange, (v) => { try { localStorage.setItem('mapng_assetsSharedRange', String(v)); } catch { /* private mode */ } });
+const sharedRange = computed(() => {
+  const td = props.terrainData;
+  const r = perTileOnly.value ? td?.chunked?.tileHeightRange : { min: td?.minHeight, max: td?.maxHeight };
+  return r && Number.isFinite(Number(r.min)) && Number.isFinite(Number(r.max)) && Number(r.max) >= Number(r.min) ? { min: Number(r.min), max: Number(r.max) } : null;
+});
+const inSharedRange = (td) => {
+  const r = assetsSharedRange.value ? sharedRange.value : null;
+  if (!activePart || !r || !td) return td;
+  if (td.minHeight < r.min - 0.01 || td.maxHeight > r.max + 0.01) console.warn(`[Assets per tile] tile ${activePart.n}: its heights (${Number(td.minHeight).toFixed(2)} to ${Number(td.maxHeight).toFixed(2)} m) reach past the shared range (${r.min.toFixed(2)} to ${r.max.toFixed(2)} m): a 16-bit heightmap and a .ter cut them at the range.`);
+  else console.log(`[Assets per tile] tile ${activePart.n}: its heights (${Number(td.minHeight).toFixed(1)} to ${Number(td.maxHeight).toFixed(1)} m) written on the shared range ${r.min.toFixed(1)} to ${r.max.toFixed(1)} m.`);
+  return { ...td, minHeight: r.min, maxHeight: r.max };
+};
 const fullTileMpp = computed(() => Number(props.terrainData?.chunked?.mpp) || 1);
 const tileParts = computed(() => {
   if (perTileOnly.value) return fullParts.value;
@@ -1947,11 +1994,15 @@ const partFile = (filename) => {
 // (one asset export at a time: in the pause between two tiles no export is marked running and the buttons are live; a
 // second one started there shared activePart with the first and each cleared it under the other)
 let assetExportRunning = false;
-const assetExport = async (run) => {
+// (run: one export, or several: each tile of a chunked map is built once and every one of them made from it)
+const assetExport = async (runs) => {
   if (assetExportRunning) return undefined;
   assetExportRunning = true;
+  const list = Array.isArray(runs) ? runs : [runs];
+  const run = async () => { let k = 0; for (const one of list) { if (k++) await new Promise((r) => setTimeout(r, 400)); await one(); } };
   try {
     if (!(assetsPerTile.value || perTileOnly.value) || tileParts.value.length < 2) return await run();
+    if (perTileOnly.value) console.log(`[Assets per tile] ${list.length} kind(s) of file for each of ${tileParts.value.length} tiles: each tile is built once${toRaw(props.terrainData).chunked?.prefetched?.tiles ? ', from the data Generate fetched for it' : ' (Generate did not fetch the tiles whole: what its other requests did not cover is downloaded now)'}; height range ${assetsSharedRange.value && sharedRange.value ? `shared, ${sharedRange.value.min.toFixed(1)} to ${sharedRange.value.max.toFixed(1)} m` : 'each tile its own'}.`);
     const parts = tileParts.value;
     for (const part of parts) {
       if (part.full) {
@@ -1971,6 +2022,30 @@ const assetExport = async (run) => {
     }
     return undefined;
   } finally { assetExportRunning = false; }
+};
+// The files of a chunked map chosen to be made together (the box's checkboxes): a tile takes a while to build, so
+// it is built once and every chosen file is made from it, instead of once per kind of file.
+const TILE_FILE_IDS = ['heightmap', 'satellite', 'osm', 'game', 'roadmask', 'ter', 'geotiff', 'glb', 'dae'];
+const tileFilesChosen = ref((() => { try { const v = JSON.parse(localStorage.getItem('mapng_tileFiles') || 'null'); return Array.isArray(v) ? v.filter((x) => TILE_FILE_IDS.includes(x)) : ['heightmap', 'satellite']; } catch { return ['heightmap', 'satellite']; } })());
+watch(tileFilesChosen, (v) => { try { localStorage.setItem('mapng_tileFiles', JSON.stringify(v)); } catch { /* private mode */ } }, { deep: true });
+const tileFileKinds = computed(() => [
+  { id: 'heightmap', label: t('exportPanel.heightmap'), off: false },
+  { id: 'satellite', label: t('exportPanel.satellite'), off: !props.terrainData?.satelliteTextureUrl },
+  { id: 'osm', label: t('exportPanel.osmTexture'), off: !hasOsmData.value },
+  { id: 'game', label: t('exportPanel.gameTexture'), off: !hasOsmData.value },
+  { id: 'roadmask', label: t('exportPanel.roadMask'), off: !hasOsmData.value },
+  { id: 'ter', label: t('exportPanel.beamngTerrain'), off: false },
+  { id: 'geotiff', label: t('exportPanel.geoTiff'), off: false },
+  { id: 'glb', label: t('exportPanel.glbModel'), off: modelMesh.value.tooBig },
+  { id: 'dae', label: t('exportPanel.colladaDae'), off: modelMesh.value.tooBig || modelTileCount.value > 1 },
+]);
+const toggleTileFile = (id) => { tileFilesChosen.value = tileFilesChosen.value.includes(id) ? tileFilesChosen.value.filter((x) => x !== id) : [...tileFilesChosen.value, id]; };
+const tileFilesToMake = computed(() => tileFileKinds.value.filter((k) => !k.off && tileFilesChosen.value.includes(k.id)).map((k) => k.id));
+const makeChosenTileFiles = () => {
+  const runs = { heightmap: downloadHeightmap, satellite: downloadTexture, osm: downloadOSMTexture, game: downloadGameTexture, roadmask: downloadRoadMask, ter: handleTERExport, geotiff: downloadGeoTIFF, glb: handleGLBExport, dae: handleDAEExport };
+  const ids = tileFilesToMake.value;
+  console.log(`[Assets per tile] chosen files: ${ids.join(', ')}.`);
+  return assetExport(ids.map((id) => runs[id]));
 };
 /** One tile of a chunked map, generated at the map's full resolution (services/tileAssets.js). */
 // (one tile held at a time: it is dropped, with its pictures, when its file is made)
@@ -2001,8 +2076,8 @@ const pictureUrl = (td, field) => {
   if (activePart?.full) { if (!td[field]) throw new Error(`the tile has no ${field}`); return td[field]; }
   return td[field] ?? props.terrainData[field];
 };
-const getExportTerrainData = () => (activePart?.full ? Promise.resolve(activeTile) : activePart
-  ? prepareCroppedTerrainData({ ...toRaw(props.terrainData), exportCropSize: activePart.size, exportCropStart: { x: activePart.x, y: activePart.y } })
+const getExportTerrainData = async () => (activePart?.full ? inSharedRange(activeTile) : activePart
+  ? inSharedRange(await prepareCroppedTerrainData({ ...toRaw(props.terrainData), exportCropSize: activePart.size, exportCropStart: { x: activePart.x, y: activePart.y } }))
   : prepareCroppedTerrainData(toRaw(props.terrainData)));
 
 const resolveProcessingMetersPerPixel = (terrainData) => {
