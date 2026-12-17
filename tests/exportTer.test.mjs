@@ -127,3 +127,28 @@ test('.ter truncates material lists beyond the documented 254-entry limit', asyn
   assert.equal(parsed.materials[0], 'mat_0');
   assert.equal(parsed.materials[253], 'mat_253');
 });
+
+test('a map that is no power-of-two square: the .ter is the largest that fits, cut from the middle', async () => {
+  // a 7 x 6 map: heights = 10 * row + column, so each sample says where it came from; the .ter is 4 x 4
+  const width = 7; const height = 6;
+  const heightMap = new Float32Array(width * height);
+  for (let r = 0; r < height; r++) for (let c = 0; c < width; c++) heightMap[r * width + c] = 10 * r + c;
+  const { blob } = await exportTer({ width, height, heightMap, minHeight: 0, maxHeight: 64 });
+  const ter = parseTer(await blob.arrayBuffer());
+  assert.equal(ter.size, 4);
+  // columns 1..4 (floor((7 - 4) / 2) = 1), rows 1..4 (floor((6 - 4) / 2) = 1); the .ter's first row is the south one
+  const scale = 65536 / 64;
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+    const row = 1 + (3 - j); const col = 1 + i;
+    assert.equal(ter.heightMap[j * 4 + i], Math.floor((10 * row + col) * scale), `sample (${i}, ${j})`);
+  }
+});
+
+test('a power-of-two square is written whole, as before', async () => {
+  const heightMap = new Float32Array(16); for (let k = 0; k < 16; k++) heightMap[k] = k;
+  const { blob } = await exportTer({ width: 4, height: 4, heightMap, minHeight: 0, maxHeight: 16 });
+  const ter = parseTer(await blob.arrayBuffer());
+  assert.equal(ter.size, 4);
+  assert.equal(ter.heightMap[0], Math.floor(12 * 4096));   // (south-west sample: the map's last row, first column)
+  assert.equal(ter.heightMap[15], Math.floor(3 * 4096));   // (north-east)
+});

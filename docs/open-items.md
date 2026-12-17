@@ -41,8 +41,14 @@ is where each item's full text, numbers and file names now live.
       then Both, Generate again and a level exported (51.7 MB); and two 5461 px tiles 21.8 km apart (see the log).
     - Not checked: the packed desktop app and Windows; the "another choice asks for Generate again" notice in the
       panel (the key is unit-level only); a tile's files in an editor or another game.
-  - Seen on the way: the satellite picture downloads as a JPEG named .png (twice the grid's size), per tile and for
-    a whole map alike.
+  - **Pictures named for what they hold (the user, 2026-12-17):** the satellite picture is a JPEG and was saved as
+    `texture_….png`; a downloaded picture's ending and type now follow its bytes (`assetExports.js` pictureKind /
+    pictureFileName, `tests/assetExports.test.mjs`), and the Satellite button says JPEG. Seen in the web app:
+    `texture_…_tile1.jpg`.
+  - A .ter is always a power-of-two square (the file format: the user, 2026-12-17): a 5461 px tile gives the largest
+    that fits, 4096 (`exportTer.js`). The square was taken from the map's north-west corner, not its middle:
+    now cut from the middle, as the level export cuts its map (`tests/exportTer.test.mjs`). The level's own .ter
+    was never affected (its map is already a power-of-two square).
 - **thecoachtoma, questions waiting on the user:** `height:range=7-12` and `species` on trees (is there a list of
   species handled?); `placement:backward=right_of:1` on a one-way link (JOSM draws it joined to the second lane:
   would MapNG?); a node tagged `building=yes` + `direction` + `mng_model=<name>` to place the user's own model from

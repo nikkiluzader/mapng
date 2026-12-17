@@ -342,7 +342,7 @@
               <Box v-else :size="24" class="text-gray-400 dark:text-gray-500" />
             </div>
             <span class="text-caption font-medium">{{ t('exportPanel.satellite') }}</span>
-            <span class="text-micro text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.fmtPng', { px: assetPx }) }}</span>
+            <span class="text-micro text-gray-500 dark:text-gray-400" data-testid="satellite-format">{{ t(satelliteCut ? 'exportPanel.ui.fmtPng' : 'exportPanel.ui.fmtJpg', { px: assetPx }) }}</span>
             <Download v-if="!isAnyExporting" :size="10" class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity text-brand" />
           </button>
 
@@ -685,7 +685,7 @@ import { rasterizeMask, backgroundFraction } from '../../services/backgroundMask
 import { summarizeExportSettings, translateExportSettings } from '../../services/exportSettingsSummary.js';
 import TexturePaintModal from '../modals/TexturePaintModal.vue';
 import { buildRunConfiguration as buildRunConfigurationBase } from '../../services/runConfiguration';
-import { generateHeightmapBlob, generateTerBlob } from '../../services/assetExports.js';
+import { generateHeightmapBlob, generateTerBlob, pictureKind, pictureFileName } from '../../services/assetExports.js';
 import { fullTileParts, tileRequest } from '../../services/tileAssets.js';
 import { exportToGLB, exportToDAE } from '../../services/export3d';
 import { useWorkflow } from '../../composables/useWorkflow.js';
@@ -1860,8 +1860,15 @@ const downloadBlobUrlAsFile = async (url, filename, expectedMimePrefix = 'image/
     const buffer = await blob.arrayBuffer();
     outBlob = new Blob([buffer], { type: fallbackMimeType });
   }
-  const typedBlob = await ensureDownloadBlobType(outBlob, fallbackMimeType, fallbackMimeType);
-  triggerDownload(typedBlob, filename);
+  // (named and typed for what the picture is: the satellite picture is a JPEG, and was saved as "texture_….png")
+  const head = new Uint8Array(await outBlob.slice(0, 16).arrayBuffer());
+  const kind = pictureKind(head);
+  const name = pictureFileName(filename, head);
+  if (name !== filename) console.log(`[Assets] ${filename} holds a ${kind.mime} picture: saved as ${name}.`);
+  const mime = kind?.mime || fallbackMimeType;
+  const typedBlob = await ensureDownloadBlobType(outBlob, mime, mime);
+  triggerDownload(typedBlob, name);
+  return name;
 };
 
 const triggerDownload = (blob, filename) => {
@@ -1972,6 +1979,8 @@ const inSharedRange = (td) => {
   else console.log(`[Assets per tile] tile ${activePart.n}: its heights (${Number(td.minHeight).toFixed(1)} to ${Number(td.maxHeight).toFixed(1)} m) written on the shared range ${r.min.toFixed(1)} to ${r.max.toFixed(1)} m.`);
   return { ...td, minHeight: r.min, maxHeight: r.max };
 };
+// (the satellite picture is kept as a JPEG; a tile cut from a map on one grid is written as a PNG)
+const satelliteCut = computed(() => !perTileOnly.value && assetsPerTile.value && tileParts.value.length > 1);
 const fullTileMpp = computed(() => Number(props.terrainData?.chunked?.mpp) || 1);
 const tileParts = computed(() => {
   if (perTileOnly.value) return fullParts.value;
@@ -2150,10 +2159,10 @@ const downloadTexture = async () => {
     await yieldToUi();
     const td = await getExportTerrainData();
     const filename = `texture_${props.center.lat.toFixed(4)}_${props.center.lng.toFixed(4)}.png`;
-    await downloadBlobUrlAsFile(pictureUrl(td, 'satelliteTextureUrl'), filename, 'image/', 'image/png');
-    notifyExportSuccess('texture_satellite', filename);
+    const saved = await downloadBlobUrlAsFile(pictureUrl(td, 'satelliteTextureUrl'), filename, 'image/', 'image/png');
+    notifyExportSuccess('texture_satellite', saved);
 
-    const metadata = buildExportMetadata('texture_satellite', filename);
+    const metadata = buildExportMetadata('texture_satellite', saved);
     downloadMetadataSidecar(filename, metadata);
   } catch (error) {
     console.error('Failed to export texture:', error);
@@ -2171,9 +2180,9 @@ const downloadOSMTexture = async () => {
     await prepareTexture('osm');
     const td = await getExportTerrainData();
     const filename = `osm_texture_${props.center.lat.toFixed(4)}_${props.center.lng.toFixed(4)}.png`;
-    await downloadBlobUrlAsFile(pictureUrl(td, 'osmTextureUrl'), filename, 'image/', 'image/png');
-    notifyExportSuccess('texture_osm', filename);
-    const metadata = buildExportMetadata('texture_osm', filename);
+    const saved = await downloadBlobUrlAsFile(pictureUrl(td, 'osmTextureUrl'), filename, 'image/', 'image/png');
+    notifyExportSuccess('texture_osm', saved);
+    const metadata = buildExportMetadata('texture_osm', saved);
     downloadMetadataSidecar(filename, metadata);
   } catch (error) {
     console.error('Failed to export OSM texture:', error);
@@ -2200,9 +2209,9 @@ const downloadGameTexture = async () => {
       const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
       url = URL.createObjectURL(blob);
     }
-    await downloadBlobUrlAsFile(url, filename, 'image/', 'image/png');
-    notifyExportSuccess('texture_game', filename);
-    downloadMetadataSidecar(filename, buildExportMetadata('texture_game', filename));
+    const saved = await downloadBlobUrlAsFile(url, filename, 'image/', 'image/png');
+    notifyExportSuccess('texture_game', saved);
+    downloadMetadataSidecar(filename, buildExportMetadata('texture_game', saved));
   } catch (error) {
     console.error('Failed to export game texture:', error);
     alert(t('export.errorGameTexture'));
@@ -2219,9 +2228,9 @@ const downloadHybridTexture = async () => {
     await prepareTexture('hybrid');
     const td = await getExportTerrainData();
     const filename = `hybrid_texture_${props.center.lat.toFixed(4)}_${props.center.lng.toFixed(4)}.png`;
-    await downloadBlobUrlAsFile(pictureUrl(td, 'hybridTextureUrl'), filename, 'image/', 'image/png');
-    notifyExportSuccess('texture_hybrid', filename);
-    const metadata = buildExportMetadata('texture_hybrid', filename);
+    const saved = await downloadBlobUrlAsFile(pictureUrl(td, 'hybridTextureUrl'), filename, 'image/', 'image/png');
+    notifyExportSuccess('texture_hybrid', saved);
+    const metadata = buildExportMetadata('texture_hybrid', saved);
     downloadMetadataSidecar(filename, metadata);
   } catch (error) {
     console.error('Failed to export hybrid texture:', error);

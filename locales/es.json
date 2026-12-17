@@ -711,6 +711,7 @@
       "daeNoTiles": "Collada exporta un solo archivo: elige Un archivo, una separación mayor o un área más pequeña.",
       "fmtGray16": "PNG de {px} px, 16 bits en grises",
       "fmtPng": "PNG de {px} px",
+      "fmtJpg": "JPEG de {px} px",
       "fmtGlb": ".glb binario",
       "fmtDae": ".dae con texturas",
       "fmtTer": "mapa de alturas .ter",

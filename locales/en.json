@@ -716,6 +716,7 @@
       "daeNoTiles": "Collada exports one file: choose One file, a wider spacing or a smaller area.",
       "fmtGray16": "{px} px PNG, 16-bit greyscale",
       "fmtPng": "{px} px PNG",
+      "fmtJpg": "{px} px JPEG",
       "fmtGlb": "binary .glb",
       "fmtDae": ".dae with textures",
       "fmtTer": ".ter heightmap",

@@ -199,6 +199,7 @@
     <h2>Far-apart tiles: one full-size file per tile again</h2>
     <p>Tiles placed far from each other make a map too big for one grid, and its asset files came out as a single coarse picture of the whole box (five 5 km tiles spread over 21 &times; 49 km: one file at 13 m per pixel). Such a map&rsquo;s heightmap, pictures, road mask, GeoTIFF and .ter are now made once for each tile at the resolution you chose, named _tile1, _tile2 and so on. Tick the files you want and each tile is built once for all of them, 3D models included, each model placed where its tile lies. Generate fetches every tile&rsquo;s data, so making the files downloads nothing.</p>
     <p>Per-tile files now share one height range by default (a switch in the same box): every tile&rsquo;s heightmap, .ter and 3D model use the whole map&rsquo;s lowest and highest point, so neighbouring tiles join in height.</p>
+    <p>Two small fixes to the asset files: the satellite picture is a JPEG and is now saved as .jpg (it was named .png), and a .ter of a map that is no power-of-two square is cut from the map&rsquo;s middle (it was cut from the north-west corner).</p>
     <figure><img src="images/tiles-per-tile-assets.png" alt="The export panel for a map of two far-apart tiles: a box reading One file per tile, 2 tiles, 512 px each, checkboxes for the kinds of file, a button Make 5 kinds of file for each of 2 tiles, and a switch Same height range for every tile." loading="lazy"><figcaption>The export panel on a map of two tiles 18 km apart.</figcaption></figure>
   </section>
 

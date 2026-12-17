@@ -711,6 +711,7 @@
       "daeNoTiles": "Collada экспортирует один файл: выберите «Один файл», больший шаг или меньшую область.",
       "fmtGray16": "PNG {px} px, 16 бит, оттенки серого",
       "fmtPng": "PNG {px} px",
+      "fmtJpg": "JPEG {px} px",
       "fmtGlb": "двоичный .glb",
       "fmtDae": ".dae с текстурами",
       "fmtTer": "карта высот .ter",

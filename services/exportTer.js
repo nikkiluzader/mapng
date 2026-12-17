@@ -88,9 +88,13 @@ export async function exportTer(terrainData, {
   const range = maxHeight - minHeight;
   const blockMaxHeight = Math.max(1, Math.ceil(range));
   const heightScale = 65536 / blockMaxHeight;
+  // (a map that is no power-of-two square: the largest one that fits, cut from its middle, as the level export cuts
+  // its map (services/cropTerrain.js). Until 2026-12-17 the square was taken from the north-west corner.)
+  const cropX = Math.floor((width - size) / 2); const cropY = Math.floor((height - size) / 2);
+  if (cropX || cropY) console.log(`[exportTer] a ${width} x ${height} map: the .ter holds its middle ${size} x ${size} squares, from column ${cropX} and row ${cropY}.`);
   for (let y = size - 1; y >= 0; y--) {
     for (let x = 0; x < size; x++) {
-      const srcIdx = y * width + x;
+      const srcIdx = (y + cropY) * width + (x + cropX);
       const h = heightMap[srcIdx];
       let val = Math.floor((h - minHeight) * heightScale);
       if (!Number.isFinite(val)) val = 0;
