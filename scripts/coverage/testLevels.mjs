@@ -736,6 +736,7 @@ function terrain(regionKey) {
   const SIZE = 2048; const b = makeBuilder(regionKey, SIZE); const { way, run, label } = b;
   const MTN = { x: 350, y: 350, r: 330, h: 350 };
   const PATHS = { x0: -900, x1: -600, y0: 480, y1: 880 };
+  const LAKE = { x: -290, y: -310, rx: 130, ry: 80, level: 27, boats: [[-250, -340], [-330, -280], [-220, -300]], rock: [-240, -275] };
   const heightAt = (x, y) => {
     let h = 30;
     h += MTN.h * Math.exp(-((x - MTN.x) ** 2 + (y - MTN.y) ** 2) / (2 * MTN.r * MTN.r));
@@ -755,6 +756,20 @@ function terrain(regionKey) {
     // bumps a fine survey leaves (15 to 25 cm, a few metres long), faded out over 40 m round it
     const inField = Math.max(0, Math.min(1, (Math.min(x - (PATHS.x0 - 40), (PATHS.x1 + 40) - x, y - (PATHS.y0 - 40), (PATHS.y1 + 40) - y)) / 40));
     if (inField > 0) h += inField * (-0.15 * (x - PATHS.x0) + 0.2 * Math.sin(x / 1.7) * Math.cos(y / 2.3) + 0.1 * Math.sin((x + y) / 0.9));
+    // a lake as a fine survey holds it (mcct 2026-12-16, Jezioro Pilchowickie): its surface dead level, and on it what
+    // the survey took for ground: a floating jetty's slab, a boat moored to the bank, single pixels of boats; and a
+    // rock that is ground
+    const e = Math.hypot((x - LAKE.x) / LAKE.rx, (y - LAKE.y) / LAKE.ry);
+    if (e < 1.35) {
+      const bank = Math.max(h, LAKE.level + 1.5);
+      if (e > 1) { const t = (e - 1) / 0.35; h = LAKE.level + (bank - LAKE.level) * t * t * (3 - 2 * t); } else {
+        h = LAKE.level;
+        if (Math.abs(x - LAKE.x) <= 20 && Math.abs(y - LAKE.y) <= 5) h = LAKE.level + 0.6;                         // the jetty's slab, 40 m by 10 m
+        if (x < LAKE.x - LAKE.rx + 14 && Math.abs(y - LAKE.y) <= 1) h = LAKE.level + 1.5;                           // a boat at the west bank
+        for (const [bx, by] of LAKE.boats) if (Math.abs(x - bx) <= 0.6 && Math.abs(y - by) <= 0.6) h = LAKE.level + 2;   // single pixels
+        if (Math.hypot(x - LAKE.rock[0], y - LAKE.rock[1]) <= 4) h = LAKE.level + 4;                                // a rock: stays
+      }
+    }
     return h;
   };
   // the pass: switchbacks up the mountain's south face to the saddle between the two peaks
@@ -793,6 +808,18 @@ function terrain(regionKey) {
   // a valley road along a river
   way(run(-1000, -880, 1000, -880, 25), { waterway: 'river', name: 'Valley river' });
   way(run(-950, -840, 950, -840, 20), { highway: 'secondary', name: 'Valley road' }); label('valley road beside the river', 0, -850, [80, 0]);
+  // the lake with a floating jetty, boats and a rock in its survey; a dam on its east shore with a service road of
+  // no tagged width along the crest (the survey holds no crest: the usual crest road, 5.5 m, not 3.6 m)
+  {
+    const ring = []; for (let i = 0; i <= 48; i++) { const a = (i / 48) * 2 * Math.PI; ring.push([LAKE.x + LAKE.rx * Math.cos(a), LAKE.y + LAKE.ry * Math.sin(a)]); } ring[48] = ring[0];
+    way(ring, { natural: 'water', water: 'reservoir', name: 'Survey lake' });
+    const xd = LAKE.x + LAKE.rx + 6;
+    way(run(xd, LAKE.y - 40, xd, LAKE.y + 40, 20), { waterway: 'dam', name: 'Survey lake dam' });
+    way(run(xd, LAKE.y - 60, xd, LAKE.y + 60, 20), { highway: 'service', name: 'Dam crest road' });
+    label('lake: a floating jetty (40 m slab, 0.6 m over the water), a boat at the west bank and single pixels in the survey are water; the rock stays', LAKE.x, LAKE.y, [150, 0]);
+    label('dam crest road, no width tag: 5.5 m, not a 3.6 m service road', xd, LAKE.y, [50, 0]);
+    b.drive('driver: along the dam crest road', xd, LAKE.y - 50, Math.PI / 2);
+  }
   // paths on rough ground: the level is exported with "Level the ground under paths" on (meta.exportOptions), so
   // the terrain under each is smooth along it and level across it; the field beside them keeps its bumps
   // (services/pathGround.js; asked for on the Discord 2026-12-05). A footway along the contour (the cross slope

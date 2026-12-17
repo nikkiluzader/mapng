@@ -98,7 +98,7 @@ const rounded = !(process.env.PREPROCESSED || meta.preprocessed) && (process.env
 let osmRoads = process.env.NOWIDTH || process.env.PREPROCESSED ? rounded : (() => { const k = measureKerbWidths(rounded); console.log(kerbWidthsSummary(k)); return fitTwinCarriageways(measureStreetWidths(k.features).features).features; })();
 // (how far the lidar road snap moved the roads goes into the checks: a snap that wanders shows there)
 let snapStats = null;
-if (fine && !raw && !process.env.NOBENCH) { const b = measureBenchWidths(heightMap, meta.size, meta.size, meta.bounds, osmRoads, meta.mpp); osmRoads = b.features; if (b.stats.measured) console.log(`[Roads] ${b.stats.measured} hillside road(s) at their bench's width (median ${b.stats.medianM.toFixed(1)} m), of ${b.stats.roads}`); }
+if (fine && !raw && !process.env.NOBENCH) { const b = measureBenchWidths(heightMap, meta.size, meta.size, meta.bounds, osmRoads, meta.mpp); osmRoads = b.features; console.log(`[Roads] Dam crests: ${b.stats.dams || 0} mapped dam(s), ${(b.stats.crests || []).map((c) => `${c.id} ${c.before.toFixed(1)} -> ${c.road.toFixed(1)} m (${c.surveyed ? 'surveyed' : 'usual crest road'})`).join('; ') || 'no crest road of no tagged width'}`); if (b.stats.measured) console.log(`[Roads] ${b.stats.measured} hillside road(s) at their bench's width (median ${b.stats.medianM.toFixed(1)} m), of ${b.stats.roads}`); }
 if (fine && !raw) { const snapped = snapRoadsToTerrain(heightMap, meta.size, meta.size, meta.bounds, osmRoads, meta.mpp, isGroundLevelRoad); osmRoads = snapped.features; snapStats = snapped.stats; }
 if (!raw) smoothRoadsInHeightmap(heightMap, meta.size, meta.size, meta.bounds, osmRoads, meta.mpp, { skipTracks: fine, fine });
 let minHeight = Infinity; let maxHeight = -Infinity;
