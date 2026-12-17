@@ -922,3 +922,14 @@ a cache-size change).
   water_blocks_diagram.py draw a level's water blocks.
 - **Check:** tests/beamngWater.test.mjs (the survey water past the outline in a few blocks, no water over a gorge;
   level ground and lower ground keep the outline); the log line `Lake blocks: ...`.
+
+## A rectangular hole in a lake's water on a level built in chunks
+
+- **Seen:** the user, 2026-12-16, mcct's 8192 level with the big lake blocks: 380 m by 180 m of bare bed in front of
+  the dam, square-edged (scratch/mcct/gap_before_ingame.jpg, gap_after_ingame.jpg).
+- **Cause:** `toNDJSON` (services/beamngLevelFiles.js) keeps a chunk's placed objects by their position: a WaterBlock
+  with its middle in the next chunk's core was dropped whole, and the next chunk had tiled that water differently.
+  Thin strips hid it; a block bigger than the seam's 128 px margin cannot.
+- **Fix:** a chunk cuts each WaterBlock to its core (a quarter metre over the seam) and keeps the part inside; a
+  lake's block no longer moves with the seam blend of the ground either (its level is the whole level's).
+- **Check:** tests/chunkWaterBlocks.test.mjs; scratch/mcct/water_blocks_diagram.py over the seam.

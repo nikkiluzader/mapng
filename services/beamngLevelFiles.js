@@ -58,6 +58,7 @@ export function cutNodesTo(nodes, owns) {
   return pieces.filter((p) => p.length >= 2);
 }
 
+const WATER_SEAM_OVER_M = 0.25;
 export function toNDJSON(objects) {
   const owns = exportState.chunkOwns;
   const dz = exportState.chunkZAdjust;
@@ -67,7 +68,8 @@ export function toNDJSON(objects) {
       if (exportState.groundAsModels && rest.class === 'DecalRoad') rest.overObjects = true;
       if (!owns || LEVEL_WIDE_CLASSES.has(rest.class)) return [JSON.stringify(rest)];
       // (on ground the seam blend moved: up or down with it)
-      if (dz && rest.class !== 'SimGroup') {
+      // (not a lake's water: its level is the whole level's, services/levelWater.js)
+      if (dz && rest.class !== 'SimGroup' && rest.class !== 'WaterBlock') {
         if (Array.isArray(rest.position) && rest.position.length >= 3 && !(rest.class === 'TSStatic' && GENERATED_MESH.test(rest.shapeName || ''))) rest.position = [rest.position[0], rest.position[1], rest.position[2] + dz(rest.position[0], rest.position[1], rest.position[2]), ...rest.position.slice(3)];
         if (Array.isArray(rest.nodes)) rest.nodes = rest.nodes.map((n) => [n[0], n[1], n[2] + dz(n[0], n[1], n[2]), ...n.slice(3)]);
       }
@@ -77,6 +79,18 @@ export function toNDJSON(objects) {
         return pieces.map((nodes, k) => JSON.stringify({ ...rest, ...(pieces.length > 1 ? { name: `${rest.name}~${k}`, persistentId: generatePersistentId() } : {}), nodes, ...(Array.isArray(rest.position) ? { position: nodes[0].slice(0, 3) } : {}) }));
       }
       if (rest.class === 'TSStatic' && (GENERATED_MESH.test(rest.shapeName || '') || BRIDGE_MESH.test(rest.shapeName || ''))) return [JSON.stringify(rest)];
+      // (a lake's block is cut to the core, not kept or dropped by its middle: a block may be far bigger than the
+      // seam's margin, and with its middle in the next chunk it left a hole 380 m by 180 m in a reservoir, 2026-12-16;
+      // the neighbour's part meets it at the seam with the usual quarter metre over)
+      const spec = exportState.chunkOwnsSpec;
+      if (rest.class === 'WaterBlock' && spec && Array.isArray(rest.position) && Array.isArray(rest.scale) && !rest.rotationMatrix) {
+        const { core, N, sq } = spec; const over = WATER_SEAM_OVER_M;
+        const x0 = Math.max(rest.position[0] - rest.scale[0] / 2, (core[0] - N / 2) * sq - over); const x1 = Math.min(rest.position[0] + rest.scale[0] / 2, (core[2] - N / 2) * sq + over);
+        const y0 = Math.max(rest.position[1] - rest.scale[1] / 2, (N / 2 - core[3]) * sq - over); const y1 = Math.min(rest.position[1] + rest.scale[1] / 2, (N / 2 - core[1]) * sq + over);
+        if (!(x1 - x0 > 2 * over && y1 - y0 > 2 * over)) return [];
+        const r3 = (v) => Math.round(v * 1000) / 1000;
+        return [JSON.stringify({ ...rest, position: [r3((x0 + x1) / 2), r3((y0 + y1) / 2), rest.position[2]], scale: [r3(x1 - x0), r3(y1 - y0), rest.scale[2]] })];
+      }
       if (Array.isArray(rest.position) && !owns(rest.position[0], rest.position[1])) return [];
       return [JSON.stringify(rest)];
     })
