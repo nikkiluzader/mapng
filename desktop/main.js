@@ -892,6 +892,7 @@ function pruneSessions(keep) {
 }
 
 const generating = new Map();
+let lastAssetTileSession = null;
 
 ipcMain.handle('terrain:generate', async (event, requested) => {
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -947,7 +948,12 @@ ipcMain.handle('terrain:generate', async (event, requested) => {
       });
     });
     if (result.cancelled) fs.rmSync(dir, { recursive: true, force: true });
-    else pruneSessions(id);
+    // (one tile of the map on screen, made for its asset files (services/tileAssets.js): the map's own session must
+    // stay, so nothing else is pruned for it; the tile before it has been read by now and goes instead)
+    else if (requested?.generationOptions?.assetTile === true) {
+      if (lastAssetTileSession && lastAssetTileSession !== id) fs.rmSync(sessionDirOf(lastAssetTileSession), { recursive: true, force: true });
+      lastAssetTileSession = id;
+    } else pruneSessions(id);
     return result;
   } finally {
     exportUsage.delete(`gen:${id}`);

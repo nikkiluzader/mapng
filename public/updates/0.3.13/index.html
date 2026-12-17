@@ -194,6 +194,13 @@
     <figure><img src="images/dam-crest-after.jpg" alt="A driver&rsquo;s view along a curving dam crest in the game: asphalt two cars wide between guardrails, a lake on the left." loading="lazy"><figcaption>The crest road in the game.</figcaption></figure>
   </section>
 
+  <section id="tile-assets" data-nav="Tile assets">
+    <div class="kicker">Assets</div>
+    <h2>Far-apart tiles: one full-size file per tile again</h2>
+    <p>Tiles placed far from each other make a map too big for one grid, and its asset files came out as a single coarse picture of the whole box (five 5 km tiles spread over 21 &times; 49 km: one file at 13 m per pixel). Such a map&rsquo;s heightmap, pictures, road mask, GeoTIFF and .ter are now made once for each tile at the resolution you chose, named _tile1, _tile2 and so on. Each tile is built again from the downloaded data when its file is asked for, so a file takes longer than on a small map.</p>
+    <figure><img src="images/tiles-per-tile-assets.png" alt="The export panel for a map of two far-apart tiles: a box reading One file per tile, 2 tiles, 512 px each, with a line Tile 1 of 2: building it at full resolution, and the 2D asset buttons below labelled 512 px." loading="lazy"><figcaption>The export panel on a map of two tiles 18 km apart.</figcaption></figure>
+  </section>
+
   <footer>
     <p>MapNG is free and open source: <a href="https://github.com/nikkiluzader/mapng">github.com/nikkiluzader/mapng</a>. Thanks to everyone on Discord who sent maps, screenshots and reports. Earlier updates: <a href="/updates/0.3.12/">0.3.12</a>, <a href="/updates/0.3.11/">0.3.11</a>.</p>
   </footer>

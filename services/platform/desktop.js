@@ -276,7 +276,9 @@ export async function fetchTerrainDataOnDesktop(center, resolution, includeOSM, 
   const onAbort = () => { if (terrainId) desktopApp.cancelTerrain(terrainId); };
   signal?.addEventListener?.('abort', onAbort, { once: true });
   try {
-    const fromLevel = levelBeingModified(toRaw(center), resolution, generationOptions?.processingMetersPerPixel, generationOptions?.angle);
+    // (one tile of the map on screen, made for its asset files (services/tileAssets.js): no level's saved data is
+    // replayed for it, and the level being modified stays the one it is)
+    const fromLevel = generationOptions?.assetTile ? null : levelBeingModified(toRaw(center), resolution, generationOptions?.processingMetersPerPixel, generationOptions?.angle);
     const result = await desktopApp.generateTerrain({
       center: toRaw(center), resolution, includeOSM, useUSGS, useGPXZ, useKRON86, gpxzApiKey,
       generationOptions: JSON.parse(JSON.stringify(toRaw(generationOptions) || {})),

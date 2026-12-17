@@ -275,11 +275,23 @@
       <!-- a map of several tiles: its pictures, heightmap, GeoTIFF and .ter as one file each for the whole map, or one
            per tile -->
       <div v-if="showAssets && tileParts.length > 1" class="rounded border border-gray-200 dark:border-gray-700 px-3 py-2 space-y-1" data-testid="assets-per-tile">
-        <label class="flex items-center justify-between gap-2 text-xs text-gray-700 dark:text-gray-300">
-          <span>{{ t('exportPanel.ui.perTile', { n: tileParts.length }) }}</span>
-          <BaseSwitch :on="assetsPerTile" :label="t('exportPanel.ui.perTile', { n: tileParts.length })" data-testid="assets-per-tile-switch" :disabled="isAnyExporting" @toggle="assetsPerTile = !assetsPerTile" />
-        </label>
-        <p class="text-micro leading-snug text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.perTileHint') }}</p>
+        <!-- a map generated in chunks has only a coarse overview as one grid: its files are always one per tile,
+             each tile built at full resolution (services/tileAssets.js) -->
+        <template v-if="perTileOnly">
+          <div class="text-xs text-gray-700 dark:text-gray-300" data-testid="assets-per-tile-full">{{ t('exportPanel.ui.perTileFull', { n: tileParts.length, px: tileParts[0].size.toLocaleString() }) }}</div>
+          <p class="text-micro leading-snug text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.perTileFullHint', { mpp: fullTileMpp }) }}</p>
+          <p v-if="tileBuilding" class="flex items-center gap-1.5 text-micro leading-snug text-brand" data-testid="assets-tile-building">
+            <Loader2 :size="12" class="animate-spin shrink-0" />
+            <span>{{ t('exportPanel.ui.perTileBuilding', { i: tileBuilding.i, n: tileBuilding.n }) }}</span>
+          </p>
+        </template>
+        <template v-else>
+          <label class="flex items-center justify-between gap-2 text-xs text-gray-700 dark:text-gray-300">
+            <span>{{ t('exportPanel.ui.perTile', { n: tileParts.length }) }}</span>
+            <BaseSwitch :on="assetsPerTile" :label="t('exportPanel.ui.perTile', { n: tileParts.length })" data-testid="assets-per-tile-switch" :disabled="isAnyExporting" @toggle="assetsPerTile = !assetsPerTile" />
+          </label>
+          <p class="text-micro leading-snug text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.perTileHint') }}</p>
+        </template>
       </div>
       <SettingSection v-if="showAssets" v-model:open="showExport2D" :title="t('exportPanel.assets2d')" :icon="Layers" data-testid="export-2d-section">
         <div class="grid grid-cols-2 gap-1.5">
@@ -295,7 +307,7 @@
               <Mountain v-else :size="24" class="text-gray-400 dark:text-gray-500" />
             </div>
             <span class="text-caption font-medium">{{ t('exportPanel.heightmap') }}</span>
-            <span class="text-micro text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.fmtGray16', { px: terrainData.width }) }}</span>
+            <span class="text-micro text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.fmtGray16', { px: assetPx }) }}</span>
             <Download v-if="!isAnyExporting" :size="10" class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity text-brand" />
           </button>
 
@@ -311,7 +323,7 @@
               <Box v-else :size="24" class="text-gray-400 dark:text-gray-500" />
             </div>
             <span class="text-caption font-medium">{{ t('exportPanel.satellite') }}</span>
-            <span class="text-micro text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.fmtPng', { px: terrainData.width }) }}</span>
+            <span class="text-micro text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.fmtPng', { px: assetPx }) }}</span>
             <Download v-if="!isAnyExporting" :size="10" class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity text-brand" />
           </button>
 
@@ -327,7 +339,7 @@
               <Trees v-else :size="24" class="text-gray-400 dark:text-gray-500" />
             </div>
             <span class="text-caption font-medium">{{ t('exportPanel.osmTexture') }}</span>
-            <span class="text-micro text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.fmtPng', { px: terrainData.width }) }}</span>
+            <span class="text-micro text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.fmtPng', { px: assetPx }) }}</span>
             <Download v-if="!isAnyExporting" :size="10" class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity text-brand" />
           </button>
 
@@ -343,7 +355,7 @@
               <Layers v-else :size="24" class="text-gray-400 dark:text-gray-500" />
             </div>
             <span class="text-caption font-medium">{{ t('exportPanel.gameTexture') }}</span>
-            <span class="text-micro text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.fmtPng', { px: terrainData.width }) }}</span>
+            <span class="text-micro text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.fmtPng', { px: assetPx }) }}</span>
             <Download v-if="!isAnyExporting" :size="10" class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity text-brand" />
           </button>
 
@@ -359,7 +371,7 @@
               <Route v-else :size="24" class="text-gray-400 dark:text-gray-500" />
             </div>
             <span class="text-caption font-medium">{{ t('exportPanel.roadMask') }}</span>
-            <span class="text-micro text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.fmtGray16', { px: terrainData.width }) }}</span>
+            <span class="text-micro text-gray-500 dark:text-gray-400">{{ t('exportPanel.ui.fmtGray16', { px: assetPx }) }}</span>
             <Download v-if="!isAnyExporting" :size="10" class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity text-brand" />
           </button>
         </div>
@@ -654,6 +666,7 @@ import { summarizeExportSettings, translateExportSettings } from '../../services
 import TexturePaintModal from '../modals/TexturePaintModal.vue';
 import { buildRunConfiguration as buildRunConfigurationBase } from '../../services/runConfiguration';
 import { generateHeightmapBlob, generateTerBlob } from '../../services/assetExports.js';
+import { fullTileParts, tileRequest } from '../../services/tileAssets.js';
 import { exportToGLB, exportToDAE } from '../../services/export3d';
 import { useWorkflow } from '../../composables/useWorkflow.js';
 import { osmLinesAsDrawn } from '../../services/roadCurves.js';
@@ -668,7 +681,7 @@ import { createWGS84ToLocal } from '../../services/geoUtils';
 import { exportBeamNGLevel, EXPORT_STEP_GROUPS } from '../../services/exportBeamNGLevel';
 import { exportPhaseWeights } from '../../services/beamngExportReport.js';
 import { terrainMode, terrainShapingOptions, terrainGenerationOptions } from '../../composables/useTerrainMode.js';
-import { desktopApp, exportLevelOnDesktop, prefetchExportDataOnDesktop } from '../../services/platform/desktop.js';
+import { desktopApp, exportLevelOnDesktop, prefetchExportDataOnDesktop, fetchTerrainDataOnDesktop } from '../../services/platform/desktop.js';
 import { downloadExportData, ensureExportData, exportDataNeeds, exportDataState, forgetExportData, onExportDataChange } from '../../services/exportData.js';
 import { withDownloadGuard } from '../../services/dataCache.js';
 import { pageStepCache } from '../../services/stepCache.js';
@@ -1311,6 +1324,8 @@ const clearPendingBeamNGDownload = () => {
   beamNGDesktopFailed.value = null;
 };
 
+// (a tile of a chunked map being built at full resolution for its asset files: services/tileAssets.js)
+const tileBuilding = ref(null);
 const isAnyExporting = computed(() => (
   isExportingHeightmap.value ||
   isExportingTexture.value ||
@@ -1323,6 +1338,7 @@ const isAnyExporting = computed(() => (
   isExportingDAE.value ||
   isExportingTER.value ||
   isExportingOSM.value ||
+  !!tileBuilding.value ||
   isExportingBeamNGLevel.value
 ));
 
@@ -1902,7 +1918,16 @@ const prepareTexture = async (kind) => {
 // coarse to cut tiles from, and a map padded to another size has no such squares.
 const assetsPerTile = ref(localStorage.getItem('mapng_assetsPerTile') === 'true');
 watch(assetsPerTile, (v) => { try { localStorage.setItem('mapng_assetsPerTile', String(v)); } catch { /* private mode */ } });
+// A map generated in chunks (services/chunkedGenerate.js) is another matter: its grid is the coarse overview (five
+// 5 km tiles far apart came out as one picture at 13 m/px), so its files are always made per tile, each tile
+// generated on its own at the map's full resolution from the data Generate downloaded (services/tileAssets.js).
+const fullParts = computed(() => fullTileParts(toRaw(props.terrainData)));
+const perTileOnly = computed(() => fullParts.value.length > 1);
+// (the size the 2D files come out at: one tile's when they are always made per tile)
+const assetPx = computed(() => (perTileOnly.value ? fullParts.value[0].size : props.terrainData?.width));
+const fullTileMpp = computed(() => Number(props.terrainData?.chunked?.mpp) || 1);
 const tileParts = computed(() => {
+  if (perTileOnly.value) return fullParts.value;
   const td = props.terrainData; const tl = tilesFromTerrain(td);
   if (!tl || td?.chunked) return [];
   const R = tl.tilePx; const g = layoutGrid(tl.list.map((p) => ({ dx: Math.round(p.dx * R), dy: Math.round(p.dy * R) })), R);
@@ -1926,17 +1951,57 @@ const assetExport = async (run) => {
   if (assetExportRunning) return undefined;
   assetExportRunning = true;
   try {
-    if (!assetsPerTile.value || tileParts.value.length < 2) return await run();
-    for (const part of tileParts.value) {
+    if (!(assetsPerTile.value || perTileOnly.value) || tileParts.value.length < 2) return await run();
+    const parts = tileParts.value;
+    for (const part of parts) {
+      if (part.full) {
+        tileBuilding.value = { i: part.n, n: parts.length };
+        try { activeTile = await buildFullTile(part, parts.length); } catch (error) {
+          console.error(`[Assets per tile] tile ${part.n} of ${parts.length} could not be built:`, error);
+          tileBuilding.value = null;
+          alert(t('exportPanel.ui.perTileFailed', { i: part.n, reason: String(error?.message || error) }));
+          return undefined;
+        }
+        tileBuilding.value = null;
+      }
       activePart = part;
-      try { await run(); } finally { activePart = null; }
+      try { await run(); } finally { activePart = null; dropActiveTile(); }
       // (a moment between files: a browser drops downloads started in one burst)
       await new Promise((r) => setTimeout(r, 400));
     }
     return undefined;
   } finally { assetExportRunning = false; }
 };
-const getExportTerrainData = () => (activePart
+/** One tile of a chunked map, generated at the map's full resolution (services/tileAssets.js). */
+// (one tile held at a time: it is dropped, with its pictures, when its file is made)
+let activeTile = null;
+const buildFullTile = async (part, of) => {
+  const ch = toRaw(props.terrainData).chunked; const a = ch.fetchArgs || {};
+  const { center: c, size, bounds, options } = tileRequest(ch, part);
+  const t0 = performance.now();
+  console.log(`[Assets per tile] tile ${part.n} of ${of}: a ${size} x ${size} square at ${options.processingMetersPerPixel} m/px, at (${part.x}, ${part.y}) on the map's ${ch.W} x ${ch.H} grid (north ${bounds.north.toFixed(6)}, south ${bounds.south.toFixed(6)}, west ${bounds.west.toFixed(6)}, east ${bounds.east.toFixed(6)}); the map on screen is its overview at ${(Number(ch.mpp) || 1) * (Number(ch.overviewFactor) || 1)} m/px. Generating the tile from the downloaded data${desktopApp ? ' (desktop)' : ''}...`);
+  const args = [c, size, a.includeOSM !== false, !!a.useUSGS, !!a.useGPXZ, !!a.useKRON86, String(props.gpxzApiKey || '')];
+  let lastLine = '';
+  const onProgress = (u) => { const line = typeof u === 'string' ? u : String(u?.status || ''); if (line && line !== lastLine) { lastLine = line; console.log(`[Assets per tile] tile ${part.n} of ${of}: ${line}`); } };
+  const td = desktopApp
+    ? await fetchTerrainDataOnDesktop(...args, onProgress, undefined, options)
+    : await (await import('../../services/terrain.js')).fetchTerrainData(...args, undefined, onProgress, undefined, options);
+  if (!td?.heightMap || td.width !== size || td.height !== size) throw new Error(`the tile came out as ${td?.width} x ${td?.height}, not ${size} x ${size}`);
+  console.log(`[Assets per tile] tile ${part.n} of ${of}: generated in ${((performance.now() - t0) / 1000).toFixed(1)} s, heights ${Number(td.minHeight).toFixed(1)} to ${Number(td.maxHeight).toFixed(1)} m, ${td.osmFeatures?.length || 0} map features.`);
+  return td;
+};
+const dropActiveTile = () => {
+  const td = activeTile; activeTile = null;
+  if (!td) return;
+  // (after the download has started: a picture's address is read when its file is saved)
+  setTimeout(() => { for (const k of Object.keys(td)) { const v = td[k]; if (/TextureUrl$/.test(k) && typeof v === 'string' && v.startsWith('blob:')) { try { URL.revokeObjectURL(v); } catch { /* gone already */ } } } }, 60000);
+};
+/** A picture of the map being exported: the tile's own for a tile built at full resolution, never the overview's. */
+const pictureUrl = (td, field) => {
+  if (activePart?.full) { if (!td[field]) throw new Error(`the tile has no ${field}`); return td[field]; }
+  return td[field] ?? props.terrainData[field];
+};
+const getExportTerrainData = () => (activePart?.full ? Promise.resolve(activeTile) : activePart
   ? prepareCroppedTerrainData({ ...toRaw(props.terrainData), exportCropSize: activePart.size, exportCropStart: { x: activePart.x, y: activePart.y } })
   : prepareCroppedTerrainData(toRaw(props.terrainData)));
 
@@ -2010,7 +2075,7 @@ const downloadTexture = async () => {
     await yieldToUi();
     const td = await getExportTerrainData();
     const filename = `texture_${props.center.lat.toFixed(4)}_${props.center.lng.toFixed(4)}.png`;
-    await downloadBlobUrlAsFile(td.satelliteTextureUrl ?? props.terrainData.satelliteTextureUrl, filename, 'image/', 'image/png');
+    await downloadBlobUrlAsFile(pictureUrl(td, 'satelliteTextureUrl'), filename, 'image/', 'image/png');
     notifyExportSuccess('texture_satellite', filename);
 
     const metadata = buildExportMetadata('texture_satellite', filename);
@@ -2031,7 +2096,7 @@ const downloadOSMTexture = async () => {
     await prepareTexture('osm');
     const td = await getExportTerrainData();
     const filename = `osm_texture_${props.center.lat.toFixed(4)}_${props.center.lng.toFixed(4)}.png`;
-    await downloadBlobUrlAsFile(td.osmTextureUrl ?? props.terrainData.osmTextureUrl, filename, 'image/', 'image/png');
+    await downloadBlobUrlAsFile(pictureUrl(td, 'osmTextureUrl'), filename, 'image/', 'image/png');
     notifyExportSuccess('texture_osm', filename);
     const metadata = buildExportMetadata('texture_osm', filename);
     downloadMetadataSidecar(filename, metadata);
@@ -2052,9 +2117,12 @@ const downloadGameTexture = async () => {
     await prepareTexture('game');
     const td = await getExportTerrainData();
     const filename = `game_texture_${props.center.lat.toFixed(4)}_${props.center.lng.toFixed(4)}.png`;
-    let url = td.gameTextureUrl ?? td0.gameTextureUrl;
-    if (!url && (td.gameTextureCanvas || td0.gameTextureCanvas)) {
-      const blob = await new Promise((r) => (td.gameTextureCanvas || td0.gameTextureCanvas).toBlob(r, 'image/png'));
+    // (a tile built at full resolution carries its own picture: never the overview's)
+    const own = !!activePart?.full;
+    let url = own ? td.gameTextureUrl : td.gameTextureUrl ?? td0.gameTextureUrl;
+    const canvas = own ? td.gameTextureCanvas : td.gameTextureCanvas || td0.gameTextureCanvas;
+    if (!url && canvas) {
+      const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
       url = URL.createObjectURL(blob);
     }
     await downloadBlobUrlAsFile(url, filename, 'image/', 'image/png');
@@ -2076,7 +2144,7 @@ const downloadHybridTexture = async () => {
     await prepareTexture('hybrid');
     const td = await getExportTerrainData();
     const filename = `hybrid_texture_${props.center.lat.toFixed(4)}_${props.center.lng.toFixed(4)}.png`;
-    await downloadBlobUrlAsFile(td.hybridTextureUrl ?? props.terrainData.hybridTextureUrl, filename, 'image/', 'image/png');
+    await downloadBlobUrlAsFile(pictureUrl(td, 'hybridTextureUrl'), filename, 'image/', 'image/png');
     notifyExportSuccess('texture_hybrid', filename);
     const metadata = buildExportMetadata('texture_hybrid', filename);
     downloadMetadataSidecar(filename, metadata);

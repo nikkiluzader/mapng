@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-12-16 (main = dev at d187a154: test build 0.3.13-dev.2 published; 0.3.13 itself not released)
+Last reviewed: 2026-12-17 (dev ahead of main by the per-tile asset files fix; 0.3.13 itself not released)
 
 **Owed after 0.3.11:** the Windows installer and portable
 build not run; the catalogue backups refreshed after the user's look through the organiser; snow and ice not driven.
@@ -12,6 +12,33 @@ these files; they are never copied.
 
 **"H > X"** below means `refs/output/history.md`, section "Moved from open items, 2026-11-25", sub-section X. That
 is where each item's full text, numbers and file names now live.
+
+## Discord, last 100 messages checked 2026-12-17
+
+- **Far-apart tiles gave one coarse asset file (spittlebug, 2026-12-17; the user: "I'll get that fixed").** Five 5 km
+  tiles over a 21 x 49 km box: the map is generated in chunks, its grid is the overview (at most 4096 px a side, here
+  13 m/px), and the export panel hid "one file per tile" for a chunked map. Fixed on dev: a chunked map's 2D files,
+  GeoTIFF and .ter are always made per tile, each tile generated on its own at full resolution on the level's lattice
+  (`services/tileAssets.js`, `ExportPanel.vue` buildFullTile, `desktop/main.js` keeps the map's session,
+  `tests/tileAssets.test.mjs`). Checked in the web app: two 512 px tiles 18 km apart, heightmap 2 x 512 x 512 16 bit,
+  satellite per tile (`scratch/verify-pw/e2e_tile_assets.mjs`). On the 0.3.13 draft page.
+  - Not run: the desktop app (the tile's session handling in `desktop/main.js` is untested), and a tile at
+    spittlebug's size (about 5461 px).
+  - Open: every file type builds every tile again (heightmap then satellite for 5 tiles = 10 tile builds): build each
+    tile once and make all chosen files from it. Generate still prefetches the chunks, which an assets-only map does
+    not need, and a tile's own Generate may download what the chunks' requests did not cover (OSM by box).
+    3D models (GLB, DAE) of a chunked map still come from the overview. Each tile's heightmap has its own height
+    range (as the per-tile files of a small map do): a shared range was the old batch mode's default.
+  - Seen on the way: the satellite picture downloads as a JPEG named .png (twice the grid's size), per tile and for
+    a whole map alike.
+- **thecoachtoma, questions waiting on the user:** `height:range=7-12` and `species` on trees (is there a list of
+  species handled?); `placement:backward=right_of:1` on a one-way link (JOSM draws it joined to the second lane:
+  would MapNG?); a node tagged `building=yes` + `direction` + `mng_model=<name>` to place the user's own model from
+  a zip (the user: not hard, desktop only, never in public OSM); a roll-up of small issues promised after his
+  current road.
+- **.tabularasa.: terraces in a heightmap** brought into another game; thecoachtoma's reading: the picture was
+  resized and saved at 8 bit in an editor. Files asked for, none sent yet. Nothing to do unless the original
+  heightmap shows steps.
 
 ## Now: Winter Wonderland (the user, 2026-12-15; shipped in 0.3.12, what is left)
 
