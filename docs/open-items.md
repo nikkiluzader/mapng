@@ -71,8 +71,9 @@ is where each item's full text, numbers and file names now live.
   - Road by the railway: as mapped (`width=2`, the mapper's note "very narrow road"); the photo shows a one-lane sett
     road about 3 m wide (scratch/mcct/photos/narrow_1.jpg). Built at the 2.5 m floor. His "too wide" road: not
     identified, to ask him where.
-  - 20 fps places: cause found, not fixed: 2,025 water blocks (known-issues, last entry). The user to choose between
-    ribbons and water out to the surveyed waterline.
+  - 20 fps places: lake blocks 2,025 -> 941 (water out to the bank, biggest rectangles first; the user's idea),
+    Render looking at the lake 11.9 -> 7.3 ms. Still open: some 520 tiny blocks round small ponds on open ground
+    (known-issues, last entry).
   - Test levels: "Village street" (roads) and "Survey lake" with its dam crest road (terrain) added and seen in
     game; the official set of six re-uploaded 2026-12-16 (manifest `2026-12-16`, commit 0118ac6). The terrain scene's
     dam stands on a hillside bank and shows as two pieces of concrete beside the road: a better dam scene is owed.

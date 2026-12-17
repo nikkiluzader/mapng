@@ -901,17 +901,24 @@ a cache-size change).
 ## Low frame rate in places on a map with a big lake
 
 - **Seen:** mcct, the same level: "weird places where I have like 20 fps", CPU 44.9 ms against GPU 14.2 ms.
-- **Cause (found, not fixed):** the level's lakes are 2,025 WaterBlocks, 1,466 of them strips up to 4.5 m wide: the
-  tiles follow the mapped waterline exactly, one rectangle per row of a slanting shore, so their number goes with the
-  shoreline's length (15 km here). Each block in view costs the game's renderer about 5 microseconds of CPU, however
-  small or far: with a car in a village 2 km from the lake, Render 11.9 ms with the blocks, 2.2 ms with them hidden,
-  5.1 ms without the narrow ones. Block settings (occlusion query, full reflection) change nothing.
-- **How to measure:** `Engine.Debug.getLastPerformanceMetrics(t)` in the game's Lua, `t.Render`; set `hidden` on the
-  objects of one MissionGroup child at a time (hiding the group itself does nothing). Not while a sweep or an export
-  runs on the same PC: the figures double. scratch/mcct/water_tiles.py draws a level's water tiles.
-- **Tried:** letting rectangles cross the waterline under banks that hide them, and taking the larger of a row-first
-  and a column-first rectangle: 2,025 -> 1,944, reverted. The surveyed water reaches past the mapped outline nearly
-  everywhere here, so the ground at the outline is at the water's own height and hides nothing.
-- **Open, the user to choose:** (a) long runs of strips as one River ribbon each (a node per row: exact to the
-  outline, tens of objects); (b) water out to the surveyed waterline where the survey holds the lake's own level
-  beyond the mapped outline, so rectangles end at real banks.
+- **Cause:** the level's lakes were 2,025 WaterBlocks, 1,466 of them strips up to 4.5 m wide: the tiles followed the
+  mapped waterline exactly, one rectangle per row of a slanting shore, so their number went with the shoreline's
+  length (15 km here). Each block in view costs the game's renderer about 5 microseconds of CPU, however small or
+  far: from a village 2 km from the lake, looking at it, Render 11.9 ms with the blocks, 2.2 ms with them hidden.
+  Block settings (occlusion query, full reflection) change nothing. The surveyed water reaches 3 to 10 m past the
+  mapped outline nearly everywhere, so the ground at the outline is at the water's own height and hid no block's edge.
+- **Fix (the user's idea, 2026-12-16):** services/beamngWater.js `tileOutline`. (1) Water out to the bank: ground at
+  the lake's own height past the outline, joined to the lake within `FRINGE_MAX_M` and closed in by a bank, gets
+  water, so blocks end under real banks. Level ground that runs on past the reach is open ground and stays dry (a
+  pond in a level park keeps its outline); lower ground is never covered (the gorge below a dam). (2) The biggest
+  rectangles first, not in scan order. The main reservoir 810 -> 158 blocks, the level 2,025 -> 941, Render looking
+  at the lake 11.9 -> 7.3 ms; the stepped waterline on level shores is gone too (the water meets the terrain).
+- **Still open:** 523 of the 941 are blocks of 40 m2 or less round some 80 small ponds on open ground (drawing
+  scratch/mcct/water_blocks_pond.png). Idea not built: the water a little under the rim of a pond, so the ground all
+  round hides one block.
+- **How to measure:** `Engine.Debug.getLastPerformanceMetrics(t)` in the game's Lua, `t.Render`, the camera turned
+  to the water (blocks out of view cost nothing); set `hidden` on the objects themselves (hiding the group does
+  nothing). Not while a sweep or an export runs on the same PC. scratch/mcct/water_tiles.py and
+  water_blocks_diagram.py draw a level's water blocks.
+- **Check:** tests/beamngWater.test.mjs (the survey water past the outline in a few blocks, no water over a gorge;
+  level ground and lower ground keep the outline); the log line `Lake blocks: ...`.

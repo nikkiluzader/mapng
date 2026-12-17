@@ -324,6 +324,7 @@ export async function exportWater(ex) {
       const L = waterStats.lakes;
       console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Lake tiles at tunnels: ${dryZones.length} dry zone(s) from ${tunnelList.length} tunnel(s); ${L.splitForTunnels ?? 0} extra piece(s) from cutting tiles where a zone crosses them, ${L.clippedOverTunnels ?? 0} held over a tube's roof, ${L.droppedOverTunnels ?? 0} left out (water that would stand in a trench or a tube; water well under a tunnel's road is left whole)${L.droppedAt?.length ? `: ${L.droppedAt.join('; ')}` : ''}.`);
     }
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Lake blocks: water out to the bank on ${waterStats.lakes.fringeCells ?? 0} cell(s) of ground at a lake's own height past its mapped outline (within 30 m, closed in by a bank); ${waterStats.lakes.fringeOpen ?? 0} cell(s) of level ground running on left dry (the outline kept there); ${waterStats.lakes.bigBlocks ?? 0} block(s) placed biggest first.`);
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Water: ${waterStats.lakes.tiles ?? 0} lake tiles in ${waterStats.lakes.lakes ?? 0} lakes (${waterStats.lakes.riverAreas ?? 0} of them wide or tidal rivers), ${waterStats.rivers.pieces ?? 0} rivers; left out ${waterStats.rivers.dry ?? 0} dry washes, ${waterStats.rivers.underground ?? 0} culverts, ${waterStats.rivers.otherKinds ?? 0} drains/ditches, ${waterStats.lakes.dry ?? 0} dry lakes; ${waterStats.rivers.cutAtRoads ?? 0} cut at roads.`);
   }
   const cloudObjects = buildCloudObjects(biome);

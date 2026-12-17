@@ -255,10 +255,36 @@ test('lake tiles reach a diagonal shore everywhere where the bank is higher; on 
   assert.equal(banked.missed, 0, 'no gap between the water and the shore');
   // (under a bank that hides it the water may reach on: a few big blocks, not hundreds)
   assert.ok(banked.tiles.length <= 20, `a few blocks under hiding banks: ${banked.tiles.length}`);
-  // flat ground: cells past the shore dropped, within half a cell either way
+  // lower ground round the lake: cells past the shore dropped, within half a cell either way
+  const low = measure((x, y) => (inside(x, y) ? 1 : 0.5));
+  assert.ok(low.past <= 2 * Math.SQRT2 + 0.5, `half a cell past the shore at most: ${low.past.toFixed(1)} m`);
+  assert.ok(low.depthMissed <= 2 * Math.SQRT2 + 0.5, `gaps only along the shore: ${low.depthMissed.toFixed(1)} m`);
+  // level ground running on round the lake (a plain, not the survey's water): the same
   const level = measure(() => 1);
   assert.ok(level.past <= 2 * Math.SQRT2 + 0.5, `half a cell past the shore at most: ${level.past.toFixed(1)} m`);
   assert.ok(level.depthMissed <= 2 * Math.SQRT2 + 0.5, `gaps only along the shore: ${level.depthMissed.toFixed(1)} m`);
+});
+
+test('lake tiles: the survey water past the outline is covered up to the bank, in a few blocks; lower ground stays dry', () => {
+  // a 600 m lake turned 30 degrees; the survey's water reaches 8 m past the mapped outline, then a bank; a gorge
+  // 5 m under the water begins 2 m past the south-east shore (below a dam)
+  const c = Math.cos(Math.PI / 6); const s = Math.sin(Math.PI / 6);
+  const pts = box(-300, -300, 300, 300).map(([x, y]) => [x * c - y * s, x * s + y * c]);
+  const feat = ring(pts, { natural: 'water', water: 'reservoir' });
+  const uv = (x, y) => [x * c + y * s, -x * s + y * c];
+  const heightAt = (x, y) => { const [u, v] = uv(x, y); if (u > 302 && Math.abs(v) < 100) return -4; return Math.max(Math.abs(u), Math.abs(v)) <= 308 ? 1 : 4; };
+  const { tiles, stats } = planLakes({ features: [feat], toWorld, heightAt });
+  assert.ok(tiles.length <= 30, `a few blocks, not a strip per shore cell: ${tiles.length}`);
+  assert.ok(stats.fringeCells > 0);
+  const under = (x, y) => tiles.some((t) => Math.abs(x - t.cx) <= t.sx / 2 && Math.abs(y - t.cy) <= t.sy / 2);
+  let dryFringe = 0; let wetGorge = 0;
+  for (let u = -330; u <= 330; u += 3) for (let v = -330; v <= 330; v += 3) {
+    const x = u * c - v * s; const y = u * s + v * c;
+    if (Math.max(Math.abs(u), Math.abs(v)) <= 304 && !(u > 296) && !under(x, y)) dryFringe++;
+    if (u > 310 && Math.abs(v) < 90 && under(x, y)) wetGorge++;
+  }
+  assert.equal(dryFringe, 0, 'water up to the bank');
+  assert.equal(wetGorge, 0, 'no water over the gorge');
 });
 
 test('lake beds: a bank inside the outline is left, no wall along the shore', async () => {

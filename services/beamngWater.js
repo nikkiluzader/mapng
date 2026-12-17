@@ -77,6 +77,18 @@ const BANK_HIDES_M = 0.1;
 // coarser where the outline is so big the grid would pass SHORE_GRID_MAX.
 const SHORE_CELL_M = [2, 4];
 const SHORE_GRID_MAX = 2048;
+// Water out to the bank: ground beside a lake that lies at the lake's own height (no more than BANK_HIDES_M over the
+// water, no more than FRINGE_UNDER_M under it) and joins the lake within FRINGE_MAX_M of the mapped outline is the
+// lake in the survey (the mapped outline runs a few metres inside the surveyed bank: mcct's reservoir, 2026-12-16).
+// It gets water, so blocks end under real banks and not along the outline: 2,025 strips there cost 10 ms a frame.
+// Lower ground than that is never covered (the gorge below a dam, a plaza under the water's height).
+// Level ground that runs on past that reach is open ground and not water (see tileOutline): a pond in a level park
+// keeps to its outline.
+const FRINGE_MAX_M = 30;
+const FRINGE_UNDER_M = 0.3;
+const BIG_MIN_CELLS = 2;
+const BIG_MAX_BLOCKS = 160;
+const BIG_GRID_MAX = 1 << 21;
 
 const norm = (v) => String(v ?? '').trim().toLowerCase();
 const isDry = (tags = {}) => ['yes', 'true', 'dry'].includes(norm(tags.intermittent)) || ['yes', 'true'].includes(norm(tags.seasonal))
@@ -637,8 +649,11 @@ function mergeMask(wet, nx, ny, x0, y0, cell, out) {
  * plaza, the fountain basins); rectangles never overlap (two surfaces at one
  * height flicker). Exported for tests.
  */
-export function tileOutline(poly, cell, hidden = () => false, { minCell = 0 } = {}) {
-  const [x0, y0, x1, y1] = poly.box;
+export function tileOutline(poly, cell, hidden = () => false, { minCell = 0, fringe = null, fringeMax = FRINGE_MAX_M, stats = null } = {}) {
+  // (the grid reaches past the outline's box by the fringe's reach: the shore at the box's own edge has one too)
+  const reach = fringe ? Math.max(0, Math.min(FRINGE_MAX_M, fringeMax)) : 0;
+  const pad = reach ? reach + 2 * SHORE_CELL_M[1] : 0;   // (and two cells on, to see whether level ground runs on)
+  const [x0, y0, x1, y1] = [poly.box[0] - pad, poly.box[1] - pad, poly.box[2] + pad, poly.box[3] + pad];
   // (minCell: no finer than this, for water seen only from far off: the backdrop's)
   const c = Math.max(minCell, Math.min(cell, Math.max(SHORE_CELL_M[0], Math.min(SHORE_CELL_M[1], cell / 4), Math.max(x1 - x0, y1 - y0) / SHORE_GRID_MAX)));
   const nx = Math.max(1, Math.ceil((x1 - x0) / c)); const ny = Math.max(1, Math.ceil((y1 - y0) / c));
@@ -664,6 +679,49 @@ export function tileOutline(poly, cell, hidden = () => false, { minCell = 0 } = 
     if (!poly.contains(x, y) && !hidden(x, y)) drop.push(j * nx + i);
   }
   for (const k of drop) wet[k] = 0;
+  // the shore fringe: cells past the outline whose five points are at the water's own height (fringe) or under a
+  // bank, reached from the lake's cells within FRINGE_MAX_M: water too
+  if (fringe) {
+    const kind = new Int8Array(nx * ny).fill(-1);   // 1: a fringe cell, 0: not
+    const soft = (i, j) => {
+      const k = j * nx + i;
+      if (kind[k] < 0) {
+        const xa = x0 + i * c; const ya = y0 + j * c; let all = true; let some = false;
+        for (const [x, y] of [[xa, ya], [xa + c, ya], [xa, ya + c], [xa + c, ya + c], [xa + c / 2, ya + c / 2]]) {
+          if (fringe(x, y)) some = true; else if (!hidden(x, y)) { all = false; break; }
+        }
+        kind[k] = all && some ? 1 : 0;
+      }
+      return kind[k] === 1;
+    };
+    let front = []; for (let k = 0; k < nx * ny; k++) if (wet[k]) front.push(k);
+    let added = 0; const steps = Math.floor(reach / c); const mine = new Uint8Array(nx * ny);
+    const grow = (from, take) => {
+      const next = [];
+      for (const k of from) {
+        const i = k % nx; const j = (k - i) / nx;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const a = i + di; const b = j + dj;
+          if (a >= 0 && b >= 0 && a < nx && b < ny && take(b * nx + a, a, b)) next.push(b * nx + a);
+        }
+      }
+      return next;
+    };
+    for (let step = steps; step > 0 && front.length; step--) {
+      front = grow(front, (k, a, b) => { if (wet[k] || !soft(a, b)) return false; wet[k] = 1; mine[k] = 1; added++; return true; });
+    }
+    // level ground that runs on past the reach is open ground, not the survey's water (a pond in a level park, a
+    // plain in the 30 m data): there the water keeps to the outline, back to the reach's distance from that spot
+    const seenOpen = new Uint8Array(nx * ny);
+    let open = grow(front, (k, a, b) => { if (wet[k] || seenOpen[k] || !soft(a, b)) return false; seenOpen[k] = 1; return true; });
+    // (the grid's own edge counts as running on)
+    for (const k of front) { const i = k % nx; const j = (k - i) / nx; if (i === 0 || j === 0 || i === nx - 1 || j === ny - 1) open.push(k); }
+    let back = 0;
+    for (let step = steps; step > 0 && open.length; step--) {
+      open = grow(open, (k) => { if (!mine[k]) return false; mine[k] = 0; wet[k] = 0; back++; return true; });
+    }
+    if (stats) { stats.fringeCells = (stats.fringeCells || 0) + added - back; stats.fringeOpen = (stats.fringeOpen || 0) + back; }
+  }
   // may a rectangle cover cell k? the lake's own cells, and banks that hide it
   // (worked out only for the cells a rectangle grows into)
   const okMemo = new Int8Array(nx * ny).fill(-1);
@@ -679,6 +737,45 @@ export function tileOutline(poly, cell, hidden = () => false, { minCell = 0 } = 
   const used = new Uint8Array(nx * ny);
   const free = (i, j) => !used[j * nx + i] && ok(i, j);
   const out = [];
+  // The biggest rectangles first: of all the rectangles of cells a block may cover, the one holding the most water
+  // cells not yet covered, cut back to those cells, again and again while one holds BIG_MIN_CELLS (BIG_MAX_BLOCKS at
+  // most: each pass reads the whole grid). Taken in scan order instead, one low spot under a far hill split a reach
+  // into a column per cell (mcct's reservoir: 277 blocks left after the fringe rule).
+  if (fringe && nx * ny <= BIG_GRID_MAX) {
+    const freeAll = new Uint8Array(nx * ny);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) freeAll[j * nx + i] = ok(i, j) ? 1 : 0;
+    const sat = new Int32Array((nx + 1) * (ny + 1)); const hist = new Int32Array(nx); const stH = new Int32Array(nx + 1); const stL = new Int32Array(nx + 1);
+    const count = (iL, jB, iR, jT) => sat[jT * (nx + 1) + iR] - sat[jB * (nx + 1) + iR] - sat[jT * (nx + 1) + iL] + sat[jB * (nx + 1) + iL];
+    for (let pass = 0; pass < BIG_MAX_BLOCKS; pass++) {
+      for (let j = 0; j < ny; j++) {
+        let run = 0;
+        for (let i = 0; i < nx; i++) { const k = j * nx + i; run += wet[k] && !used[k] ? 1 : 0; sat[(j + 1) * (nx + 1) + i + 1] = sat[j * (nx + 1) + i + 1] + run; }
+      }
+      let best = 0; let bL = 0; let bR = 0; let bB = 0; let bT = 0;
+      hist.fill(0);
+      for (let j = 0; j < ny; j++) {
+        let top = 0;
+        for (let i = 0; i <= nx; i++) {
+          const h = i < nx ? (hist[i] = freeAll[j * nx + i] && !used[j * nx + i] ? hist[i] + 1 : 0) : 0;
+          let left = i;
+          while (top > 0 && stH[top - 1] >= h) {
+            top--; left = stL[top];
+            const hh = stH[top]; if (!hh) continue;
+            const n = count(left, j + 1 - hh, i, j + 1);
+            if (n > best) { best = n; bL = left; bR = i; bB = j + 1 - hh; bT = j + 1; }
+          }
+          stH[top] = h; stL[top] = left; top++;
+        }
+      }
+      if (best < BIG_MIN_CELLS) break;
+      // (cut back to the water cells it holds: no reach under the hills for nothing)
+      let iL = bR; let iR = bL; let jB = bT; let jT = bB;
+      for (let j = bB; j < bT; j++) for (let i = bL; i < bR; i++) { const k = j * nx + i; if (wet[k] && !used[k]) { if (i < iL) iL = i; if (i + 1 > iR) iR = i + 1; if (j < jB) jB = j; if (j + 1 > jT) jT = j + 1; } }
+      for (let j = jB; j < jT; j++) for (let i = iL; i < iR; i++) used[j * nx + i] = 1;
+      out.push({ cx: x0 + ((iL + iR) / 2) * c, cy: y0 + ((jB + jT) / 2) * c, sx: (iR - iL) * c, sy: (jT - jB) * c });
+    }
+    if (stats) stats.bigBlocks = (stats.bigBlocks || 0) + out.length;
+  }
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     if (!wet[j * nx + i] || used[j * nx + i]) continue;
     // widest run along the row from here, then as tall as every row allows
@@ -836,7 +933,11 @@ export function planLakes({ features = [], toWorld, heightAt, seaZ = null, minCe
     // the shore; past it by at most one cell, and only where the bank stands
     // over the water and hides it)
     const area = members.reduce((n, k) => n + lakes[k].area, 0);
-    const lakeTiles = tileOutline(poly, Math.min(LAKE_CELL_M[1], Math.max(LAKE_CELL_M[0], Math.sqrt(area) / 16)), (x, y) => heightAt(x, y) > level + BANK_HIDES_M, { minCell });
+    const fringeStats = {};
+    const lakeTiles = tileOutline(poly, Math.min(LAKE_CELL_M[1], Math.max(LAKE_CELL_M[0], Math.sqrt(area) / 16)), (x, y) => heightAt(x, y) > level + BANK_HIDES_M, {
+      minCell, stats: fringeStats, fringe: (x, y) => { const h = heightAt(x, y); return h <= level + BANK_HIDES_M && h >= level - FRINGE_UNDER_M; },
+    });
+    for (const key of ['fringeCells', 'fringeOpen', 'bigBlocks']) stats[key] = (stats[key] || 0) + (fringeStats[key] || 0);
     if (!lakeTiles.length) continue;
     stats.lakes += members.length;
     if (members.length > 1) stats.joined = (stats.joined || 0) + members.length;
