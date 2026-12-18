@@ -130,7 +130,7 @@ is where each item's full text, numbers and file names now live.
   0.3.13-dev.3's tile changes leave the chunks out only for two or more tiles made for asset files. His setup at
   8192 was whole on the dev.2 code (scratch/mcct/e2e_8192.log). To ask him: MapNG version, game build (his earlier
   "plain" level was an internal build), the level's export report, and what is less detailed (ground shape, ground
-  picture, trees and buildings). Not checked: his setup again on today's code, anything in the game.
+  picture, trees and buildings). His setup again on today's code (2026-12-18, desktop app, 8192 turned 90, OSM texture; scratch/mcct/e2e_8192_dev3.log): whole, 282 MB as on dev.2, Mapterhorn lidar on 100 % of the area, 8192 terrain with fine heights, 817,260 forest items, 3,729 decal roads, 7,467 models, 944 water blocks. Not checked: anything in the game (its connection was down), his own settings or elevation source.
 - **Backdrop picture: satellite or OSM (mcct, 2026-12-17, an idea).** The backdrop always wears the satellite picture
   (`backdropImagery.js`, `beamngBackdrop.js`); a level on the OSM or Game texture meets a photo at its edge. Not
   started; waits on the user.
