@@ -61,6 +61,12 @@ export function seamBlendFor(chunk, finished, ease = SEAM_EASE_PX) {
 }
 
 // One line of a chunk's report for the level's own: its heights, time and any warning it gave.
+/** A chunk report's lines that hold for the whole level: the app, the elevation and how the terrain was made. */
+const LEVEL_FACT_RE = /^- (MapNG build|Session config \(paste into MapNG\)|Requested resolution|Source processing resolution used|Turned|Elevation source used|Source GeoTIFF source|Terrain choice|Base texture|Terrain shaping at export \(master\)|Raw terrain at data generation|Include trees\/bushes|Forest density|Roads follow the lidar survey's slope|View distance):/;
+export function chunkLevelFacts(text) {
+  return String(text || '').split('\n').filter((l) => LEVEL_FACT_RE.test(l)).slice(0, 20);
+}
+
 export function chunkReportLine(text) {
   const pick = (re) => (String(text).match(re) || [])[1]?.trim();
   const parts = [];
@@ -136,7 +142,7 @@ export async function exportChunked({ JSZip, footprint, W, H, center, mpp, level
   const chunks = layout || chunkLayout(footprint, W, H, { size, overlap });
   if (layout) log(`${chunks.length} chunk(s) over a ${W} x ${H} map (windows ${[...new Set(chunks.map((c) => c.size))].join(', ')} px; cores ${[...new Set(chunks.map((c) => `${c.core[2] - c.core[0]} x ${c.core[3] - c.core[1]}`))].join(', ')})${terrain ? '; one real terrain' : ''}`);
   else log(`${chunks.length} chunk(s) of ${size} px (overlap ${overlap}) over a ${W} x ${H} footprint grid`);
-  const finished = []; const times = []; const reports = []; const lines = []; const checks = {};
+  const finished = []; const times = []; const reports = []; const lines = []; const checks = {}; const levelFacts = [];
   const say = (m) => { lines.push(m); log(m); };
   // (each chunk goes into the level as soon as it is exported, and its zip is let go: services/chunkMerge.js
   // createChunkMerger. The sink is the caller's streamed zip (services/zipStreamWriter.js, ZIP64 when needed) or,
@@ -215,6 +221,10 @@ export async function exportChunked({ JSZip, footprint, W, H, center, mpp, level
       if (typeof res.report === 'string' && res.report) {
         await out.put(`levels/${levelName}/reports/chunk_${c.key}.md`, res.report);
         reports.push({ key: c.key, line: chunkReportLine(res.report) });
+        // (what holds for the whole level, from the first chunk's report: where the elevation came from, how the
+        // terrain was made and what the roads follow. The level's own report held none of it: "is this lidar or
+        // the 30 m fallback?" could not be answered from it, mcct's report of 2026-12-17)
+        if (!levelFacts.length) levelFacts.push(...chunkLevelFacts(res.report));
       }
       finished.push({ key: c.key, x0: c.x0, y0: c.y0, size: c.size, core: c.core, runs: c.runs, heights: res.finalHeights, roads: res.finalRoads || [], rivers: res.finalRivers || [], off });
       doneKeys.add(c.key);
@@ -255,6 +265,7 @@ export async function exportChunked({ JSZip, footprint, W, H, center, mpp, level
     '',
     `A level of ${W} x ${H} squares at ${mpp} m, built as ${chunks.length} chunks of ${size} squares (${overlap} shared with each neighbour) and merged. Each chunk's own report is in the level's reports folder (reports/chunk_<key>.md), one line of each below; the map data bundled in this level (mapng_source) is the first chunk's.`,
     '',
+    ...(levelFacts.length ? ['## The whole level (as the first chunk\'s report has it)', '', ...levelFacts, ''] : []),
     '## How the chunks were put together',
     '',
     ...lines.map((l) => `- ${l}`),

@@ -328,3 +328,16 @@ test('terrain mode: a failing level extra leaves the level whole', async () => {
   assert.ok(files.has('levels/L/art/terrains/terrain.ter'));
   assert.ok(logs.some((l) => /level extras: left out.*no tiles/.test(l)));
 });
+
+test('the level-wide facts of a chunk report: where the elevation came from, the terrain choice, the build', async () => {
+  const { chunkLevelFacts } = await import('../services/chunkedExport.js');
+  const rep = ['# MapNG export report', '- MapNG build: abc1234 (0.3.13)', '- Height range min/max: 1 m / 2 m', '- Turned: 90 degrees',
+    '- Elevation source used: NMT EVRF2007 (Poland)', '- Terrain choice: Ready to drive', '- Base texture: osm', '- Include buildings: on',
+    '- Include trees/bushes: on', '- Forest density: dense', "- Roads follow the lidar survey's slope: on", '- DecalRoad objects: 12'].join('\n');
+  const facts = chunkLevelFacts(rep);
+  assert.ok(facts.includes('- Elevation source used: NMT EVRF2007 (Poland)'));
+  assert.ok(facts.includes('- MapNG build: abc1234 (0.3.13)'));
+  assert.ok(facts.includes('- Forest density: dense'));
+  assert.ok(!facts.some((l) => /Height range|DecalRoad|Include buildings/.test(l)), 'a chunk\'s own figures stay in its own report');
+  assert.deepEqual(chunkLevelFacts(''), []);
+});

@@ -165,6 +165,17 @@ is where each item's full text, numbers and file names now live.
   8192 was whole on the dev.2 code (scratch/mcct/e2e_8192.log). To ask him: MapNG version, game build (his earlier
   "plain" level was an internal build), the level's export report, and what is less detailed (ground shape, ground
   picture, trees and buildings). His setup again on today's code (2026-12-18, desktop app, 8192 turned 90, OSM texture; scratch/mcct/e2e_8192_dev3.log): whole, 282 MB as on dev.2, Mapterhorn lidar on 100 % of the area, 8192 terrain with fine heights, 817,260 forest items, 3,729 decal roads, 7,467 models, 944 water blocks. In the public game (2026-12-18, a fresh 8192 build): whole, the game holds all 817,260 forest items, 7,467 models, 3,729 decal roads and 944 water blocks; trees, lake water and the dam seen from high over the lake (scratch/mcct/dev3_8192_ingame_high.jpg, _lake.jpg). His shot has no trees and grey flat water: as his earlier internal-build level. One error in the load log: `DecalRoad [m_dirt_road] packed position exceeded supported local range` (see "Seen on the way" below: same kind). Not checked: his own settings or elevation source.
+  His export report for that level (2026-12-18, refs/mcct/export_report.json and .md; level chrzaszczyrzewoszycee,
+  0.3.13-dev.3 desktop, build 83a931e, 2026-12-17 22:43 UTC, 8192 at 1 m in 16 chunks, turned 90, Polish survey
+  elevation (NMT EVRF2007), OSM texture, dense trees, no backdrop): the export is whole. All 16 chunks merged, one
+  8192 terrain with 13 materials, 114,238 map features in (106,952 vegetation, 3,364 buildings, 1,242 roads), 58,000
+  to 111,000 object lines per chunk, 91,193 trees in the first chunk alone. The step that only runs on coarse 30 m
+  ground did not run, so the heights are the survey's, and the survey's index lists a 1 m grid on all 20 sheets of
+  his area (index asked 2026-12-18, no sheet downloaded). Nothing in it explains a less detailed level: it points
+  at the game side, as before. The merged report did not say which elevation was used (only the chunks' own
+  reports did): it now carries the first chunk's level-wide lines (chunkedExport.js chunkLevelFacts). Not done: a
+  build on the Polish survey itself, his level in his game build. Still to ask him: game build, load log, what is
+  less detailed.
 - **Backdrop picture: satellite or OSM (mcct, 2026-12-17, an idea).** The backdrop always wears the satellite picture
   (`backdropImagery.js`, `beamngBackdrop.js`); a level on the OSM or Game texture meets a photo at its edge. Not
   started; waits on the user.
