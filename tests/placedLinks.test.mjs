@@ -60,3 +60,15 @@ test('a placed one-way road bending at a node where a link leaves it: its end ca
   assert.ok(Math.hypot(f[0] - s[0], f[1] - s[1]) > 0.8 && f[0] < s[0], 'the next piece starts before the node');
   assert.ok(lines.some((l) => /Placement, forks: [1-9]/.test(l)), 'logged');
 });
+
+test('the checks read a piece to its joint, not to its end carried on over the next piece', async () => {
+  const { roadLinesFromDecals } = await import('../services/structures/metrics.js');
+  const lap = [44, 0, 20, 7]; lap.lap = true;
+  const cn = [[0, 0, 20, 7], [20, 0, 20, 7], [40, 0, 20, 7], lap];
+  const groups = [{ __items: [{ name: 'road_1_b', __owner: 5, nodes: cn.map((n) => [...n]) }] }];
+  groups.carriageways = [{ owner: 5, nodes: cn, half: 3.5 }];
+  const lines = roadLinesFromDecals(groups);
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].nodes.length, 3, 'the lapped end left out');
+  assert.equal(lines[0].nodes.at(-1)[0], 40);
+});

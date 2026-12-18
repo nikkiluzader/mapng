@@ -106,6 +106,16 @@ export function roadLinesFromDecals(groups) {
       const cw = byOwner.get(d.__owner);
       if (!cw) continue;
       let nodes = d.nodes;
+      // (a piece's end carried on over the next piece's asphalt (beamngDecalRoads.js node.lap: a slanted end at a
+      // joint, a placed one-way piece bending at a fork) is no road of its own: the checks read the piece to its
+      // joint. Read as drawn, a lapped end "crossed" the other branch of its fork with no clearance: 4 false short
+      // crossings at one Amsterdam junction, sweep of 2026-12-18)
+      {
+        const cn = cw.nodes || []; let a0 = 0; let b0 = 0;
+        while (a0 < cn.length && cn[a0].lap) a0++;
+        while (b0 < cn.length - a0 && cn[cn.length - 1 - b0].lap) b0++;
+        if ((a0 || b0) && cn.length === nodes.length && nodes.length - a0 - b0 >= 2) nodes = nodes.slice(a0, nodes.length - b0);
+      }
       for (const t of tails) {
         if (t.__owner !== d.__owner) continue;
         if (same(t.nodes[0], nodes[nodes.length - 1])) nodes = [...nodes, ...t.nodes.slice(1)];

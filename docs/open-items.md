@@ -94,7 +94,12 @@ is where each item's full text, numbers and file names now live.
        looked at;
      - the new test-level scene is checked by diagram only (in the game with the next upload, ask first); no
        Mapillary view fetched; no sweep run yet on this batch (bus bay, placed links, this): owed before main.
-  Order: all three looked at; next the sweep on this batch.
+  Sweep on the batch, 2026-12-18 (smoke set, every terrain quality and Terrain choice): one regression, ams_centraal
+  shortX 1-3 -> 4-6 in six cells, from the placed-links fix: the check read a piece's end carried on over the next
+  piece (a lap at a fork) as a road crossing the other branch. The check now reads each piece to its joint
+  (structures/metrics.js roadLinesFromDecals); ams_centraal's matrix passes again. Not looked at in the game: a
+  ground piece's lapped end reaching onto a bridge deck's piece (Prins Hendrikkade / Odebrug).
+  Order: all three looked at and swept; main waits on the user's go-ahead.
 - **thecoachtoma, questions waiting on the user:** `height:range=7-12` and `species` on trees (is there a list of
   species handled?); `placement:backward=right_of:1` on a one-way link (JOSM draws it joined to the second lane:
   would MapNG?); a node tagged `building=yes` + `direction` + `mng_model=<name>` to place the user's own model from
