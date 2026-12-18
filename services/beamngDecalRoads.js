@@ -1223,14 +1223,33 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
   for (const k of splitTapersLeft) splits.tapers.delete(k);
   if (structureGraph && placements.size) {
     let moved = 0;
-    for (const pl of placements.values()) {
+    // (a way drawn in several pieces (cut at a lane change, a taper, a bus bay) has one placement per piece: each
+    // station takes the piece nearest it, once. Moved once per piece, the ground under a five-lane road drawn in two
+    // pieces was shaped 3 m off its line where the asphalt lay 1.5 m off it: a shelf and a 0.3 m step across the lanes
+    // at every side road on a hill (thecoachtoma, Parodos g., 2026-12-18))
+    const placedByWay = new Map();
+    for (const pl of placements.values()) { if (pl.wayId == null) continue; if (!placedByWay.has(pl.wayId)) placedByWay.set(pl.wayId, []); placedByWay.get(pl.wayId).push(pl); }
+    const pieceDist = (pl, x, y) => {
+      let best = Infinity;
+      for (let i = 0; i + 1 < pl.xy.length; i++) {
+        const [ax, ay] = pl.xy[i]; const [bx, by] = pl.xy[i + 1]; const ex = bx - ax; const ey = by - ay; const L2 = ex * ex + ey * ey || 1;
+        const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / L2)); const d = fastHypot(ax + ex * t - x, ay + ey * t - y);
+        if (d < best) best = d;
+      }
+      return best;
+    };
+    let multiPiece = 0;
+    for (const [wayId, pls] of placedByWay) {
+      if (pls.length > 1) multiPiece++;
       for (const e of structureGraph.edges) {
         // (a bridge's edge too: its deck is built from this line (structures/adapters.js), and left on the mapped line
         // while the road was drawn off it, half the asphalt hung past the deck's edge (review 2026-11-30, the structures
         // level's placed bridge). Not a tunnel's: its tube comes from the way's own line, by another builder)
-        if (pl.wayId == null || e.wayId !== pl.wayId || e.tunnel || !(e.x?.length > 1)) continue;
+        if (e.wayId !== wayId || e.tunnel || !(e.x?.length > 1)) continue;
         const ox = Array.from(e.x); const oy = Array.from(e.y);
         for (let i = 0; i < ox.length; i++) {
+          let pl = pls[0];
+          if (pls.length > 1) { let bd = Infinity; for (const c of pls) { const d = pieceDist(c, ox[i], oy[i]); if (d < bd) { bd = d; pl = c; } } }
           const m = placementAt(pl, ox[i], oy[i]); if (!m) continue;
           const a = Math.max(0, i - 1); const b = Math.min(ox.length - 1, i + 1);
           const L = fastHypot(ox[b] - ox[a], oy[b] - oy[a]) || 1;
@@ -1243,7 +1262,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
         }
       }
     }
-    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Placement: ${moved} station(s) of the road graph moved with their drawn roads (the ground is shaped under them).`);
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Placement: ${moved} station(s) of the road graph moved with their drawn roads (the ground is shaped under them); ${multiPiece} of ${placedByWay.size} placed way(s) drawn in several pieces, each station moved once, by the piece nearest it.`);
   }
   {
     const list = [...placements.entries()].map(([k, pl]) => `${drivableRoads[k]?.sourceFeature?.tags?.name || drivableRoads[k]?.highway || '?'} ${pl.shift.start.toFixed(2)}${Math.abs(pl.shift.end - pl.shift.start) > 1e-6 ? `..${pl.shift.end.toFixed(2)}` : ''} m`);

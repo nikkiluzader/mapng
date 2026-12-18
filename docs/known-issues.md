@@ -978,3 +978,31 @@ a cache-size change).
 - **Check:** tests/placedLinks.test.mjs; log lines `Slip roads merging into a wider road: ... with their place across
   the lanes mapped`, `Carriageway splits and placement`, `Placement, forks`; roads test level scenes 12 L and M;
   diagrams scratch/toma1217/pram_before_after.png; in game pram_after_ingame.jpg, pram_after_ingame_ring.jpg.
+
+## A ridge across a main road on a hill at a driveway or side road (detailed elevation)
+
+- **Seen:** thecoachtoma, Kaunas, Parodos g., 2026-12-17 ("bumps on lidar", 0.5 m heights of his own): a level shelf
+  2.7 m long and a step of 0.3 m across the lanes of a five-lane road on a 7.5 % hill, at both driveways of one
+  short stretch. The way carries `placement:forward=left_of:1`; the four-lane way before it carries none.
+- **Not the cause:** the chunk seams (his level is 16 chunks). The steps are spread over the map as chance would
+  have it, and a single 1024 px build of the place shows the same.
+- **Cause, three parts:**
+  1. beamngDecalRoads.js moved the road graph's stations of a placed way once for every drawn piece of it (one
+     placement per piece, all with the way's id): two pieces, the ground shaped 3 m off the line, the asphalt 1.5 m.
+  2. terrainCompose.js laid a piece's rounded end level at the end's height. Where the next piece of the road is
+     not on the same line (a lane beginning on one side), the level end is the nearer line over part of the lanes.
+  3. sideArms.js dropped a side road that is still under the through road's lanes at its own middle (a driveway
+     19 m long at a road 15 m wide): it was composed as a road of its own.
+- **Fix:** each station is moved once, by the piece nearest it; a ground road's end at a node where the road carries
+  on in line (another arm within `THROUGH_COS`) is shaped at the road's grade over its last 5 m (`CARRY_GRADE_M`),
+  not level; a short side road counts up to its last station before its middle.
+- **Trap:** letting more road cores into the blend (leaving out the inner rounded ends, or not letting a yielding
+  side road stop the blend) put new bumps of 0.15 m on the same road. Both tried and taken out.
+- **How it was found:** `scratch/toma1217/`: tersteps.py and diffmap.py (his level's terrain against his source
+  heights), dsteps.py (the sharpest steps MapNG made on carriageways, and their distance to the seams), mkarea.py
+  (a test area cut from a level's bundled map data and a height GeoTIFF), wayprof.py (long sections along the mapped
+  ways of several builds), stepcount.py (steps on carriageways, before and after).
+- **Check:** tests/placedHillRoad.test.mjs; log lines `Placement: ... placed way(s) drawn in several pieces`, `Side
+  roads at through roads`, `Road ends at a node the road carries on through`; terrain test level scene "lane begins
+  at a driveway on a 7.5 % hill" (scratch/toma1217/scene_hill_before_after.png); in game par_ingame_before.jpg and
+  par_ingame_after.jpg.

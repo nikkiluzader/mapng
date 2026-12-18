@@ -56,7 +56,7 @@ export function throughSurface(graph, mains, zOf, x, y) {
  * may be seated (no structure, nothing held).
  */
 export function findSideArms(graph, plain = () => true) {
-  const out = [];
+  const out = []; let short = 0;
   // (a graph given without its nodes, a hand-built one: no junctions known)
   if (!graph.nodes?.values) return out;
   for (const node of graph.nodes.values()) {
@@ -78,17 +78,25 @@ export function findSideArms(graph, plain = () => true) {
       // (a slip road runs under the through road's lanes for a long way, climbing or dropping from it)
       if ([...through].some((t) => arm.dir[0] * arms[t].dir[0] + arm.dir[1] * arms[t].dir[1] >= FORK_COS)) return;
       const e = graph.edges[arm.edge]; const n = e.s.length; const total = e.s[n - 1] - e.s[0];
-      let under = 0;
+      let under = 0; let covered = 0;
       for (let j = 1; j < n; j++) {
         const i = stationAt(e, arm.end, j);
         // (never past the arm's middle: its other end may be a side arm too)
         if (fromEnd(e, arm.end, i) > total / 2) break;
         const s = throughSurface(graph, mains, () => 0, e.x[i], e.y[i]);
         if (!s || s.d >= s.half) { under = j; break; }
+        covered = j;
       }
+      // (a short arm still under the lanes at its middle: a side arm all the same, up to its last station before the
+      // middle. Left out, a driveway 19 m long at a five-lane road drawn 3 m off its mapped line (placement) was
+      // composed as a road of its own: its level end, a disc of its width, cut a shelf with a 0.3 m step across the
+      // main road's lanes on a 7.5 % hill (thecoachtoma, Parodos g., 2026-12-18))
+      if (!under && covered) { under = covered; short++; }
       if (under > 0) out.push({ edge: arm.edge, end: arm.end, mains, under });
     });
   }
+  // (how many arms were taken up to their middle: for the export log)
+  out.shortArms = short;
   return out;
 }
 
@@ -116,6 +124,29 @@ export function findThroughJunctions(graph, plain = () => true) {
     }
     if (!best) continue;
     out.push({ a: arms[best.a], b: arms[best.b], others: arms.filter((_, i) => i !== best.a && i !== best.b) });
+  }
+  return out;
+}
+
+/**
+ * The edge ends where the road carries on in line through the node (another arm within THROUGH_COS of straight):
+ * Map(edge index -> [at its start, at its end]). A node of two arms counts (one road in two ways).
+ */
+export function findCarryOns(graph) {
+  const out = new Map();
+  if (!graph.nodes?.values) return out;
+  for (const node of graph.nodes.values()) {
+    if (node.edges.length < 2) continue;
+    const arms = node.edges.map((a) => ({ edge: a.edge, end: a.end, dir: graph.edges[a.edge].s.length >= 2 ? dirOf(graph.edges[a.edge], a.end) : null }));
+    if (new Set(arms.map((a) => a.edge)).size !== arms.length) continue;
+    for (let a = 0; a < arms.length; a++) {
+      if (!arms[a].dir) continue;
+      for (let b = 0; b < arms.length; b++) {
+        if (b === a || !arms[b].dir || arms[a].dir[0] * arms[b].dir[0] + arms[a].dir[1] * arms[b].dir[1] > THROUGH_COS) continue;
+        if (!out.has(arms[a].edge)) out.set(arms[a].edge, [false, false]);
+        out.get(arms[a].edge)[arms[a].end === 0 ? 0 : 1] = true; break;
+      }
+    }
   }
   return out;
 }

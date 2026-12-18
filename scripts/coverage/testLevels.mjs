@@ -770,6 +770,8 @@ function terrain(regionKey) {
   const MTN = { x: 350, y: 350, r: 330, h: 350 };
   const PATHS = { x0: -900, x1: -600, y0: 480, y1: 880 };
   const LAKE = { x: -290, y: -310, rx: 130, ry: 80, level: 27, boats: [[-250, -340], [-330, -280], [-220, -300]], rock: [-240, -275] };
+  // an even 7.5 % slope for the main road with a lane beginning at a driveway (west of the mountain)
+  const LANE_HILL = { x0: -490, x1: -250, y0: 610, y1: 690, fade: 40, grade: 0.075 };
   const heightAt = (x, y) => {
     let h = 30;
     h += MTN.h * Math.exp(-((x - MTN.x) ** 2 + (y - MTN.y) ** 2) / (2 * MTN.r * MTN.r));
@@ -789,6 +791,7 @@ function terrain(regionKey) {
     // bumps a fine survey leaves (15 to 25 cm, a few metres long), faded out over 40 m round it
     const inField = Math.max(0, Math.min(1, (Math.min(x - (PATHS.x0 - 40), (PATHS.x1 + 40) - x, y - (PATHS.y0 - 40), (PATHS.y1 + 40) - y)) / 40));
     if (inField > 0) h += inField * (-0.15 * (x - PATHS.x0) + 0.2 * Math.sin(x / 1.7) * Math.cos(y / 2.3) + 0.1 * Math.sin((x + y) / 0.9));
+    { const L = LANE_HILL; const w = Math.max(0, Math.min(1, 1 + Math.min(x - L.x0, L.x1 - x, y - L.y0, L.y1 - y) / L.fade)); if (w > 0) { const t = w * w * (3 - 2 * w); h += (55 + L.grade * (x - L.x0) - h) * t; } }
     // a lake as a fine survey holds it (mcct 2026-12-16, Jezioro Pilchowickie): its surface dead level, and on it what
     // the survey took for ground: a floating jetty's slab, a boat moored to the bank, single pixels of boats; and a
     // rock that is ground
@@ -828,6 +831,20 @@ function terrain(regionKey) {
   // a ridge road from the summit west along the mountain's shoulder
   way(run(350, 350, -300, 500, 25), { highway: 'tertiary', name: 'Ridge road' }); label('steep ridge road (about 35 %)', 0, 430, [80, 0]);
   { const r = run(350, 350, -300, 500, 25); for (const f of [0.1, 0.4, 0.7]) { const [x, y, h] = b.along(r, f); b.drive(`driver down the ridge road ${f * 100} %`, x, y, h); } }
+  // a main road down an even 7.5 % hill, four lanes becoming five at a driveway (the fifth lane on one side, the way's
+  // line kept between the directions: placement), a second driveway 30 m on cutting the placed way into two drawn
+  // pieces (thecoachtoma 2026-12-17, Kaunas, Parodos g.: the ground under the placed way was shaped 3 m off its line
+  // where the asphalt lay 1.5 m off it, and each piece's level end stood across the next piece's lanes: a shelf and a
+  // step of 0.3 m across the road at both driveways). Expected: the lanes fall evenly through both junctions
+  {
+    const y = 650;
+    way(run(-480, y, -380, y, 20), { highway: 'primary', name: 'Hill road, four lanes', lanes: '4' });
+    way(run(-380, y, -260, y, 10, [[-350, y]]), { highway: 'primary', name: 'Hill road, five lanes', lanes: '5', 'lanes:forward': '3', 'lanes:backward': '2', 'placement:forward': 'left_of:1' });
+    way([[-380, y], [-380, y + 19]], { highway: 'service', service: 'driveway', name: 'Driveway at the lane change' });
+    way([[-350, y], [-350, y - 19]], { highway: 'service', service: 'driveway', name: 'Driveway on the placed way' });
+    label('lane begins at a driveway on a 7.5 % hill: no step', -365, y, [45, 0]);
+    const up = run(-470, y - 3, -270, y - 3, 10); for (const f of [0.3, 0.42, 0.55]) { const [dx, dy, dh] = b.along(up, f); b.drive(`driver up the hill road ${Math.round(f * 100)} %`, dx, dy, dh); }
+  }
   // steep streets: a grid on the western hillside (slope 20 %)
   {
     const xs = []; for (let x = -950; x <= -500; x += 90) xs.push(x); const ys = []; for (let y = -300; y <= 300; y += 100) ys.push(y);

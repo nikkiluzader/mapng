@@ -190,6 +190,8 @@ export async function exportStructures(ex) {
     sg.terrain.surface = checkRoadSurface(sg.previewLines || [], (x, y) => getTerrainHeightAtWorldXY(x, y, exportTerrainData, squareSize));
     if (globalThis.__MAPNG_STRUCT_DEBUG) globalThis.__MAPNG_STRUCT_DEBUG(sg, { decalRoads, groundAt: (x, y) => getTerrainHeightAtWorldXY(x, y, exportTerrainData, squareSize) });
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Structure solver v2 terrain: ${composed.stats.pixels} pixels in ${composed.stats.corridors} corridors, ${composed.stats.capped} held under decks, ${sg.terrain.ms} ms.`);
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Side roads at through roads: ${composed.stats.sideArms ?? 0} side road end(s) whose first metres lie under a through road's lanes left as that road's surface (${composed.stats.shortSideArms ?? 0} of them short roads still under the lanes at their middle: taken up to there).`);
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Road ends at a node the road carries on through: ${composed.stats.carriedEnds ?? 0} rounded end(s) shaped at the road's own grade, not level.`);
     await yield_();
   }
   // Railways (services/railways.js, railTrack.js): the track on the solved

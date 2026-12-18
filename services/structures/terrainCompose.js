@@ -9,7 +9,7 @@
 // comes out flat instead of a round bump. Edits live in sparse tiles (a
 // full-grid buffer is 1 GiB at 16k). Nothing here knows about any place.
 
-import { findSideArms, sideArmFromEnd, sideArmStation, throughSurface } from './sideArms.js';
+import { findCarryOns, findSideArms, sideArmFromEnd, sideArmStation, throughSurface } from './sideArms.js';
 import { WING_FILL_M } from './wingWalls.js';
 import { seatable } from './profileSolve.js';
 import { fastHypot } from '../fastMath.js';
@@ -49,6 +49,8 @@ const SUNK_UNDER_M = 0.5;        // a tunnel road left on the ground this far un
 const CORE_OUTER = 0.6;         // ...where the lower road may take the upper's outer core only
 const SIDE_WARP_M = 12;         // a side road leaves its through road's edge at that road's grade across it, level again this far on
 const SIDE_WARP_MAX = 0.2;
+// A road's rounded end at a node it carries on through: at the road's grade over this far back from the end, not level
+const CARRY_GRADE_M = 5;
 const SIDE_SQUARE_M = 15;       // a side road's pieces this far past its through road's edge never reach back behind it
 // (WING_FILL_M: a road's fill this near a deck's end has walled sides, not slopes; the walls: wingWalls.js)
 const ABUT_FILL_MAX_M = 1.5;     // an abutment fills at most this deep: deeper is what the bridge crosses
@@ -219,7 +221,23 @@ export function composeTerrain(graph, grid) {
   const yields = new Map();
   const warps = new Map();
   const squareEnds = new Map();
-  for (const arm of findSideArms(graph, seatable(graph))) {
+  const sideArms = findSideArms(graph, seatable(graph));
+  // a ground road's rounded end past a node where the road carries on in line (the next way of the same road, a
+  // through road at a side road): the end's grade carried on, not its height laid flat. Flat, it stood as a shelf
+  // across the next piece's lanes wherever that piece is drawn off this one's line (a lane beginning on one side,
+  // placement): 1.5 m of level ground and a 0.12 m step on a 7.5 % hill (thecoachtoma, Parodos g., 2026-12-18)
+  const carryOns = findCarryOns(graph);
+  const endGrade = (k, end) => {
+    const e = graph.edges[k]; const zk = z[k]; const n = e.s.length; const i0 = end === 0 ? 0 : n - 1;
+    let j = 1; while (j + 1 < n && sideArmFromEnd(e, end, sideArmStation(e, end, j)) < CARRY_GRADE_M) j++;
+    const i = sideArmStation(e, end, j); const run = sideArmFromEnd(e, end, i);
+    return run > 1e-6 && Number.isFinite(zk[i0]) && Number.isFinite(zk[i]) ? (zk[i0] - zk[i]) / run : 0;
+  };
+  // (counted here, not in the pass over the pieces: a run in bands on worker threads keeps only the merged tiles)
+  stats.carriedEnds = 0;
+  for (const [k, c] of carryOns) { const kk = kindOf[k]; if (!kk) continue; if (c[0] && kk[0] === 'ground') stats.carriedEnds++; if (c[1] && kk[Math.max(0, graph.edges[k].s.length - 2)] === 'ground') stats.carriedEnds++; }
+  stats.sideArms = sideArms.length; stats.shortSideArms = sideArms.shortArms || 0;
+  for (const arm of sideArms) {
     const e = graph.edges[arm.edge];
     let set = yields.get(arm.edge);
     if (!set) { set = new Uint8Array(e.s.length); yields.set(arm.edge, set); }
@@ -295,6 +313,9 @@ export function composeTerrain(graph, grid) {
       // 20 cm over the end of the deck, a kerb across the road at many bridge ends, measured in game. (Not
       // left out: some bridge meshes end short of their stretch, and the ground there is the road.)
       const lastSeg = i + 2 === e.s.length;
+      const carry = kind === 'ground' ? carryOns.get(k) : null;
+      const carryBefore = !!(carry && carry[0] && i === 0); const carryAfter = !!(carry && carry[1] && lastSeg);
+      const gBefore = carryBefore ? endGrade(k, 0) : 0; const gAfter = carryAfter ? endGrade(k, 1) : 0;
       const deckBefore = kind !== 'deck' && (i > 0 ? kindOf[k][i - 1] === 'deck' : (nodeKinds.get(e.from) || []).includes('deck'));
       const deckAfter = kind !== 'deck' && (!lastSeg ? kindOf[k][i + 2] === 'deck' || kindOf[k][i + 1] === 'deck' : (nodeKinds.get(e.to) || []).includes('deck'));
       // a deck's ends on fill are abutments: fill under the deck (below)
@@ -403,6 +424,8 @@ export function composeTerrain(graph, grid) {
           // grade carried back rose over the deck's flattening crest, on every arched canal bridge of one city)
           const ue = overDeck && (zk[i + 1] - zk[i]) * (uRaw - u) < 0 ? uRaw : u;
           let zc = zk[i] + (zk[i + 1] - zk[i]) * ue - (overDeck ? END_UNDER_DECK_M : 0) - (abutment ? DECK_UNDER_M + DECK_ABUT_CLEAR_M : 0) - (dropAt(i) + (dropAt(i + 1) - dropAt(i)) * u);
+          // (past an end the road carries on through: at the end's grade, CARRY_GRADE_M above)
+          if (!overDeck && !abutment) { if (carryBefore && uRaw < 0) zc += gBefore * -uRaw * Math.sqrt(L2); else if (carryAfter && uRaw > 1) zc += gAfter * (uRaw - 1) * Math.sqrt(L2); }
           // (banked: the left of the line higher by bank per metre, out to the core's edge)
           if (bank) zc += bank * Math.max(-coreHere, Math.min(coreHere, (-(x - ax) * vy + (y - ay) * vx) / Math.sqrt(L2)));
           const key = Math.floor(c / TILE) * 65536 + Math.floor(r / TILE);

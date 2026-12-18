@@ -49,7 +49,7 @@ is where each item's full text, numbers and file names now live.
     that fits, 4096 (`exportTer.js`). The square was taken from the map's north-west corner, not its middle:
     now cut from the middle, as the level export cuts its map (`tests/exportTer.test.mjs`). The level's own .ter
     was never affected (its map is already a power-of-two square).
-- **thecoachtoma's reports of 2026-12-17 evening (Kaunas, his own OSM file and lidar; not started).** Screenshots,
+- **thecoachtoma's reports of 2026-12-17 evening (Kaunas, his own OSM file and lidar).** Screenshots,
   reports and notes in `scratch/toma1217/`; his files are still on Discord (kaunas.osm 241 MB "for both" small
   levels, hmap.7z 529 MB, level zips pramon_s_pr 39 MB, draugyst_s_g 41 MB, b_sruogos_g 473 MB).
   1. **Pramonės pr. at VI forto žiedas: fixed on dev 2026-12-18** (rebuilt from the map data in his level, 512 px
@@ -75,11 +75,26 @@ is where each item's full text, numbers and file names now live.
        `scratch/toma1217/after_zoom.png`);
      - scene 12 K is checked by diagram only: look at it in the game with the next upload of the test levels (ask
        first); no Mapillary view fetched, his aerial was the photo reference.
-  3. **Bumps and steps on his lidar** (level `b_sruogos_g`, 8192 at 0.5 m in 16 chunks, with hmap.7z): a mound of
-     terrain on the carriageway beside a traffic island, a ridge across a road at a junction (two places, map shots
-     with his position), a step across a hill road (both carriageways, the lines jog). Not yet known whether the
-     places lie on chunk seams (cores every 2048 squares).
-  Order: 2 and 1 done; next 3 (needs his lidar, hmap.7z 529 MB, and the chunked build).
+  3. **Bumps and steps on his lidar: one cause fixed on dev 2026-12-18** (level `b_sruogos_g`, 8192 at 0.5 m in 16
+     chunks; his level and hmap.7z compared square by square, two places rebuilt at 1024 px from the map data in his
+     level over his own heights: areas `toma_parodos`, `toma_petrausko`). Not the chunk seams: 16 of the 52 sharpest
+     steps on carriageways lie within 70 m of a seam, 25 % is chance. His "ridge across a road at a junction" is
+     Parodos g. (the game view matches his screenshot): a five-lane placed road in two drawn pieces, a driveway at
+     each joint. Cause and fix: docs/known-issues.md, last entry; `tests/placedHillRoad.test.mjs`; terrain test
+     level scene "lane begins at a driveway on a 7.5 % hill". Steps over 0.15 m on carriageways in the two rebuilt
+     areas: 10 -> 4 and 3 -> 0 (none over 0.3 m left; `scratch/toma1217/stepcount.py`). Checked in the game on
+     fresh builds, before and after. Still open here:
+     - his level was built with "Roads follow the survey" switched off: main roads then take their class grade and
+       sit up to 0.75 m off his lidar (K. Petrausko g. lowered 0.5 m along its length, a kink where it meets
+       Perkūno al.). To tell him: leave it on for lidar;
+     - his other two screenshots (the mound beside a traffic island, the step across both carriageways with the
+       lines jogging) are not located: no coordinates in his map shots. Likely the same cause (placed roads in
+       several pieces); ask him to look again on the next build and send a camera position if they remain;
+     - steps of 0.1 to 0.2 m left in the rebuilt areas on Laisvės al. (pedestrian street) and K. Donelaičio g.: not
+       looked at;
+     - the new test-level scene is checked by diagram only (in the game with the next upload, ask first); no
+       Mapillary view fetched; no sweep run yet on this batch (bus bay, placed links, this): owed before main.
+  Order: all three looked at; next the sweep on this batch.
 - **thecoachtoma, questions waiting on the user:** `height:range=7-12` and `species` on trees (is there a list of
   species handled?); `placement:backward=right_of:1` on a one-way link (JOSM draws it joined to the second lane:
   would MapNG?); a node tagged `building=yes` + `direction` + `mng_model=<name>` to place the user's own model from

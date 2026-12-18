@@ -210,6 +210,14 @@
     <figure><img src="images/junction-links-after.jpg" alt="The junction in the game: a five-lane road dividing round a small paved traffic island, one lane leaving on the left of it and two lanes arriving on the right." loading="lazy"><figcaption>The junction in the game.</figcaption></figure>
   </section>
 
+  <section id="hill-junctions" data-nav="Hill junctions">
+    <div class="kicker">Terrain</div>
+    <h2>No ridge across a main road where a lane begins on a hill</h2>
+    <p>On detailed elevation, a main road down a hill had a ridge across its lanes at some side roads and driveways: a level shelf a few metres long, then a step of up to 0.3&nbsp;m. It showed where the road&rsquo;s lanes are mapped off its line (<code>placement</code>), most often where a lane begins on one side. Two things were wrong. The ground under such a road was moved sideways once for every piece the road is drawn in, so with two pieces it was shaped 3&nbsp;m off the line while the asphalt lay 1.5&nbsp;m off it. And the end of each piece was shaped level, which stood across the next piece&rsquo;s lanes wherever the two are not on one line. The ground is now moved once, a piece&rsquo;s end carries the road&rsquo;s own slope on where the road goes on through the junction, and a short driveway at a wide road no longer cuts into that road&rsquo;s surface.</p>
+    <figure><img src="images/hill-junction-before-after.jpg" alt="Two views up a four-lane street between buildings in the game: on the left a ridge runs across the right-hand lanes at a driveway, on the right the asphalt rises evenly." loading="lazy"><figcaption>A street on a 7.5&nbsp;% hill in the game, before and after, built from a tester&rsquo;s own map data and 0.5&nbsp;m elevation.</figcaption></figure>
+    <figure><img src="images/hill-junction-sections.png" alt="Two top views and two graphs of a test road on an even slope: before, red and blue patches lie across the road at two driveways and the graphs show spikes of 0.15 to 0.22 m there; after, the road is plain and both graphs are flat lines." loading="lazy"><figcaption>Behind the scenes: the same case in the terrain test level. Top views and long sections of the ground less the hill&rsquo;s even slope, before and after.</figcaption></figure>
+  </section>
+
   <section id="tile-assets" data-nav="Tile assets">
     <div class="kicker">Assets</div>
     <h2>Far-apart tiles: one full-size file per tile again</h2>
