@@ -143,6 +143,8 @@ const DECAL_NODE_BUDGET = 650000;
 const DECAL_LAYERS_PER_ROAD = 2.3;   // surface, paint and AI layers per road metre, measured
 
 const MAX_ROAD_NODE_SPACING_M = 6;
+// A piece running at a slant into a joint keeps this much clear of nodes before its end (the game folds a shorter step)
+const SLANT_END_CLEAR_M = 1.5;
 
 /** The node spacing that keeps this export's road decals within budget (and sets it). */
 export function chooseRoadNodeSpacing(osmFeatures = [], { apply = true } = {}) {
@@ -1022,6 +1024,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
   // Paint cut pass inputs: each drawn road's carriageway, and which roads
   // meet at each endpoint (two meeting = a plain continuation, not a junction).
   const carriageways = [];
+  const carriedOn = [];
   const ownersAtNode = new Map();
   const paintDecals = [];
   const surfaceDecals = [];
@@ -1461,6 +1464,8 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
       // joint, so the two meet edge to edge)
       const taperPlaced = !!taper?.neighbours?.some((k) => placements.has(k));
       const transitionPlan = transitionPlansW.get(segIndex);
+      // (the piece's nodes on its mapped line, where they were moved off it: an end carried past a joint runs on along it)
+      let mappedLine = null;
       if (transitionPlan) {
         // (a transition: each node moved by the ends' moves blended along it, as wide as its neighbours there)
         const orig = centerNodes.map((nd) => [nd[0], nd[1]]);
@@ -1488,12 +1493,18 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
         });
         if (moves.some((m) => m !== 0)) {
           const orig = centerNodes.map((nd) => [nd[0], nd[1]]);
+          mappedLine = orig;
           centerNodes.forEach((nd, k) => {
-            if (!moves[k]) return;
             // (the line's direction from nodes far enough apart: two end nodes a few cm apart gave a direction of
             // noise, and the end was moved the wrong way: beamngWidthTapers.js steadyDirAt)
             const [ddx, ddy] = steadyDirAt(orig, k);
             const L = fastHypot(ddx, ddy) || 1;
+            // (across the mapped line here: the lane lines and edges are laid off the node along it, as the node itself
+            // was moved, beamngWidthTapers.js offsetNodes. Laid across the drawn middle, which runs at a slant where
+            // the offset changes, each line's node slid along the road by its offset x the slant, more than a node's
+            // spacing at a kerb 7 m out: the edge line doubled back on itself at the taper's corners)
+            nd.across = [-ddy / L, ddx / L];
+            if (!moves[k]) return;
             nd[0] = Math.round((orig[k][0] - (ddy / L) * moves[k]) * 1000) / 1000;
             nd[1] = Math.round((orig[k][1] + (ddx / L) * moves[k]) * 1000) / 1000;
             // (a node on the ground at the ground's height where it now stands: on a slope with the terrain left
@@ -1527,7 +1538,41 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
         const nd = atStart ? centerNodes[0] : centerNodes[centerNodes.length - 1];
         const off = placed ? Math.abs(placementAt(placed, nd[0], nd[1])) : 0;
         const reach = Math.min(4, (nd[3] + off) * Math.tan(bend / 2) + 0.3);
-        const ext = [Math.round((nd[0] + mine[0] * reach) * 1000) / 1000, Math.round((nd[1] + mine[1] * reach) * 1000) / 1000, nd[2], nd[3]];
+        // (carried on along the mapped line, not along the drawn one: where the piece's offset changes along it (a lane
+        // opening on one side, width:lanes:start / :end, a taper) its drawn middle runs at a slant to the road, and an
+        // end carried on at that slant took both edges sideways with it. And carried on far enough for the game to
+        // turn the road's cross-section from the slant to square without folding it: twice what the slant swings the
+        // edge, 1.5 m at least. Over the last 0.8 m the game's spline folded the inner edge and left the triangle out,
+        // the ground showing through as a dark wedge across the road at both ends of a bus bay (thecoachtoma,
+        // Draugystes g., 2026-12-17; seen in the game: asphalt laid over the next piece's asphalt does not show, a gap
+        // does). The lane lines stop at the joint, beamngRoadLayers.js: the node is marked.)
+        let run = mine; let reachOn = reach;
+        if (mappedLine) {
+          const mD = steadyDirAt(mappedLine, atStart ? 0 : mappedLine.length - 1); const mL = fastHypot(mD[0], mD[1]);
+          if (mL > 1e-9) {
+            run = atStart ? [-mD[0] / mL, -mD[1] / mL] : [mD[0] / mL, mD[1] / mL];
+            const slant = Math.acos(Math.max(-1, Math.min(1, run[0] * mine[0] + run[1] * mine[1])));
+            if (slant > 0.02) { reachOn = Math.min(4, Math.max(reach, 1.5, 2 * nd[3] * Math.tan(Math.min(slant, 0.6)) + 0.5)); carriedOn.push(`${feature.tags?.name || feature.id} ${reachOn.toFixed(1)} m`); }
+          }
+        }
+        // (and no node within 1.5 m of the slanted end: a short last step before the turn (the 0.5 m a 2 m spacing left
+        // over) folded all the same, a wedge of ground showing from the kerb to the middle of the road; without that
+        // node the same end drew whole, tried on the loaded level)
+        // (the steeper the slant, the more: as far as the end is carried on, less half a metre. A 4 m piece closing a
+        // bay at 15 degrees folded over its one middle node, 2 m from each end. The piece's other end stays.)
+        if (reachOn !== reach) {
+          const clear = Math.max(SLANT_END_CLEAR_M, reachOn - 0.5);
+          const otherEnd = atStart ? centerNodes[centerNodes.length - 1] : centerNodes.find((n) => !n.lap);
+          while (centerNodes.length > 2) {
+            const q = atStart ? 1 : centerNodes.length - 2;
+            if (centerNodes[q] === otherEnd || centerNodes[q].lap || fastHypot(centerNodes[q][0] - nd[0], centerNodes[q][1] - nd[1]) >= clear) break;
+            centerNodes.splice(q, 1); if (halfAt) halfAt.splice(q, 1);
+          }
+        }
+        const ext = [Math.round((nd[0] + run[0] * reachOn) * 1000) / 1000, Math.round((nd[1] + run[1] * reachOn) * 1000) / 1000, nd[2], nd[3]];
+        // (laid over the next piece: the surface only, no lines)
+        ext.lap = true;
+        if (nd.across) ext.across = nd.across;
         if (atStart) { centerNodes.unshift(ext); if (halfAt) halfAt.unshift(halfAt[0]); } else { centerNodes.push(ext); if (halfAt) halfAt.push(halfAt[halfAt.length - 1]); }
       }
       const bridgePart = bridges.bySeg.get(segIndex);
@@ -1560,7 +1605,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
           const base = Array.from({ length: f.lanes + 1 }, (_, j) => f.lineBase - f.lineEdge + 2 * f.lineEdge * (f.lineShares && f.lineShares.length === f.lanes + 1 ? f.lineShares[j] : j / f.lanes));
           // (and a split branch's lane shift, as its lines carry it: carriagewaySplits.js splitLaneShiftAt)
           const shiftAt = (nd) => (splitPlan?.laneIn > 0 ? splitLaneShiftAt(splitPlan, nd[0], nd[1]) : 0);
-          return { laneBounds: centerNodes.map((nd) => base.map((o) => Math.round(((lineMap ? lineMap(nd[0], nd[1], o) : o) + shiftAt(nd)) * 100) / 100)), laneBoundsNF: f.nF, laneBoundsOneWay: !!f.oneWay };
+          return { laneBounds: centerNodes.map((nd) => base.map((o) => Math.round(((lineMap ? lineMap((nd.mapAt || nd)[0], (nd.mapAt || nd)[1], o) : o) + shiftAt(nd)) * 100) / 100)), laneBoundsNF: f.nF, laneBoundsOneWay: !!f.oneWay };
         })() : {}),
         trimStart: i === 0 ? Math.max(startTrimProfile.center || 0, startTrimProfile.pos || 0, startTrimProfile.neg || 0) : 0,
         trimEnd: i === clippedSegments.length - 1 ? Math.max(endTrimProfile.center || 0, endTrimProfile.pos || 0, endTrimProfile.neg || 0) : 0,
@@ -1603,11 +1648,11 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
             offsetAt: (k, o) => o + splitLaneShiftAt(splitPlan, centerNodes[k][0], centerNodes[k][1]),
           } : {}),
           ...(lineMap ? {
-            offsetAt: (k, o) => lineMap(centerNodes[k][0], centerNodes[k][1], o) + (splitPlan?.laneIn > 0 ? splitLaneShiftAt(splitPlan, centerNodes[k][0], centerNodes[k][1]) : 0),
+            offsetAt: (k, o) => lineMap((centerNodes[k].mapAt || centerNodes[k])[0], (centerNodes[k].mapAt || centerNodes[k])[1], o) + (splitPlan?.laneIn > 0 ? splitLaneShiftAt(splitPlan, centerNodes[k][0], centerNodes[k][1]) : 0),
             dropTrim: taper?.dropTrim,
             // (the AI's path between the mapped edge lines, out to the driving edges: on the road's middle, not the centre line)
             aiAt: (k) => {
-              const [x, y] = centerNodes[k]; const f = lineFrameOf(segmentFeature);
+              const [x, y] = centerNodes[k].mapAt || centerNodes[k]; const f = lineFrameOf(segmentFeature);
               const lo = lineMap(x, y, f.lineBase - f.lineEdge); const hi = lineMap(x, y, f.lineBase + f.lineEdge);
               return { offset: (lo + hi) / 2, width: hi - lo + 2 * EDGE_LINE_INSET_M };
             },
@@ -1659,6 +1704,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
     }
   }
 
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Placement, slanted ends: ${carriedOn.length ? `${carriedOn.length} end(s) of pieces whose drawn middle runs at a slant into a joint (their offset changing along them: a lane opening or closing on one side) carried on along the mapped line over the next piece, the surface only (${carriedOn.slice(0, 10).join(', ')}${carriedOn.length > 10 ? ', ...' : ''})` : 'no piece runs at a slant into a plain joint'}.`);
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland, ice on roads: ${!iceOn && winterOn ? 'switched off (Setup > Extras > Icy roads); ' : ''}${winterOn
     ? `${iceStat.bridges} road piece(s) on bridge decks iced whole, ${iceStat.roads} piece(s) on the ground iced where they run within ${ICE_NEAR_WATER_M} m of mapped water (${iceWater.areas ?? 0} water area(s), ${iceWater.lines ?? 0} waterway(s) read; underground ones left out), ${iceStat.nodes} node(s) in all; tunnels left clear; a road of snow or ice by its tags keeps its own surface`
     : 'the extra is off, none laid'}.`);

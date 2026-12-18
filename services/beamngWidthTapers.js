@@ -330,8 +330,11 @@ export function offsetNodes(nodes, offsetArg, halfWidthArg) {
     // (the line's direction here read from nodes far enough apart: steadyDirAt)
     const [dx, dy] = steadyDirAt(nodes, i);
     const len = fastHypot(dx, dy);
-    const nx = len > 1e-6 ? -dy / len : 0;
-    const ny = len > 1e-6 ? dx / len : 0;
+    // (a node moved off its mapped line carries the direction across that line, node.across: the offset is laid along
+    // it, as the node was moved. Else across the nodes' own line.)
+    const across = Array.isArray(nodes[i].across) ? nodes[i].across : null;
+    const nx = across ? across[0] : (len > 1e-6 ? -dy / len : 0);
+    const ny = across ? across[1] : (len > 1e-6 ? dx / len : 0);
     out.push([
       Math.round((nodes[i][0] + nx * offset) * 1000) / 1000,
       Math.round((nodes[i][1] + ny * offset) * 1000) / 1000,

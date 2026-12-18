@@ -381,6 +381,22 @@ function roads(regionKey) {
     label('width:lanes:start 3|3|3 -> :end 3|3|5.5, placement=left_of:1: the right lane widening', -450, -965, [55, 0]);
     way(run(0, -930, 400, -930, 20), { highway: 'secondary', lanes: '4', 'lanes:forward': '2', 'lanes:backward': '2', 'width:lanes:backward': '3.5|3.5', 'width:lanes:forward:start': '3.5|3.5', 'width:lanes:forward:end': '3.5|2.5', name: 'Lane widths J2' });
     label('width:lanes:forward:start 3.5|3.5 -> :end 3.5|2.5: a forward lane narrowing', 200, -930, [55, 0]);
+    // K: a bus bay mapped as a lane that opens and closes beside a two-way road (thecoachtoma, Draugystes g., Discord
+    // 2026-12-17): a third forward lane of 2.4 m opening from 0 over 8 m, held for 20 m, closing over 4 m (steep, as
+    // mapped), the line on the centre (placement:forward=left_of:1). The road's drawn middle runs at a slant over the
+    // two short pieces: every lane line had a hook at both ends of each, and a wedge of ground showed across the road
+    // at their joints. Lines straight through, the kerb line stepping out and back, no wedge.
+    {
+      const K = { highway: 'secondary', name: 'Bus bay K', 'placement:forward': 'left_of:1', 'width:lanes:backward': '3|3' };
+      way(run(-230, -930, -170, -930, 20), { ...K, lanes: '4', 'width:lanes:forward': '3|3' });
+      way([[-170, -930], [-162, -930]], { ...K, lanes: '5', 'lanes:forward': '3', 'width:lanes:forward:start': '3|3|0', 'width:lanes:forward:end': '3|3|2.4' });
+      way(run(-162, -930, -142, -930, 10), { ...K, lanes: '5', 'lanes:forward': '3', 'width:lanes:forward': '3|3|2.4' });
+      way([[-142, -930], [-138, -930]], { ...K, lanes: '5', 'lanes:forward': '3', 'width:lanes:forward:start': '3|3|2.4', 'width:lanes:forward:end': '3|3|0' });
+      way(run(-138, -930, -80, -930, 20), { ...K, lanes: '4', 'width:lanes:forward': '3|3' });
+      node(-152, -939, { highway: 'bus_stop', name: 'Bus bay K stop' });
+      label('a bus bay: a 2.4 m lane opening from 0 and closing to 0 (width:lanes:forward:start / :end)', -152, -930, [45, 0]);
+      drive('driver: bus bay K, past the bay', -215, -931.5, 0);
+    }
     // J3: a lane that closes and one that opens, mapped as 0 wide at one end of a way (thecoachtoma, Savanoriu pr.,
     // Discord 2026-12-01: a 0 in the list was refused, the way fell back to equal lanes and its ends were blended into
     // the next pieces). Three one-way pieces mapped along their left edge: four lanes, the right one closing to 0;

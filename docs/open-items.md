@@ -56,16 +56,20 @@ is where each item's full text, numbers and file names now live.
      other"** (level `pramon_s_pr`, 512 px at 0.25 m, no elevation, centre 54.901775, 23.974908). One-way links fork
      off each other in a row beside a mapped traffic island: in game the asphalt is patchwork (dark overlaps, wedges),
      edge lines run across the junction, the island's paving and grass lie partly on the road.
-  2. **Draugystės g. bus bay** (level `draugyst_s_g`, 512 px at 0.5 m, no elevation, centre 54.911406, 23.979426).
-     Where the road widens for a bus stop and at the crossing after it: every lane line kinks at both ends of the
-     widening, short stray line ends, dark wedges at the kerb, the centre double line jogs. His aerial shows straight
-     lines and a dashed edge along the bay.
+  2. **Draugystės g. bus bay: fixed on dev 2026-12-18** (rebuilt from the map data in his level; flat ground).
+     Hooks in the lines and the dark wedges at the bay's joints are gone in the diagram and in the game (cause and
+     fix: docs/known-issues.md, last entry; `tests/busBay.test.mjs`; roads test level scene 12 K). Still open here:
+     - his aerial shows a dashed edge line along the bay; MapNG draws the solid edge line out round it;
+     - the stop lines at the crossing after the bay run about 1 m past the road's edge (x 24.5 south, 30.6 north in
+       `scratch/toma1217/after_zoom.png`);
+     - scene 12 K is checked by diagram only: look at it in the game with the next upload of the test levels (ask
+       first); no Mapillary view fetched, his aerial was the photo reference.
   3. **Bumps and steps on his lidar** (level `b_sruogos_g`, 8192 at 0.5 m in 16 chunks, with hmap.7z): a mound of
      terrain on the carriageway beside a traffic island, a ridge across a road at a junction (two places, map shots
      with his position), a step across a hill road (both carriageways, the lines jog). Not yet known whether the
      places lie on chunk seams (cores every 2048 squares).
-  Order proposed: 2 first (small, flat, one cause likely: the widening's ends), then 1 (same family, junction
-  cascade), then 3 (needs his lidar and the chunked build).
+  Order: 2 done; next 1 (same family, junction cascade: its wedges are likely the same folds), then 3 (needs his
+  lidar and the chunked build).
 - **thecoachtoma, questions waiting on the user:** `height:range=7-12` and `species` on trees (is there a list of
   species handled?); `placement:backward=right_of:1` on a one-way link (JOSM draws it joined to the second lane:
   would MapNG?); a node tagged `building=yes` + `direction` + `mng_model=<name>` to place the user's own model from

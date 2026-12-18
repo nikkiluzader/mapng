@@ -933,3 +933,24 @@ a cache-size change).
 - **Fix:** a chunk cuts each WaterBlock to its core (a quarter metre over the seam) and keeps the part inside; a
   lake's block no longer moves with the seam blend of the ground either (its level is the whole level's).
 - **Check:** tests/chunkWaterBlocks.test.mjs; scratch/mcct/water_blocks_diagram.py over the seam.
+
+## A dark wedge across the road where a lane opens or closes (a bus bay), hooks in the lane lines
+
+- **Seen:** thecoachtoma, Kaunas Draugystės g., 2026-12-17: a bus bay mapped as a third lane 0 -> 2.4 -> 0 m wide
+  (`width:lanes:forward:start` / `:end`, `placement:forward=left_of:1`). Every lane line kinked at both ends of the
+  two short pieces; dark wedges from the kerb to the middle of the road at their joints.
+- **Cause, the hooks:** on such a piece the drawn middle runs at a slant to the mapped line. The piece's end was carried
+  on along that slant, and the lines were laid across the drawn direction, not across the road.
+- **Cause, the wedges:** they are GAPS, not doubled asphalt. Where the road's cross-section turns from the slant to
+  square over a short step (under about 1.5 m, less than the turn swings the kerb), the game's spline folds the inner
+  edge (the same edge point repeated, seen with `getLeftEdgePosition` / `getRightEdgePosition`) and draws no triangle
+  there; the terrain's road paint shows through.
+- **Tried in the game:** asphalt laid over the next piece's asphalt (same material) does not show at all. So laps are
+  free; gaps are what to avoid.
+- **Fix:** services/beamngDecalRoads.js: nodes off the mapped line carry `across` (the mapped line's normal) and
+  `offsetNodes` (beamngWidthTapers.js) lays lines along it; a slanted end at a plain joint is carried on along the
+  mapped line by 1.5 to 4 m (twice what the slant swings the edge), marked `lap`, with no node closer to the end than
+  that reach less 0.5 m; beamngRoadLayers.js leaves `lap` nodes out of the lines and the AI path.
+- **Trap:** squaring the piece's end over its last metre (more nodes near the joint) makes the fold worse, not better.
+- **Check:** tests/busBay.test.mjs; the log line `Placement, slanted ends: ...`; roads test level scene 12 K; diagrams
+  scratch/toma1217/draug_before_after.png and scene_k_before_after.png; in game after_ingame_bay.jpg.

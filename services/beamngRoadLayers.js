@@ -446,7 +446,7 @@ export function getLayeredRoadDecals(centerNodes, highway, tags, styleHalfWidth,
     // (lines and the AI's path in a taper: carried onto the next piece's frame, offsetAt; the AI path narrowing too)
     // (an edge blend at the node's own half width, by the formula above: scaled by the ratio it jogged 0.24 m)
     const edgeAt = (k) => (layer.isEdge ? layer.offset * (options.halfAt[k] + (width / 2) - edgeBlendOverlap(width)) : offset * (options.halfAt[k] / styleHalfWidth));
-    const baseNodes = options.halfAt && (scaled || edgeOffset)
+    const laidNodes = options.halfAt && (scaled || edgeOffset)
       ? offsetNodes(centerNodes, (k) => (edgeOffset ? edgeAt(k) : offset), (k) => (scaled ? width * (options.halfAt[k] / styleHalfWidth) : width))
       : options.halfAt && options.aiAt && layer.name === 'ai_path'
         ? offsetNodes(centerNodes, (k) => options.aiAt(k).offset, (k) => options.aiAt(k).width)
@@ -458,6 +458,11 @@ export function getLayeredRoadDecals(centerNodes, highway, tags, styleHalfWidth,
           : options.halfAt && options.offsetAt
             ? offsetNodes(centerNodes, (k) => options.offsetAt(k, offset), width)
             : offsetNodes(centerNodes, offset, width);
+    // (a piece's end carried on over the next piece, beamngDecalRoads.js node.lap: its surface and edges only. The lane
+    // lines, the edge lines and the AI's path stop at the joint, where the next piece's own begin: carried on they
+    // lay beside or across the next piece's lines, short stray ends at every joint of a bus bay)
+    const lapped = !(scaled || edgeOffset) && !(layer.snowRun || layer.iceRun) && centerNodes.some((nd) => nd.lap);
+    const baseNodes = lapped && centerNodes.filter((nd) => !nd.lap).length >= 2 ? laidNodes.filter((_, k) => !centerNodes[k].lap) : laidNodes;
     if (layer.snowRun || layer.iceRun) {
       // each run of nodes in the snow (or iced over) its own decal (two nodes or more), faded 3 m where the snow
       // begins and ends along the road, not where the road's piece does
