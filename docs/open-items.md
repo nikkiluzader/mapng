@@ -173,8 +173,13 @@ is where each item's full text, numbers and file names now live.
   ground did not run, so the heights are the survey's, and the survey's index lists a 1 m grid on all 20 sheets of
   his area (index asked 2026-12-18, no sheet downloaded). Nothing in it explains a less detailed level: it points
   at the game side, as before. The merged report did not say which elevation was used (only the chunks' own
-  reports did): it now carries the first chunk's level-wide lines (chunkedExport.js chunkLevelFacts). Not done: a
-  build on the Polish survey itself, his level in his game build. Still to ask him: game build, load log, what is
+  reports did): it now carries the first chunk's level-wide lines (chunkedExport.js chunkLevelFacts). Built on the Polish survey itself and
+  loaded in the public game (2026-12-18, desktop app on dev f3a8a5d0, his centre, 8192 turned 90, OSM texture, dense
+  trees; scratch/mcct/e2e_8192_kron86.log): 20 survey sheets of 2025 at 1 m, no missing heights, 280 MB, chunk
+  figures within a fraction of a percent of his report's. In the game: whole, 1,386,269 forest items, 7,374 models,
+  3,707 decal roads, 1,325 water blocks, an 8192 terrain at 1 m with fine relief (scratch/mcct/
+  kron86_8192_ingame_lake.jpg, _dam.jpg). Only difference from his settings: street parking assumed (his on,
+  mine off). Not done: his level in his game build. Still to ask him: game build, load log, what is
   less detailed.
 - **Backdrop picture: satellite or OSM (mcct, 2026-12-17, an idea).** The backdrop always wears the satellite picture
   (`backdropImagery.js`, `beamngBackdrop.js`); a level on the OSM or Game texture meets a photo at its edge. Not
