@@ -1238,6 +1238,8 @@
       "mapPartGone": "MapNG non ha più una parte di questa mappa (è stata tolta dalla memoria). Esegui di nuovo Genera, poi esporta.",
       "fetchTerrain": "Impossibile recuperare i dati del terreno. L'area richiesta potrebbe essere troppo estesa oppure il servizio potrebbe non essere disponibile.",
       "usgsFallback": "I dati USGS 1m per questa area erano mancanti o corrotti. Ritorno al dataset globale 30 m.\n\nL'output rimane sulla griglia di elaborazione attuale dell'app.",
+      "kron86Unreachable": "Il server del rilievo polacco (NMT EVRF2007) non era raggiungibile, anche dopo nuovi tentativi. Questa mappa usa i dati globali a 30 m. La fonte di elevazione scelta resta selezionata: premi di nuovo Genera per riprovare.",
+      "surveyGap": "Il {percent}% di questa mappa non aveva quote nella fonte di elevazione scelta ed è stato riempito con i dati globali a 30 m. Quelle parti sono meno dettagliate. Generare di nuovo può recuperarle (un download potrebbe essere fallito).",
       "kron86Fallback": "I dati NMT EVRF2007 sono disponibili solo per le tessere supportate in Polonia. Ritorno al dataset globale 30 m.",
       "outOfMemoryComputer": "Il computer ha esaurito la memoria per una mappa così grande. Chiudi altri programmi, oppure scegli una dimensione minore o una risoluzione più grossolana, e riprova.",
       "helperBlocked": "Windows non ha permesso a MapNG di avviare il suo generatore di mappe (resources\\node\\node.exe nella cartella di MapNG). Di solito lo blocca un software di sicurezza, il Controllo intelligente delle app di Windows o un criterio aziendale: consenti lì MapNG e quel file, poi riprova."

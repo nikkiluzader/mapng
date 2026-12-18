@@ -442,6 +442,7 @@
 
 <script setup>
 import { DEFAULT_ELEVATION_SOURCE, initialElevationSource } from '../../services/elevationDefaults.js';
+import { surveyGapWorthTelling } from '../../services/surveyGap.js';
 import { ref, shallowRef, computed, onMounted, onUnmounted, watch, toRaw, nextTick } from 'vue';
 import { provideSectionGroup } from '../../composables/useSectionGroup.js';
 // Expand all / Collapse all for every section in this panel
@@ -631,9 +632,15 @@ watch(() => props.terrainData, (newData) => {
   if (newData?.usgsFallback) {
     elevationSource.value = DEFAULT_ELEVATION_SOURCE;
     alert(t('app.error.usgsFallback'));
+  } else if (newData?.kron86Fallback && newData.kron86FallbackReason === 'request_failed') {
+    // (the survey's server did not answer: the choice is kept, so Generate again asks it again. Reset to the default,
+    // the next Generate quietly used another source and the reports named that one)
+    alert(t('app.error.kron86Unreachable'));
   } else if (newData?.kron86Fallback) {
     elevationSource.value = DEFAULT_ELEVATION_SOURCE;
     alert(t('app.error.kron86Fallback'));
+  } else if (surveyGapWorthTelling(newData)) {
+    alert(t('app.error.surveyGap', { percent: Math.round(newData.surveyGap.share * 100) }));
   }
 });
 

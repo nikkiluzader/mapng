@@ -1220,11 +1220,14 @@ const resampleHeight = async ({ id, center, width, height, targetBounds = null, 
     }
 
     fillFromLayerStack(heightMap, width, height, NO_DATA, layerStack, toWGS84, targetBounds, reportProgress);
-    applyGapFill(heightMap, width, height, NO_DATA, gapFill, toWGS84, targetBounds, reportProgress);
+    // (gapFilled: grid points the source had nothing for, filled from the global tiles: the caller's count of how much
+    // of a "lidar" map is not lidar)
+    const gapFilled = applyGapFill(heightMap, width, height, NO_DATA, gapFill, toWGS84, targetBounds, reportProgress)?.filled || 0;
     finalizeHeightMap(heightMap, width, height, NO_DATA, smooth, fillHoles, expandFilledGaps, reportProgress);
 
     return {
         heightMap,
+        gapFilled,
         bounds: getOutputBounds(toWGS84, width, height, targetBounds),
     };
 };
@@ -1450,6 +1453,7 @@ const applyGapFillParallel = async ({ heightMap, width, height, noData, spec, ce
 
 const resampleHeightAndImage = async ({ id, center, width, height, imageWidth, imageHeight, targetBounds = null, smooth, fillHoles = true, expandFilledGaps = true, tiles, fallback, epsgDefs, imageSource, flat = false, gapFillTiles = null, gapFillEpsgDefs = null }) => {
     let heightMap = null;
+    let gapFilled = 0;
     const toWGS84 = createLocalToWGS84(center.lat, center.lng);
     const NO_DATA = -99999;
     const reportProgress = createProgressReporter(id);
@@ -1508,7 +1512,7 @@ const resampleHeightAndImage = async ({ id, center, width, height, imageWidth, i
             heightMap, width, height, noData: NO_DATA, center, targetBounds, reportProgress,
             spec: { tiles: gapFillTiles, epsgDefs: gapFillEpsgDefs, fallback },
         });
-        if (!parallelFill) applyGapFill(heightMap, width, height, NO_DATA, gapFill, toWGS84, targetBounds, reportProgress);
+        gapFilled = (parallelFill ? parallelFill.result : applyGapFill(heightMap, width, height, NO_DATA, gapFill, toWGS84, targetBounds, reportProgress))?.filled || 0;
         finalizeHeightMap(heightMap, width, height, NO_DATA, smooth, fillHoles, expandFilledGaps, reportProgress);
     }
 
@@ -1518,6 +1522,7 @@ const resampleHeightAndImage = async ({ id, center, width, height, imageWidth, i
 
     return {
         heightMap,
+        gapFilled,
         rgbaBuffer: image.rgbaBuffer,
         imageWidth: image.imageWidth,
         imageHeight: image.imageHeight,
@@ -1571,7 +1576,7 @@ if (typeof self !== 'undefined') self.onmessage = async (e) => {
         } else if (type === 'resampleHeight') {
             const result = await resampleHeight({ id, ...params });
             self.postMessage(
-                { id, type: 'result', heightMap: result.heightMap, bounds: result.bounds },
+                { id, type: 'result', heightMap: result.heightMap, bounds: result.bounds, gapFilled: result.gapFilled || 0 },
                 [result.heightMap.buffer]
             );
         } else if (type === 'resampleHeightAndImage') {
@@ -1585,6 +1590,7 @@ if (typeof self !== 'undefined') self.onmessage = async (e) => {
                     imageWidth: result.imageWidth,
                     imageHeight: result.imageHeight,
                     bounds: result.bounds,
+                    gapFilled: result.gapFilled || 0,
                 },
                 [result.heightMap.buffer, result.rgbaBuffer.buffer]
             );

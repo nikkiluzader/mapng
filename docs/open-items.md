@@ -171,8 +171,7 @@ is where each item's full text, numbers and file names now live.
   8192 terrain with 13 materials, 114,238 map features in (106,952 vegetation, 3,364 buildings, 1,242 roads), 58,000
   to 111,000 object lines per chunk, 91,193 trees in the first chunk alone. The step that only runs on coarse 30 m
   ground did not run, so the heights are the survey's, and the survey's index lists a 1 m grid on all 20 sheets of
-  his area (index asked 2026-12-18, no sheet downloaded). Nothing in it explains a less detailed level: it points
-  at the game side, as before. The merged report did not say which elevation was used (only the chunks' own
+  his area (index asked 2026-12-18, no sheet downloaded). Nothing in it explains a less detailed level. The merged report did not say which elevation was used (only the chunks' own
   reports did): it now carries the first chunk's level-wide lines (chunkedExport.js chunkLevelFacts). Built on the Polish survey itself and
   loaded in the public game (2026-12-18, desktop app on dev f3a8a5d0, his centre, 8192 turned 90, OSM texture, dense
   trees; scratch/mcct/e2e_8192_kron86.log): 20 survey sheets of 2025 at 1 m, no missing heights, 280 MB, chunk
@@ -207,16 +206,14 @@ is where each item's full text, numbers and file names now live.
     road was too wide, the big-block lake in the official test levels (set not re-uploaded since), a line and
     pictures for the lake blocks on the 0.3.13 draft page.
 - **Seen on the way, open:**
-  - **The Pilchowice dam looks wrong on the Polish survey (the user, 2026-12-18, in the game on the kron86 build).**
-    Not diagrammed yet. Measured in the game on a 20 m grid round (-400, -230): the 2025 survey sheets hold the
-    dam (a crest arc at 91-94 m, lake level 86, a face falling to 57 m downstream), unlike the older ground model
-    the dam code was written against ("Poland's ground model has no dam in it", known-issues). The export still
-    builds its concrete over the whole OSM outline ("up to 35 m tall over the ground", chunk 1_2), so a second,
-    flat-topped body stands on the surveyed face, with turquoise water patches on top of it. Shots:
-    scratch/mcct/kron86_dam_top.jpg, kron86_dam_oblique.jpg. Next: top view and sections of ground, concrete and
-    water through the dam; photos of the real dam; then decide when the ground counts as "the dam is already there"
-    (dams.js GAP_MIN_M reads only the deepest gap under the crest). Touches: the crest road width fix
-    (benchWidths.js), the seam item below (two chunks solved the dam differently), the test level's dam scene.
+  - **The Pilchowice dam "all jacked up" (the user, 2026-12-18): the level was 30 m ground, not the survey.**
+    Fixed on dev: the survey's requests are retried, and a map says how much of it the survey did not cover
+    (docs/known-issues.md, the last entry; my earlier note that the survey holds the dam was wrong). On real survey
+    heights the dam is built well (in game: scratch/mcct/dam/ingame_survey_air_side.jpg, _water_side.jpg). Open:
+    the first 8192 build lost the survey without a fallback in its reports (log not kept): build 8192 in the app
+    again and read its Generate log; the water side shows the wall some metres over the lake in the game build
+    and a thin vertical line in the water (not looked at); no photo of the real dam compared yet; the dam scene
+    in the test levels still owed. mcct's own level has survey heights (his report's 230.67 to 507.25 m match).
   - his report: 9 road ends at chunk seams not at one height, the worst 31.09 m on a driveway by a dam
     (`dr_service_driveway_205177826`, chunks 1_1 / 1_2): two chunks solved the dam differently;
   - BeamNG 0.41 logs for the terrain test level: `SceneStaticDecalRoadManager: DecalRoad [road_asphalt_2lane] packed

@@ -30,6 +30,7 @@ import {
   pictureMemoryError,
 } from "./resamplerClient.js";
 import { createLocalToWGS84 } from "./geoUtils.js";
+import { SURVEY_MOSTLY_MISSING, surveyGapWorthTelling } from './surveyGap.js';
 import { fetchKron86GridForBounds, isWithinKron86Coverage } from "./kron86.js";
 import { readUsgsWindows, readUsgsImageService } from "./usgsWindow.js";
 import { fillSmallSeaPits, hasSmallSeaPit } from "./terrariumPits.js";
@@ -2140,6 +2141,7 @@ export const fetchTerrainData = async (
   let usgsFallback = false;
   let kron86Fallback = false;
   let kron86FallbackReason = null;
+  let kron86Sheets = null;
   let shouldSmooth = false;
   let gpxzChunkFailures = false;
   let sourceGeoTiffs = undefined;
@@ -2212,6 +2214,7 @@ export const fetchTerrainData = async (
           rawData = {
             tiles: kron86Result.gridMeta.gridTiles,
           };
+          kron86Sheets = kron86Result.sheets || null;
           rawDataSourceType = 'grid';
         } else {
           kron86Fallback = true;
@@ -2558,7 +2561,7 @@ export const fetchTerrainData = async (
     minTileY: satMinTileY,
   };
 
-  const { heightMap, bounds: finalBounds, canvas: finalSatCanvas } = await resampleHeightAndImageOffThread(
+  const { heightMap, bounds: finalBounds, canvas: finalSatCanvas, gapFilled: sourceGapPixels = 0 } = await resampleHeightAndImageOffThread(
     {
       type: rawData ? (rawDataSourceType || "geotiff") : "sampler",
       data: rawData || undefined,
@@ -2645,7 +2648,17 @@ export const fetchTerrainData = async (
   // road across and takes out noise along it (the full 30 m smoothing cut
   // real crests and filled real sags, carving lines and dips); tracks are
   // left alone.
-  const fineRaster = !!rawData && !shouldSmooth;
+  // How much of the grid the chosen source had no heights for (filled from the global 30 m). A source that was
+  // read but covers little of the map (sheets that failed to download, a survey that stops at a border) is no fine
+  // terrain: from SURVEY_MOSTLY_MISSING on, the map is shaped and reported as the 30 m it mostly is. An 8192 map
+  // on Poland's survey came out wholly on 30 m with every report line saying the survey (2026-12-18).
+  const surveyGap = rawData && !flat ? { filled: sourceGapPixels, total: width * height, share: sourceGapPixels / Math.max(1, width * height) } : null;
+  const surveyMostlyMissing = !!surveyGap && surveyGap.share >= SURVEY_MOSTLY_MISSING;
+  if (surveyGap) {
+    console.log(`[Elevation] ${surveyGap.filled === 0 ? 'The chosen source covers the whole grid' : `${(surveyGap.share * 100).toFixed(1)}% of the grid (${surveyGap.filled} of ${surveyGap.total} points) had no height in the chosen source and was filled from the global 30 m`}${surveyMostlyMissing ? ': most of the map, so it is treated as 30 m terrain (full road smoothing, fine ground detail at export) and reported as such' : ''}.${kron86Sheets ? ` NMT EVRF2007 sheets: ${kron86Sheets.read} of ${kron86Sheets.wanted} read${kron86Sheets.failed.length ? `, failed: ${kron86Sheets.failed.join(', ')}` : ''}${kron86Sheets.yearsUnread.length ? `; index years that could not be read: ${kron86Sheets.yearsUnread.join(', ')}` : ''}.` : ''}`);
+    if (surveyGapWorthTelling({ surveyGap, kron86Sheets })) onProgress?.(`Elevation: ${(surveyGap.share * 100).toFixed(0)}% of the map had no heights in the chosen source and was filled from the global 30 m`);
+  }
+  const fineRaster = !!rawData && !shouldSmooth && !surveyMostlyMissing;
   // The global 30 m is a radar surface model in most of the world: dense districts stand on their rooftops.
   // Buildings, woods and viaduct decks come out first, so the creeks, roads and bridges below sit on ground.
   let groundFilterInfo = null;
@@ -2752,7 +2765,10 @@ export const fetchTerrainData = async (
     // here (GPXZ / Mapterhorn smoothed as 30 m; no raw or flat): the export
     // may add fine ground detail, and digs what the data can't show (a
     // city underpass's ramps)
-    coarseElevation: !flat && !raw && (!rawData || shouldSmooth),
+    coarseElevation: !flat && !raw && (!rawData || shouldSmooth || surveyMostlyMissing),
+    // (how much of the grid the chosen source did not cover, and the Polish survey's sheets read and failed)
+    surveyGap,
+    ...(kron86Sheets ? { kron86Sheets } : {}),
     // the generation passes asked for (the Terrain choice): the export panel says when they no longer match
     generationEdits: { raw: !!raw, groundFilter: !!groundFilter, lowerWater: !!lowerWater, smoothRoads: !!smoothRoads, rawAreas: !!rawAreas },
     sourceGeoTiffs,

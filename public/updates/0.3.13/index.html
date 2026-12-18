@@ -218,6 +218,14 @@
     <figure><img src="images/hill-junction-sections.png" alt="Two top views and two graphs of a test road on an even slope: before, red and blue patches lie across the road at two driveways and the graphs show spikes of 0.15 to 0.22 m there; after, the road is plain and both graphs are flat lines." loading="lazy"><figcaption>Behind the scenes: the same case in the terrain test level. Top views and long sections of the ground less the hill&rsquo;s even slope, before and after.</figcaption></figure>
   </section>
 
+  <section id="survey-gaps" data-nav="Survey gaps">
+    <div class="kicker">Elevation</div>
+    <h2>A lidar map no longer comes out on 30&nbsp;m data without saying so</h2>
+    <p>A large map on Poland&rsquo;s national survey (NMT EVRF2007) takes some thirty requests to the survey&rsquo;s servers over ten minutes or more. One dropped connection among them threw the whole survey away, and the map was built on the global 30&nbsp;m data: smooth hills, and a dam drawn as a slab over its gorge. The notice blamed unsupported tiles and switched the elevation choice back to the default.</p>
+    <p>Now a request the network drops is tried again twice before it counts as failed, and a part of the survey that still cannot be read is left out on its own instead of taking the rest with it. Every Generate counts how much of the map the chosen source had no heights for. The export report&rsquo;s elevation line says it, the app tells you when downloads failed or nearly all of the map is missing, and your elevation choice stays as it was, so pressing Generate again asks the survey again.</p>
+    <figure><img src="images/survey-30m-vs-lidar.png" alt="Three maps of the same valley with a lake and a dam: the first smooth with rounded hills, the second sharp with a thin curved dam line, the third their difference in red and blue patches up to 15 m." loading="lazy"><figcaption>Behind the scenes: the same place built on 30&nbsp;m data named as the survey (left), on the 1&nbsp;m survey (middle), and the difference between them.</figcaption></figure>
+  </section>
+
   <section id="tile-assets" data-nav="Tile assets">
     <div class="kicker">Assets</div>
     <h2>Far-apart tiles: one full-size file per tile again</h2>

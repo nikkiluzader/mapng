@@ -405,8 +405,25 @@ const decodeBufferToText = (buffer) => {
   return decoder.decode(new Uint8Array(buffer));
 };
 
+// One request to the geoportal, tried again when the network drops it (not when the server answers, whatever it
+// answers): the survey for one map is some 30 requests over ten minutes and more, and one dropped connection among
+// them (net::ERR_NETWORK_CHANGED on an index query) threw the whole survey away, the map quietly built on the
+// global 30 m (an 8192 map round Jezioro Pilchowickie, 2026-12-18). Twice more, after RETRY_WAITS_MS.
+export const RETRY_WAITS_MS = [2000, 6000];
+export async function fetchRetrying(url, init = {}, { waits = RETRY_WAITS_MS, fetchFn = (...a) => fetch(...a), sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fetchFn(url, init);
+    } catch (error) {
+      if (init?.signal?.aborted || error?.name === 'AbortError' || attempt >= waits.length) throw error;
+      logWarn(`Request dropped (${error?.message || error}); trying again in ${waits[attempt] / 1000} s (${attempt + 1} of ${waits.length}).`);
+      await sleep(waits[attempt]);
+    }
+  }
+}
+
 const fetchWithProxyRedirects = async (initialUrl, signal) => {
-  const response = await fetch(initialUrl, {
+  const response = await fetchRetrying(initialUrl, {
     method: 'GET',
     signal,
     redirect: 'follow',
@@ -494,7 +511,7 @@ export const fetchKron86GridForBounds = async (bounds, options = {}) => {
 
   let yearCandidates = buildYearCandidates(year);
   try {
-    const capabilitiesResponse = await fetch(buildGetCapabilitiesUrl(), {
+    const capabilitiesResponse = await fetchRetrying(buildGetCapabilitiesUrl(), {
       method: 'GET',
       signal,
       headers: {
@@ -524,18 +541,30 @@ export const fetchKron86GridForBounds = async (bounds, options = {}) => {
 
   let lastFailureReason = 'no_links';
   const allCandidates = [];
+  const yearsUnread = [];
 
   for (const activeYear of yearCandidates) {
     onProgress?.(`Querying NMT EVRF2007 WFS tile index (${activeYear})...`);
     const featureUrl = buildGetFeatureUrl(bounds, activeYear);
-    const response = await fetch(featureUrl, {
-      method: 'GET',
-      signal,
-      headers: {
-        Accept: 'application/gml+xml, text/xml;q=0.9, */*;q=0.5',
-        'Accept-Language': KRON86_ACCEPT_LANGUAGE,
-      },
-    });
+    // (a year whose index cannot be read even after the retries is left out and named: the other years' sheets
+    // still stand. Thrown on, it dropped every sheet of every year)
+    let response;
+    try {
+      response = await fetchRetrying(featureUrl, {
+        method: 'GET',
+        signal,
+        headers: {
+          Accept: 'application/gml+xml, text/xml;q=0.9, */*;q=0.5',
+          'Accept-Language': KRON86_ACCEPT_LANGUAGE,
+        },
+      });
+    } catch (error) {
+      if (signal?.aborted || error?.name === 'AbortError') throw error;
+      logWarn('Year query dropped after its retries, the year left out:', activeYear, error?.message || error);
+      yearsUnread.push(activeYear);
+      lastFailureReason = 'index_unavailable';
+      continue;
+    }
 
     if (!response.ok) {
       logWarn('Year query failed:', activeYear, response.status, response.statusText);
@@ -582,6 +611,9 @@ export const fetchKron86GridForBounds = async (bounds, options = {}) => {
   const maxAttempts = Math.max(1, Math.min(safeAttemptLimit, selectedCandidates.length));
   const parsedMetas = [];
   const usedLinks = [];
+  // (sheets the index lists for the map that could not be read: their ground is filled from the global 30 m, and
+  // the map says so)
+  const failedSheets = [];
   for (let i = 0; i < maxAttempts; i++) {
     const candidate = selectedCandidates[i];
     onProgress?.(`Downloading NMT EVRF2007 tile ${i + 1}/${maxAttempts} (${candidate.year})...`);
@@ -593,9 +625,12 @@ export const fetchKron86GridForBounds = async (bounds, options = {}) => {
         usedLinks.push(candidate.url);
       } else {
         logWarn('Tile parse returned no grid tiles:', candidate.url);
+        failedSheets.push(candidate.godlo || candidate.url);
       }
     } catch (error) {
+      if (signal?.aborted || error?.name === 'AbortError') throw error;
       logWarn('Failed to parse candidate link:', candidate.url, error);
+      failedSheets.push(candidate.godlo || candidate.url);
     }
   }
 
@@ -611,6 +646,8 @@ export const fetchKron86GridForBounds = async (bounds, options = {}) => {
         links: usedLinks,
         // (the grid spacing of the sheets used, for the report: { '1 m': 10, '5 m': 2 })
         spacings,
+        // (what the survey could not give: sheets that failed, index years that could not be read)
+        sheets: { wanted: maxAttempts, read: usedLinks.length, failed: failedSheets, yearsUnread },
       };
     }
   }

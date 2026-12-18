@@ -1006,3 +1006,35 @@ a cache-size change).
   roads at through roads`, `Road ends at a node the road carries on through`; terrain test level scene "lane begins
   at a driveway on a 7.5 % hill" (scratch/toma1217/scene_hill_before_after.png); in game par_ingame_before.jpg and
   par_ingame_after.jpg.
+
+## A lidar map that is 30 m ground all over, its dam a slab over the gorge (Poland's survey)
+
+- **Seen:** the user, 2026-12-18, an 8192 level round Jezioro Pilchowickie built in the desktop app on NMT
+  EVRF2007: "the dam looks all jacked up". The dam's air face was one plane at 1 in 4 standing 10 to 20 m over the
+  gorge. The whole level's ground was the global 30 m (84 % of 64 m cells over 2 m off a 4096 build of the same
+  place, hills by 15 m), though every line of its reports named the survey. Likely what mcct meant by "whole map
+  less detailed than it should" (2026-12-17); his own report's heights are the survey's.
+- **Cause:** the survey for one map is some 30 requests over ten minutes and more (an index query per year, then a
+  40 MB sheet each). One dropped connection (`net::ERR_NETWORK_CHANGED` on an index query, in the app's Generate
+  log) threw the whole survey away and the map was made from the 30 m. The notice named unsupported tiles and
+  reset the elevation choice to the default, so the next Generate asked another source. On the 30 m's rounded hump
+  the dam code took the ground for the dam (`surveyed` in dams.js) and skinned it.
+- **Not the cause:** the dam code on real survey heights (a 49 m dam with a crest, a battered air face and a
+  wall to the water: scratch/mcct/dam/before_sections0.png, ingame_survey_air_side.jpg); chunks; turned maps; the
+  projection (built in). The survey does not hold the dam: its lake surface runs into the gorge.
+- **Fix:** kron86.js `fetchRetrying`: a request the network drops is tried twice more (2 s, 6 s; a server's answer
+  never); an index year that still cannot be read is left out and named, not thrown; sheets that fail are listed.
+  terrain.js counts the grid points the chosen source had nothing for (`surveyGap`, from the resampler's gap fill)
+  and logs it; the report's elevation line says it; nearly all missing (`SURVEY_MOSTLY_MISSING`) is shaped and
+  reported as 30 m terrain. The app tells the user (surveyGap.js `surveyGapWorthTelling`: failed downloads, or
+  nearly all missing; not a strip of sea) and keeps the elevation choice when the server was unreachable.
+- **How to recognise it:** `[Elevation] ...% of the grid ... had no height in the chosen source` in the Generate
+  log; "Filling gaps from global elevation tiles" as a Generate status on a survey map; smooth hills.
+  scratch/mcct/dam: terdiff2.py (two levels' terrains compared), onegrid.mjs (a Generate in a probe, FAIL=<text>
+  drops requests), plot.py / mesh.mjs / hook.mjs (a dam's top view and sections), plotgame.py (sections measured in
+  the game).
+- **Check:** tests/surveyGap.test.mjs; onegrid.mjs with a sheet lost (19.5 % counted, the sheet named) and with an
+  index query dropped once (retried, whole).
+- **Open:** the first of the two 8192 builds lost the survey another way (its reports said NMT with no fallback):
+  its log was not kept. The count above shows such a map now, whatever dropped the heights.
+

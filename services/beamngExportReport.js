@@ -1,6 +1,7 @@
 // The export report: what was built, from what, with which settings, and the export's log, as text,
 // Markdown and JSON; and the weights of the export's phases for the progress bar.
 // Moved out of exportBeamNGLevel.js unchanged.
+import { SURVEY_MOSTLY_MISSING } from './surveyGap.js';
 import { sanitizeTreeKindsOff, sanitizeTreeModelsOff, sanitizeTreeSwaps } from './beamngTrees.js';
 import { spawnReportLines } from './spawnPoints.js';
 import { geoToWorldPoint } from './terrainLookup.js';
@@ -54,6 +55,14 @@ function summarizeOsmFeatures(features = []) {
 /**
  * Build a human-readable elevation source label for export reports.
  */
+/** What the chosen source did not cover, for the report's elevation line ('' when it covered everything). */
+export function surveyGapNote(terrainData) {
+  const g = terrainData?.surveyGap; const k = terrainData?.kron86Sheets; const parts = [];
+  if (g && g.filled > 0) parts.push(`${(g.share * 100).toFixed(g.share < 0.1 ? 1 : 0)}% of the map had no heights in it and is the global 30 m${g.share >= SURVEY_MOSTLY_MISSING ? ' (nearly all of it: shaped as 30 m terrain)' : ''}`);
+  if (k && (k.failed?.length || k.yearsUnread?.length)) parts.push(`${k.read} of ${k.wanted} survey sheets read${k.failed?.length ? `, ${k.failed.length} failed (${k.failed.slice(0, 6).join(', ')}${k.failed.length > 6 ? ', …' : ''})` : ''}${k.yearsUnread?.length ? `; the index of ${k.yearsUnread.join(', ')} could not be read` : ''}`);
+  return parts.length ? `; ${parts.join('; ')}` : '';
+}
+
 function resolveElevationSourceLabel(terrainData, selectedElevationSource) {
   // (the chosen source had nothing here and the fallback gave the elevation: elevationFallback.js)
   if (terrainData?.elevationFallbackUsed && !terrainData.__labelling) {
@@ -916,7 +925,7 @@ export function buildBeamNGExportReport({
     `- Center coordinates: ${formatNumber(center?.lat, 6)}, ${formatNumber(center?.lng, 6)}`,
     `- Bounds north/south/east/west: ${formatNumber(bounds.north, 6)}, ${formatNumber(bounds.south, 6)}, ${formatNumber(bounds.east, 6)}, ${formatNumber(bounds.west, 6)}${bounds.angle ? ' (the box round the turned map)' : ''}`,
     ...(bounds.angle ? [`- Turned: the level's up points ${bounds.angle} degrees east of true north (map ${Math.round(bounds.frame?.wM || 0)} x ${Math.round(bounds.frame?.hM || 0)} m along its own axes); the sun, moon and stars turned to match on load`] : []),
-    `- Elevation source used: ${resolveElevationSourceLabel(originalTerrainData, options?.elevationSource)}`,
+    `- Elevation source used: ${resolveElevationSourceLabel(originalTerrainData, options?.elevationSource)}${surveyGapNote(originalTerrainData)}`,
     ...(originalTerrainData?.groundFilterInfo ? [`- Ground under buildings (global 30 m): ${(() => { const g = originalTerrainData.groundFilterInfo;
       if (g.applied) return `taken out: ${(g.share * 100).toFixed(0)}% of the area lowered, mean ${g.meanCut.toFixed(1)} m, up to ${g.maxCut.toFixed(1)} m (rooftop signal ${g.dsmSlope.toFixed(2)}; GEDTM30, OpenGeoHub, CC-BY 4.0${g.copMixed ? '; averaged with Copernicus GLO-30, DLR e.V. / Airbus, EU and ESA, via Mapterhorn' : ''})`;
       return { bare_earth_already: 'not needed, the elevation here is bare earth already', gedtm_unavailable: 'skipped, GEDTM30 not reachable', error: 'skipped after an error', no_fit: 'skipped, not enough map data' }[g.reason] || `skipped (${g.reason})`; })()}`] : []),

@@ -430,7 +430,7 @@ export const resampleHeightMapOffThread = async (
             }, transferables, { onProgress });
 
             if (result) {
-                return { heightMap: result.heightMap, bounds: result.bounds };
+                return { heightMap: result.heightMap, bounds: result.bounds, gapFilled: result.gapFilled || 0 };
             }
         } catch (e) {
             console.warn('[ResamplerClient] Height resampling failed, falling back:', e);
@@ -531,6 +531,7 @@ export const resampleHeightAndImageOffThread = async (
                 return {
                     heightMap: result.heightMap,
                     bounds: result.bounds,
+                    gapFilled: result.gapFilled || 0,
                     canvas: await canvasFromRgbaBuffer(outW, outH, result.rgbaBuffer),
                 };
             }
