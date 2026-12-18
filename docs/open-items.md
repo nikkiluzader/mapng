@@ -122,6 +122,18 @@ is where each item's full text, numbers and file names now live.
   (`[Base texture] Asked for ...`). To ask him: was it a fresh Generate or Update / Modify of a level from before, and
   which Ground texture the Export step showed. scratch/verify-pw/e2e_desktop_update_texture.mjs (the Update path) did
   not get as far as an update: unfinished.
+- **"Installed the newest version and whole map is once again less detailed as it should" (mcct, 2026-12-17, the
+  user's screenshot of his message; the message is in no channel the bot reads): not reproduced, cause not known.**
+  One small in-game shot from high over his lake: smooth ground, grey water, few buildings. No version, game build,
+  export report or log with it. Ruled out by reading the code: a chunked level is never built from the coarse
+  overview (every chunk is generated again at full size, `exportBeamNGLevel.js` exportChunkedFromOverview), and
+  0.3.13-dev.3's tile changes leave the chunks out only for two or more tiles made for asset files. His setup at
+  8192 was whole on the dev.2 code (scratch/mcct/e2e_8192.log). To ask him: MapNG version, game build (his earlier
+  "plain" level was an internal build), the level's export report, and what is less detailed (ground shape, ground
+  picture, trees and buildings). Not checked: his setup again on today's code, anything in the game.
+- **Backdrop picture: satellite or OSM (mcct, 2026-12-17, an idea).** The backdrop always wears the satellite picture
+  (`backdropImagery.js`, `beamngBackdrop.js`); a level on the OSM or Game texture meets a photo at its edge. Not
+  started; waits on the user.
 - **His feedback on 0.3.13-dev.1 (2026-12-16, level pokrzywnik, 8192 turned 90 degrees): fixes on dev, smoke sweep
   clean (147 cells).** Notes and pictures in scratch/mcct; docs/known-issues.md, the last four entries.
   - Blocks in the lake: fixed (stray survey pixels, low islets with water all round, thin tongues at the shore).
