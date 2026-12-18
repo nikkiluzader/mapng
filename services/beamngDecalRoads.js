@@ -145,6 +145,8 @@ const DECAL_LAYERS_PER_ROAD = 2.3;   // surface, paint and AI layers per road me
 const MAX_ROAD_NODE_SPACING_M = 6;
 // A piece running at a slant into a joint keeps this much clear of nodes before its end (the game folds a shorter step)
 const SLANT_END_CLEAR_M = 1.5;
+// At a fork or a join of one-way roads a piece carries on into the next one within this bend
+const FORK_CARRY_MAX_RAD = Math.PI / 3;
 
 /** The node spacing that keeps this export's road decals within budget (and sets it). */
 export function chooseRoadNodeSpacing(osmFeatures = [], { apply = true } = {}) {
@@ -1024,7 +1026,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
   // Paint cut pass inputs: each drawn road's carriageway, and which roads
   // meet at each endpoint (two meeting = a plain continuation, not a junction).
   const carriageways = [];
-  const carriedOn = [];
+  const carriedOn = []; let forkEnds = 0;
   const ownersAtNode = new Map();
   const paintDecals = [];
   const surfaceDecals = [];
@@ -1214,6 +1216,11 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
   }), { leftHand: leftHandTraffic });
   // (a placed way's own placement wins over a split's guess: the mapper said where its lanes are)
   for (const k of placements.keys()) splits.plans.delete(k);
+  // (nor is a placed two-way road narrowed to its two carriageways at the split: its lanes there are the mapper's, and
+  // the extra ones lie on one side of the line, not half on each. Narrowed about its drawn middle, a five-lane road
+  // 18 m wide ended 10.8 m wide with a notch in each edge (thecoachtoma, Pramones pr., 2026-12-17))
+  const splitTapersLeft = [...splits.tapers.keys()].filter((k) => placements.has(k));
+  for (const k of splitTapersLeft) splits.tapers.delete(k);
   if (structureGraph && placements.size) {
     let moved = 0;
     for (const pl of placements.values()) {
@@ -1335,6 +1342,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
     }
     console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Carriageway splits: ${moved} station(s) of the road graph moved with the drawn branches (the ground is shaped under them).`);
   }
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Carriageway splits and placement: ${splitTapersLeft.length} two-way road(s) with a mapped placement left at their mapped width at the split (not narrowed to their two carriageways); a placed branch is drawn where its placement puts it.`);
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Carriageway splits: ${splits.points.length ? `${splits.points.length} two-way road(s) dividing into (or joining from) two one-way carriageways, drawn as one road carrying on (no junction trim; each branch starts as its share of the road, eased onto its own line and width over its run; per branch: run m / width at the split m / lanes moved toward the seam m: ${[...splits.plans.entries()].map(([k, pl]) => `${drivableRoads[k]?.sourceFeature?.tags?.name || '?'} ${Math.round(pl.L)}/${(2 * (pl.s0 ?? pl.h)).toFixed(1)}/${(pl.laneIn || 0).toFixed(2)}`).slice(0, 24).join(', ')})` : 'none'}.`);
   // (where the ground is permanent snow, osmTerrainMaterials.js buildSnowGround: the roads through it get the snow laid
   // over them)
@@ -1520,8 +1528,27 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
         if (!isEdge || centerNodes.length < 2) continue;
         const key = atStart ? segmentFeature.startKey : segmentFeature.endKey;
         const at = piecesAtKey.get(key);
-        if (!at || at.length !== 2) continue;
-        const other = at.find((e) => e.k !== segIndex); if (!other) continue;
+        if (!at || at.length < 2) continue;
+        // (where one-way roads fork or join, three or more pieces at the node and no road crossing: the piece carrying
+        // on round the sharpest bend, up to 60 degrees. Two pieces only were looked at, and a ring road cut at the node
+        // where a link leaves it kept two square ends at its bend there, a wedge of ground between them from the ring's
+        // inner edge out to where the link's surface begins (thecoachtoma, VI forto ziedas, 2026-12-17))
+        let other = null;
+        if (at.length === 2) other = at.find((e) => e.k !== segIndex) || null;
+        else if (at.every((e) => isOneWayRoad(drivableRoads[e.k]?.sourceFeature?.tags || {}))) {
+          const eAt0 = atStart ? 0 : centerNodes.length - 1;
+          const d0 = steadyDirAt(centerNodes, eAt0); const l0 = fastHypot(d0[0], d0[1]) || 1;
+          const out0 = atStart ? [-d0[0] / l0, -d0[1] / l0] : [d0[0] / l0, d0[1] / l0];
+          let bestBend = 0;
+          for (const e of at) {
+            if (e.k === segIndex || e.atStart === atStart) continue;
+            const o = endDir(e.k, e.atStart); if (!o) continue;
+            const bnd = Math.acos(Math.max(-1, Math.min(1, -(out0[0] * o[0] + out0[1] * o[1]))));
+            if (bnd <= FORK_CARRY_MAX_RAD && bnd >= bestBend) { bestBend = bnd; other = e; }
+          }
+          if (other) forkEnds++;
+        }
+        if (!other) continue;
         if (!placed && !placements.has(other.k)) continue;
         // (this piece's end as drawn, after its move off the line: an offset easing in over the end turns its last
         // stretch and its square end face with it, 5 degrees at the Savanoriu pr. joint, a 1 m wedge across 12 m)
@@ -1704,6 +1731,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
     }
   }
 
+  console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Placement, forks: ${forkEnds} end(s) of placed one-way pieces at a fork or a join of one-way roads looked at with the piece they carry on into (bend up to 60 degrees), the end carried past the node where they bend.`);
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Placement, slanted ends: ${carriedOn.length ? `${carriedOn.length} end(s) of pieces whose drawn middle runs at a slant into a joint (their offset changing along them: a lane opening or closing on one side) carried on along the mapped line over the next piece, the surface only (${carriedOn.slice(0, 10).join(', ')}${carriedOn.length > 10 ? ', ...' : ''})` : 'no piece runs at a slant into a plain joint'}.`);
   console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Winter Wonderland, ice on roads: ${!iceOn && winterOn ? 'switched off (Setup > Extras > Icy roads); ' : ''}${winterOn
     ? `${iceStat.bridges} road piece(s) on bridge decks iced whole, ${iceStat.roads} piece(s) on the ground iced where they run within ${ICE_NEAR_WATER_M} m of mapped water (${iceWater.areas ?? 0} water area(s), ${iceWater.lines ?? 0} waterway(s) read; underground ones left out), ${iceStat.nodes} node(s) in all; tunnels left clear; a road of snow or ice by its tags keeps its own surface`
@@ -1834,12 +1862,18 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
   {
     const cwByOwner = new Map(carriageways.map((cw) => [cw.owner, cw]));
     const ends = mergingLinkEnds(carriageways);
-    let cut = 0; let kept = 0; let fanned = 0; const why = { noDecal: 0, noRoom: 0, atRoadEnd: 0, freeway: 0 };
+    let cut = 0; let kept = 0; let fanned = 0; const why = { noDecal: 0, noRoom: 0, atRoadEnd: 0, freeway: 0, placed: 0 };
     // (each end's own pieces, linkPiece / roadPiece: a road over about 500 m is drawn in several pieces under one owner,
     // and looked up by owner the last piece was taken for every end. An exit ramp's merge is at its first piece: worked
     // out on its last one, hundreds of metres away, no cut was found and the ramp's surface lay across the lanes to the
     // centre line; a long slip road's first piece was moved sideways whole (review 2026-11-30))
     for (const { link, road, end, atRoadEnd, linkPiece, roadPiece } of ends) {
+      // (a slip road whose place across the lanes is mapped (placement): drawn there, whole. Both moves below guess
+      // where a slip road mapped to the wide road's centre line really lies; this one's line is where the mapper put it,
+      // beside the lanes it leaves or joins. Guessed all the same, a one-lane link leaving a five-lane road's end beside
+      // its centre line was swung 7.4 m across to the far edge, over the two lanes coming the other way, its edge
+      // lines across them (thecoachtoma, Kaunas Pramones pr. at VI forto ziedas, 2026-12-17))
+      if (placements.has(link)) { why.placed++; kept++; continue; }
       // (where roads fan in to a wide street's end, each slip road swings out to the street's outer lane on its own
       // side over its last FAN_EASE_M: everything drawn for it moves with it (surface, lines, edge blends), and a copy
       // of its surface, invisible, stays on the mapped line for the traffic. A tester's junction in Kaunas: two slip
@@ -1905,7 +1939,7 @@ function* decalRoadSteps(terrainData, squareSize, opts = {}) {
       piece.group.__items.push(hidden);
       cut++;
     }
-    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Slip roads merging into a wider road: ${ends.length} merge(s) looked at; ${cut} slip road surface(s) ended at the road's outer lane, an invisible road on to the mapped node; ${fanned} meeting a wide street at its end moved out to its outer lane over their last 30 m (the traffic's road left on the mapped line); ${kept} left as drawn (${why.freeway} freeway ramps at a road's end, ${why.atRoadEnd} at a street's end with no side to take, ${why.noDecal} no surface piece ending at the merge, ${why.noRoom} never clear of the road's lanes).`);
+    console.log(`${BEAMNG_EXPORT_SERVICE_LOG} Slip roads merging into a wider road: ${ends.length} merge(s) looked at; ${cut} slip road surface(s) ended at the road's outer lane, an invisible road on to the mapped node; ${fanned} meeting a wide street at its end moved out to its outer lane over their last 30 m (the traffic's road left on the mapped line); ${kept} left as drawn (${why.placed} with their place across the lanes mapped (placement), ${why.freeway} freeway ramps at a road's end, ${why.atRoadEnd} at a street's end with no side to take, ${why.noDecal} no surface piece ending at the merge, ${why.noRoom} never clear of the road's lanes).`);
   }
   // (Winter Wonderland: a side road's mouth is snow as the roads are)
   if (winterOn) for (const m of mouths) { m.material = unpavedLook('snow').material; m.textureLength = 18; }

@@ -954,3 +954,27 @@ a cache-size change).
 - **Trap:** squaring the piece's end over its last metre (more nodes near the joint) makes the fold worse, not better.
 - **Check:** tests/busBay.test.mjs; the log line `Placement, slanted ends: ...`; roads test level scene 12 K; diagrams
   scratch/toma1217/draug_before_after.png and scene_k_before_after.png; in game after_ingame_bay.jpg.
+
+## A slip road drawn across the oncoming lanes at a junction mapped lane by lane
+
+- **Seen:** thecoachtoma, Kaunas, Pramonės pr. at VI forto žiedas, 2026-12-17 ("this place completely breaks"):
+  every way there carries `placement=left_of:1`; one-way links fork off each other beside a traffic island. A
+  one-lane link and its edge line ran diagonally across the two-lane link arriving beside it; the island's ground
+  lay partly under asphalt.
+- **Cause:** the slip-road rules (services/mergingLinks.js, used in beamngDecalRoads.js) assume a link is mapped to
+  the wide road's centre line and guess its side: `fanInShift` swung the link 7.4 m (road half less link half) to
+  the far edge. The per-node placement move had put it in the right place; the guess came after.
+- **Fix:** a link with a mapped placement is left out of both slip-road moves (fan-in and the cut at the outer lane);
+  a placed two-way road is not narrowed to its two carriageways at a split (`splits.tapers`); at a fork or join of
+  one-way roads (3+ pieces at the node, all one-way) a placed piece's end is carried past the node toward the piece it
+  carries on into (bend up to 60 degrees), as at a plain joint.
+- **How it was found:** `scratch/toma1217/subset.mjs <area> <way ids>` builds a few ways of an area alone and prints
+  their drawn pieces; adding ways one at a time showed which neighbour moved the link. `plotways.py` draws the mapped
+  ways with direction and tags over the drawn asphalt.
+- **Not ours (his data, told to the user):** the main road's ways still count three backward lanes where two of them
+  are also mapped as the links (lanes drawn twice; harmless for the asphalt, the lines mostly coincide); the ring is
+  one lane wide for 5.5 m between its two-lane part and the node where the two-lane exit leaves (a dark patch of
+  ground the width of a lane in the game).
+- **Check:** tests/placedLinks.test.mjs; log lines `Slip roads merging into a wider road: ... with their place across
+  the lanes mapped`, `Carriageway splits and placement`, `Placement, forks`; roads test level scenes 12 L and M;
+  diagrams scratch/toma1217/pram_before_after.png; in game pram_after_ingame.jpg, pram_after_ingame_ring.jpg.

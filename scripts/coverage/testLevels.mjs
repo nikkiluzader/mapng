@@ -397,6 +397,23 @@ function roads(regionKey) {
       label('a bus bay: a 2.4 m lane opening from 0 and closing to 0 (width:lanes:forward:start / :end)', -152, -930, [45, 0]);
       drive('driver: bus bay K, past the bay', -215, -931.5, 0);
     }
+    // L (x -885..-770, y -402..-368): links with a mapped placement at a wide road's end (thecoachtoma, Pramones pr. at VI forto ziedas, Discord
+    // 2026-12-17): a five-lane two-way road ending at a node, two lanes arriving beside its line on one side, one lane
+    // leaving on the other, a traffic island between them. The leaving link stays north of its line (it was swung
+    // across to the road's far edge, over the arriving lanes), the wide road keeps its width to the node.
+    {
+      const L = { oneway: 'yes', placement: 'left_of:1' };
+      way(run(-840, -380, -770, -380, 20), { highway: 'primary', name: 'Placed links L', lanes: '5', 'lanes:forward': '2', 'lanes:backward': '3', 'placement:forward': 'left_of:1', 'width:lanes:forward': '3.6|3.6', 'width:lanes:backward': '3.6|3.6|3.6' });
+      way([[-885, -402], [-870, -390], [-855, -383], [-840, -380]], { ...L, highway: 'primary_link', name: 'Placed links L in', lanes: '2', 'width:lanes': '3.6|3.6' });
+      way([[-840, -380], [-855, -379], [-870, -375], [-885, -368]], { ...L, highway: 'primary_link', name: 'Placed links L out', lanes: '1', 'width:lanes': '3.6' });
+      area(-866, -382, 8, 5, { landuse: 'grass', name: 'Placed links L island' });
+      label('placed links at a wide road\'s end: two lanes in, one out, an island between', -840, -380, [45, 0]);
+      // M: a placed one-way ring bending 36 degrees at the node where a placed link leaves it (x -900..-825, y -280..-256):
+      // no wedge at the bend
+      way([[-900, -280], [-880, -280], [-860, -280], [-843.8, -268.2], [-827.6, -256.5]], { ...L, highway: 'primary', junction: 'roundabout', name: 'Fork M', lanes: '1', 'width:lanes': '3.6' });
+      way([[-860, -280], [-840.3, -276.5], [-825.5, -273.9]], { ...L, highway: 'primary_link', name: 'Fork M exit', lanes: '1', 'width:lanes': '3.6' });
+      label('a placed ring bending where a link leaves it: no wedge', -860, -280, [45, 0]);
+    }
     // J3: a lane that closes and one that opens, mapped as 0 wide at one end of a way (thecoachtoma, Savanoriu pr.,
     // Discord 2026-12-01: a 0 in the list was refused, the way fell back to equal lanes and its ends were blended into
     // the next pieces). Three one-way pieces mapped along their left edge: four lanes, the right one closing to 0;

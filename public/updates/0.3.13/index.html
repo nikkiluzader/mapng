@@ -202,6 +202,14 @@
     <figure><img src="images/bus-bay-after.jpg" alt="A four-lane street in the game seen from above, widening for a bus bay beside a shelter, with straight lane lines and a zebra crossing after the bay." loading="lazy"><figcaption>The same bus bay in the game.</figcaption></figure>
   </section>
 
+  <section id="placed-links" data-nav="Mapped lanes">
+    <div class="kicker">Roads</div>
+    <h2>Slip roads stay where their lanes are mapped</h2>
+    <p>A slip road normally ends on the centre line of the road it joins, so MapNG works out which side it belongs on and moves it to the outer lane. Where the mapper has said exactly where a slip road lies (<code>placement</code>), that guess is now left out. At a junction mapped lane by lane, a one-lane slip road had been swung across to the far edge of a five-lane road, over the two lanes coming the other way, with its edge lines across them. A road mapped this way also keeps its mapped width where it divides, and a one-way road that bends where a slip road leaves it no longer shows a wedge of ground at the bend. Reported by thecoachtoma.</p>
+    <figure><img src="images/junction-links-before-after.png" alt="Two top views of a junction beside a roundabout: on the left a narrow road and a white line run diagonally across a two-lane road, on the right the narrow road runs beside it with a gap for a traffic island between them." loading="lazy"><figcaption>Behind the scenes: the road pieces and their lines as drawn before (left) and after (right).</figcaption></figure>
+    <figure><img src="images/junction-links-after.jpg" alt="The junction in the game: a five-lane road dividing round a small paved traffic island, one lane leaving on the left of it and two lanes arriving on the right." loading="lazy"><figcaption>The junction in the game.</figcaption></figure>
+  </section>
+
   <section id="tile-assets" data-nav="Tile assets">
     <div class="kicker">Assets</div>
     <h2>Far-apart tiles: one full-size file per tile again</h2>

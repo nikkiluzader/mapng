@@ -52,10 +52,21 @@ is where each item's full text, numbers and file names now live.
 - **thecoachtoma's reports of 2026-12-17 evening (Kaunas, his own OSM file and lidar; not started).** Screenshots,
   reports and notes in `scratch/toma1217/`; his files are still on Discord (kaunas.osm 241 MB "for both" small
   levels, hmap.7z 529 MB, level zips pramon_s_pr 39 MB, draugyst_s_g 41 MB, b_sruogos_g 473 MB).
-  1. **Pramonės pr. at VI forto žiedas: "this place completely breaks", "a cascade of ways splitting off of each
-     other"** (level `pramon_s_pr`, 512 px at 0.25 m, no elevation, centre 54.901775, 23.974908). One-way links fork
-     off each other in a row beside a mapped traffic island: in game the asphalt is patchwork (dark overlaps, wedges),
-     edge lines run across the junction, the island's paving and grass lie partly on the road.
+  1. **Pramonės pr. at VI forto žiedas: fixed on dev 2026-12-18** (rebuilt from the map data in his level, 512 px
+     at 0.25 m, flat). The one-lane link no longer runs across the arriving lanes, the island has its gap, the wide
+     road keeps its width, the wedge at the ring's bend is gone (cause and fix: docs/known-issues.md, last entry;
+     `tests/placedLinks.test.mjs`; roads test level scenes 12 L and M). Still open here:
+     - to tell him (his data): the main road's ways count three backward lanes where two are also mapped as the
+       links; the ring is one lane wide for 5.5 m before the two-lane exit leaves it (a lane-wide dark patch);
+     - a thin dark seam between the ring's inner lane and the lane beside it (their mapped lines stand a little over a
+       lane apart), and a small dark nose where the two links part at the node;
+     - no lane lines on the main road's backward side over the 11 m where the three-lane link begins (both ways'
+       lines are cut by the other's surface);
+     - the ring has no lane lines through the junction (cut where the links cross);
+     - roads test level scene 12 M: the ring's drawn edge swings about 0.8 m outward over the last 14 m before its
+       bend (not seen with the same ways in the unit test; cause not looked for);
+     - scenes 12 L and M checked by diagram only: look at them in the game with the next upload of the test levels
+       (ask first); no Mapillary view fetched.
   2. **Draugystės g. bus bay: fixed on dev 2026-12-18** (rebuilt from the map data in his level; flat ground).
      Hooks in the lines and the dark wedges at the bay's joints are gone in the diagram and in the game (cause and
      fix: docs/known-issues.md, last entry; `tests/busBay.test.mjs`; roads test level scene 12 K). Still open here:
@@ -68,8 +79,7 @@ is where each item's full text, numbers and file names now live.
      terrain on the carriageway beside a traffic island, a ridge across a road at a junction (two places, map shots
      with his position), a step across a hill road (both carriageways, the lines jog). Not yet known whether the
      places lie on chunk seams (cores every 2048 squares).
-  Order: 2 done; next 1 (same family, junction cascade: its wedges are likely the same folds), then 3 (needs his
-  lidar and the chunked build).
+  Order: 2 and 1 done; next 3 (needs his lidar, hmap.7z 529 MB, and the chunked build).
 - **thecoachtoma, questions waiting on the user:** `height:range=7-12` and `species` on trees (is there a list of
   species handled?); `placement:backward=right_of:1` on a one-way link (JOSM draws it joined to the second lane:
   would MapNG?); a node tagged `building=yes` + `direction` + `mng_model=<name>` to place the user's own model from
