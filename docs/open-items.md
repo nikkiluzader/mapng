@@ -1,6 +1,6 @@
 # MapNG open items
 
-Last reviewed: 2026-12-17 (main = dev at d0e9ce6f, pushed on the user's go-ahead; test build 0.3.13-dev.3 published; 0.3.13 itself not released)
+Last reviewed: 2026-12-20 (nightly planet job off; main = dev, pushed on the user's go-ahead; before that main = dev at d0e9ce6f, pushed on the user's go-ahead; test build 0.3.13-dev.3 published; 0.3.13 itself not released)
 
 **Owed after 0.3.11:** the Windows installer and portable
 build not run; the catalogue backups refreshed after the user's look through the organiser; snow and ice not driven.
@@ -673,7 +673,14 @@ terplot.py); test area `snow_kaunertal` (a glacier road), terrain test level sce
 
 ## Now: nightly planet updates and the dead man's switch (2026-12-04)
 
-- **Nightly planet tile update** (decision 2026-12-04, on the user's PC). Code on dev 4405c758 + 97e2f0ef:
+- **Nightly planet tile update: OFF since 2026-12-20** (user's decision, to free disk space). Task Scheduler task
+  "MapNG planet nightly" disabled (`schtasks /change /tn "MapNG planet nightly" /enable` turns it back on). R2 archives
+  stay live on the 2026-11-30 snapshot (some groups newer). Last night's run (2026-12-20) died at group 3-1-2 extract
+  with C: near full. Also off: the watchdog email (mapng-planet-ops schedule removed via the API, crons [] in its
+  wrangler.json) and the weekly DMS handoff refresh (the guide in R2 stays as last built; the switch itself runs).
+  Local planet data deleted (planet file, work/built, pilots); ~/osm-planet keeps state, logs and the code worktree.
+  Turning it back on means a fresh planet download (~90 GB) and a full block build first. Notes below: the old setup.
+- (was) **Nightly planet tile update** (decision 2026-12-04, on the user's PC). Code on dev 4405c758 + 97e2f0ef:
   scripts/planet/nightly.py, scripts/planet/windows/, worker-planet-ops/ (deployed by hand). Task Scheduler
   "MapNG planet nightly" 01:00 daily (wakes the PC), runs ~/osm-planet/live/run-nightly.sh from the worktree
   ~/osm-planet/live/code (move it to a new commit with `git -C ~/osm-planet/live/code checkout --detach <sha>`).

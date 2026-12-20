@@ -9,7 +9,8 @@
   "compatibility_date": "2026-05-28",
   "workers_dev": false,
   "preview_urls": false,
-  "triggers": { "crons": ["0 13 * * *"] },
+  // Off since 2026-12-20 with the nightly job (decisions 2026-12-20). To turn it back on: "crons": ["0 13 * * *"].
+  "triggers": { "crons": [] },
   "r2_buckets": [{ "binding": "OSM_TILES", "bucket_name": "mapng-osm" }],
   "send_email": [{ "name": "MAIL" }],
   "vars": { "MAIL_FROM": "reports@mapng.com" },
